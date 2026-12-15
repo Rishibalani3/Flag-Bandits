@@ -52,14 +52,17 @@ namespace FlagBandits.Gameplay
         private FlagState cachedState;
         private readonly Dictionary<PlayerRef, bool> lastObservedDead = new Dictionary<PlayerRef, bool>();
         private readonly Dictionary<PlayerRef, TickTimer> respawnPickupGrace = new Dictionary<PlayerRef, TickTimer>();
+        private readonly Dictionary<Team, Vector3> teamPedestalPositions = new Dictionary<Team, Vector3>();
 
         private float PickupRadius => settings != null ? settings.flagPickupRadius : 1.8f;
         private float ReturnRadius => settings != null ? settings.flagReturnRadius : 1.8f;
+        private float CaptureRadius => settings != null ? settings.flagCaptureRadius : 2.2f;
         private float MaxHeightDiff => settings != null ? settings.maxInteractionHeightDiff : 2.5f;
         private float DroppedReturnDelay => settings != null ? settings.flagDroppedReturnDelay : 10f;
         private float DropCooldown => settings != null ? settings.flagPickupCooldownAfterDrop : 0.5f;
-        private float PostRespawnDelay => settings != null ? settings.postRespawnPickupDelay : 0.5f;
+        private float PostRespawnDelay => settings != null && settings.postRespawnPickupDelay > 0f ? settings.postRespawnPickupDelay : 0.5f;
         private bool TouchOwnToReturn => settings == null || settings.touchOwnDroppedFlagToReturn;
+        private bool RequireOwnFlagAtBaseToScore => settings == null || settings.requireOwnFlagAtBaseToScore;
         private Vector3 CarryOffset => settings != null ? settings.flagCarryOffset : new Vector3(0f, 1.35f, -0.45f);
         private float CarryTilt => settings != null ? settings.carryTiltAngle : -20f;
 
@@ -149,6 +152,15 @@ namespace FlagBandits.Gameplay
             ResolveBaseAnchor();
             UpdatePlayerRespawnTracking();
 
+            if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.State == MatchState.Ended)
+            {
+                if (State == FlagState.AtBase)
+                {
+                    transform.SetPositionAndRotation(basePosition, baseRotation);
+                }
+                return;
+            }
+
             switch (State)
             {
                 case FlagState.AtBase:
@@ -236,6 +248,7 @@ namespace FlagBandits.Gameplay
 
             lastCarrierPosition = carrier.transform.position;
             transform.position = carrier.transform.TransformPoint(CarryOffset);
+            TryCaptureAtHomeBase(carrier);
         }
 
         private void TickDropped()
@@ -386,22 +399,78 @@ namespace FlagBandits.Gameplay
             return nearest != null;
         }
 
+        private void TryCaptureAtHomeBase(NetworkPlayer carrier)
+        {
+            if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.State != MatchState.Playing)
+            {
+                return;
+            }
+
+            Team carrierTeam = carrier.PlayerTeam;
+            if (carrierTeam != Team.TeamA && carrierTeam != Team.TeamB) return;
+
+            if (RequireOwnFlagAtBaseToScore)
+            {
+                var ownFlag = FindFlag(carrierTeam);
+                if (ownFlag == null || ownFlag.State != FlagState.AtBase) return;
+            }
+
+            if (!TryGetTeamPedestalPosition(carrierTeam, out Vector3 homePedestal)) return;
+
+            Vector3 diff = carrier.transform.position - homePedestal;
+            if (Mathf.Abs(diff.y) > MaxHeightDiff) return;
+
+            float horizontalDistSq = diff.x * diff.x + diff.z * diff.z;
+            if (horizontalDistSq <= CaptureRadius * CaptureRadius)
+            {
+                PlayerRef scorer = CarrierPlayer;
+                ReturnToBase();
+                NetworkMatchManager.Instance?.RegisterCapture(carrierTeam, scorer);
+            }
+        }
+
+        private bool TryGetTeamPedestalPosition(Team targetTeam, out Vector3 pedestalPosition)
+        {
+            if (teamPedestalPositions.TryGetValue(targetTeam, out pedestalPosition))
+            {
+                return true;
+            }
+
+            var zones = FindObjectsByType<TeamBaseZone>(FindObjectsSortMode.None);
+            for (int i = 0; i < zones.Length; i++)
+            {
+                if (zones[i] != null && zones[i].Team != Team.None)
+                {
+                    teamPedestalPositions[zones[i].Team] = zones[i].FlagPedestal.position;
+                }
+            }
+
+            return teamPedestalPositions.TryGetValue(targetTeam, out pedestalPosition);
+        }
+
         private void ResolveBaseAnchor()
         {
             if (baseResolved) return;
 
-            var zones = FindObjectsByType<TeamBaseZone>();
+            var zones = FindObjectsByType<TeamBaseZone>(FindObjectsSortMode.None);
             Team targetTeam = Team;
             for (int i = 0; i < zones.Length; i++)
             {
+                if (zones[i] == null) continue;
+                if (zones[i].Team != Team.None)
+                {
+                    teamPedestalPositions[zones[i].Team] = zones[i].FlagPedestal.position;
+                }
+
                 if (zones[i].Team == targetTeam)
                 {
                     basePosition = zones[i].FlagPedestal.position;
                     baseRotation = zones[i].FlagPedestal.rotation;
                     baseResolved = true;
-                    return;
                 }
             }
+
+            if (baseResolved) return;
 
             basePosition = transform.position;
             baseRotation = transform.rotation;

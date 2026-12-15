@@ -12,6 +12,7 @@ using FlagBandits.UI;
 public static class NetworkSetup
 {
     private const string CtfSettingsPath = "Assets/_Project/Settings/CTFSettings.asset";
+    private const string MatchManagerPrefabPath = "Assets/_Project/Prefabs/MatchManager.prefab";
     private const string FlagBluePrefabPath = "Assets/_Project/Prefabs/Flag_Blue.prefab";
     private const string FlagRedPrefabPath = "Assets/_Project/Prefabs/Flag_Red.prefab";
 
@@ -21,8 +22,9 @@ public static class NetworkSetup
         // 1. Ensure CTF settings ScriptableObject exists.
         CTFSettings ctfSettings = EnsureCTFSettingsAsset();
 
-        // 2. Configure the Player prefab and Flag prefabs with network components.
+        // 2. Configure the Player, MatchManager, and Flag prefabs with network components.
         SetupPlayerPrefab();
+        NetworkObject matchManager = CreateOrUpdateMatchManagerPrefab(MatchManagerPrefabPath, ctfSettings);
         NetworkObject flagBlue = CreateOrUpdateFlagPrefab(FlagBluePrefabPath, Team.TeamA, "Assets/_Project/Materials/FlagBlueMat.mat", new Color(0.2f, 0.5f, 1f), ctfSettings);
         NetworkObject flagRed = CreateOrUpdateFlagPrefab(FlagRedPrefabPath, Team.TeamB, "Assets/_Project/Materials/FlagRedMat.mat", new Color(0.95f, 0.25f, 0.25f), ctfSettings);
 
@@ -31,15 +33,34 @@ public static class NetworkSetup
         AssetDatabase.ImportAsset("Assets/Photon/Fusion/Resources/NetworkProjectConfig.fusion", ImportAssetOptions.ForceUpdate);
 
         // 4. Create / update the NetworkTest scene.
-        CreateNetworkTestScene(flagBlue, flagRed);
+        CreateNetworkTestScene(matchManager, flagBlue, flagRed);
 
-        Debug.Log("[NetworkSetup] Done. Player + Flag prefabs configured, NetworkTest scene created.");
+        Debug.Log("[NetworkSetup] Done. Player + MatchManager + Flag prefabs configured, NetworkTest scene created.");
     }
 
     private static CTFSettings EnsureCTFSettingsAsset()
     {
         var existing = AssetDatabase.LoadAssetAtPath<CTFSettings>(CtfSettingsPath);
-        if (existing != null) return existing;
+        if (existing != null)
+        {
+            bool changed = false;
+            if (existing.postRespawnPickupDelay <= 0f)
+            {
+                existing.postRespawnPickupDelay = 0.5f;
+                changed = true;
+            }
+            if (existing.matchRestartDelay <= 0f)
+            {
+                existing.matchRestartDelay = 5f;
+                changed = true;
+            }
+            if (changed)
+            {
+                EditorUtility.SetDirty(existing);
+                AssetDatabase.SaveAssets();
+            }
+            return existing;
+        }
 
         var settings = ScriptableObject.CreateInstance<CTFSettings>();
         AssetDatabase.CreateAsset(settings, CtfSettingsPath);
@@ -63,6 +84,36 @@ public static class NetworkSetup
         else mat.color = color;
         EditorUtility.SetDirty(mat);
         return mat;
+    }
+
+    private static NetworkObject CreateOrUpdateMatchManagerPrefab(string prefabPath, CTFSettings ctfSettings)
+    {
+        GameObject root = new GameObject("MatchManager");
+        try
+        {
+            var netObj = root.AddComponent<NetworkObject>();
+            var flags = netObj.Flags | NetworkObjectFlags.MasterClientObject;
+            flags &= ~NetworkObjectFlags.AllowStateAuthorityOverride;
+            flags &= ~NetworkObjectFlags.DestroyWhenStateAuthorityLeaves;
+            netObj.Flags = flags;
+
+            var matchManager = root.AddComponent<NetworkMatchManager>();
+            var so = new SerializedObject(matchManager);
+            so.FindProperty("settings").objectReferenceValue = ctfSettings;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            AssetDatabase.SetLabels(savedPrefab, new[] { Fusion.Editor.NetworkProjectConfigImporter.FusionPrefabTag });
+            EditorUtility.SetDirty(savedPrefab);
+            AssetDatabase.SaveAssets();
+
+            Debug.Log($"[NetworkSetup] Configured MatchManager prefab at {prefabPath}");
+            return savedPrefab.GetComponent<NetworkObject>();
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
     }
 
     private static NetworkObject CreateOrUpdateFlagPrefab(string prefabPath, Team team, string bannerMatPath, Color color, CTFSettings ctfSettings)
@@ -212,7 +263,7 @@ public static class NetworkSetup
         }
     }
 
-    private static void CreateNetworkTestScene(NetworkObject flagBlue, NetworkObject flagRed)
+    private static void CreateNetworkTestScene(NetworkObject matchManager, NetworkObject flagBlue, NetworkObject flagRed)
     {
         string scenePath = "Assets/_Project/Scenes/NetworkTest.unity";
 
@@ -278,8 +329,10 @@ public static class NetworkSetup
         AssetDatabase.Refresh();
         string prefabPath = "Assets/_Project/Prefabs/Player.prefab";
         GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        GameObject matchManagerGo = AssetDatabase.LoadAssetAtPath<GameObject>(MatchManagerPrefabPath);
         GameObject flagBlueGo = AssetDatabase.LoadAssetAtPath<GameObject>(FlagBluePrefabPath);
         GameObject flagRedGo = AssetDatabase.LoadAssetAtPath<GameObject>(FlagRedPrefabPath);
+        NetworkObject reloadedMatchManager = matchManagerGo != null ? matchManagerGo.GetComponent<NetworkObject>() : matchManager;
         NetworkObject reloadedFlagBlue = flagBlueGo != null ? flagBlueGo.GetComponent<NetworkObject>() : flagBlue;
         NetworkObject reloadedFlagRed = flagRedGo != null ? flagRedGo.GetComponent<NetworkObject>() : flagRed;
 
@@ -291,6 +344,10 @@ public static class NetworkSetup
             {
                 so.FindProperty("playerPrefab").objectReferenceValue = networkObj;
             }
+            if (reloadedMatchManager != null)
+            {
+                so.FindProperty("matchManagerPrefab").objectReferenceValue = reloadedMatchManager;
+            }
             if (reloadedFlagBlue != null)
             {
                 so.FindProperty("flagBluePrefab").objectReferenceValue = reloadedFlagBlue;
@@ -299,7 +356,7 @@ public static class NetworkSetup
             {
                 so.FindProperty("flagRedPrefab").objectReferenceValue = reloadedFlagRed;
             }
-            Debug.Log($"[NetworkSetup] Wired prefabs: player={networkObj != null}, blue={reloadedFlagBlue != null}, red={reloadedFlagRed != null}");
+            Debug.Log($"[NetworkSetup] Wired prefabs: player={networkObj != null}, match={reloadedMatchManager != null}, blue={reloadedFlagBlue != null}, red={reloadedFlagRed != null}");
 
             var spawnsProp = so.FindProperty("spawnPoints");
             if (spawnsProp != null)
