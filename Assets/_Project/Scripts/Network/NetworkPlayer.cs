@@ -62,6 +62,8 @@ namespace FlagBandits.Network
         private bool respawnTeleported = false;
         private float lastKnownHealth = 100f;
         private ChangeDetector changeDetector;
+        private int lastHandledMatchRound = 0;
+        private bool matchFrozen = false;
 
         private const float RespawnTeleportLeadTime = 0.25f;
 
@@ -121,6 +123,11 @@ namespace FlagBandits.Network
 
             ApplyTeamVisual(PlayerTeam);
 
+            if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.Object != null && NetworkMatchManager.Instance.Object.IsValid)
+            {
+                lastHandledMatchRound = NetworkMatchManager.Instance.MatchRound;
+            }
+
             if (isLocal)
             {
                 EnableLocalPlayer();
@@ -144,6 +151,34 @@ namespace FlagBandits.Network
         public override void FixedUpdateNetwork()
         {
             if (!HasStateAuthority) return;
+
+            var match = NetworkMatchManager.Instance;
+            if (match != null && match.Object != null && match.Object.IsValid)
+            {
+                if (lastHandledMatchRound == 0)
+                {
+                    lastHandledMatchRound = match.MatchRound;
+                }
+                else if (match.MatchRound != lastHandledMatchRound)
+                {
+                    lastHandledMatchRound = match.MatchRound;
+                    ResetForNewMatchRound();
+                }
+
+                bool ended = match.State == MatchState.Ended;
+                if (ended != matchFrozen)
+                {
+                    matchFrozen = ended;
+                    if (ended)
+                    {
+                        IsCarryingFlag = false;
+                        if (playerMovement != null) playerMovement.SetCarryingFlag(false);
+                        if (playerShooter != null) playerShooter.enabled = false;
+                    }
+                }
+
+                if (ended) return;
+            }
 
             if (respawnPending)
             {
@@ -380,6 +415,39 @@ namespace FlagBandits.Network
                 networkHealth.Respawn();
             }
 
+            if (playerInput != null)
+            {
+                playerInput.enabled = true;
+                playerInput.ActivateInput();
+                if (playerInput.actions != null)
+                {
+                    playerInput.actions.FindActionMap("Player")?.Enable();
+                }
+            }
+            if (playerMovement != null)
+            {
+                playerMovement.SetCarryingFlag(false);
+                playerMovement.enabled = true;
+            }
+            if (playerShooter != null) playerShooter.enabled = true;
+        }
+
+        private void ResetForNewMatchRound()
+        {
+            respawnPending = false;
+            respawnTimer = 0f;
+            respawnTeleported = false;
+            matchFrozen = false;
+            IsCarryingFlag = false;
+
+            TeleportToSpawnWhileDead();
+
+            if (networkHealth != null)
+            {
+                networkHealth.Respawn();
+            }
+
+            if (charController != null) charController.enabled = true;
             if (playerInput != null)
             {
                 playerInput.enabled = true;

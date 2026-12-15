@@ -14,6 +14,7 @@ namespace FlagBandits.Network
     public class NetworkBootstrap : MonoBehaviour
     {
         [SerializeField] private NetworkObject playerPrefab;
+        [SerializeField] private NetworkObject matchManagerPrefab;
         [SerializeField] private NetworkObject flagBluePrefab;
         [SerializeField] private NetworkObject flagRedPrefab;
         [SerializeField] private Transform[] spawnPoints;
@@ -70,15 +71,28 @@ namespace FlagBandits.Network
 
             if (runner.IsSharedModeMasterClient)
             {
+                EnsureMatchManagerSpawned();
                 EnsureFlagsSpawned();
             }
 
             await SpawnLocalPlayer();
         }
 
+        private void EnsureMatchManagerSpawned()
+        {
+            if (NetworkMatchManager.Instance != null) return;
+            if (matchManagerPrefab == null)
+            {
+                Debug.LogWarning("[NetworkBootstrap] MatchManager prefab is not assigned.");
+                return;
+            }
+
+            runner.Spawn(matchManagerPrefab, Vector3.zero, Quaternion.identity, null);
+        }
+
         private void EnsureFlagsSpawned()
         {
-            var zones = FindObjectsByType<TeamBaseZone>();
+            var zones = FindObjectsByType<TeamBaseZone>(FindObjectsSortMode.None);
             SpawnFlagForTeamIfMissing(Team.TeamA, flagBluePrefab, zones, 0);
             SpawnFlagForTeamIfMissing(Team.TeamB, flagRedPrefab, zones, 1);
         }
@@ -128,7 +142,7 @@ namespace FlagBandits.Network
             float waited = 0f;
             while (otherPlayersExpected > 0 && waited < 0.5f)
             {
-                var existing = FindObjectsByType<NetworkPlayer>();
+                var existing = FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None);
                 if (existing.Length >= otherPlayersExpected) break;
                 await Task.Delay(50);
                 waited += 0.05f;
@@ -136,7 +150,7 @@ namespace FlagBandits.Network
 
             int teamACount = 0;
             int teamBCount = 0;
-            foreach (var p in FindObjectsByType<NetworkPlayer>())
+            foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
             {
                 if (p == null || p.Object == null || !p.Object.IsValid) continue;
                 if (p.PlayerTeam == Team.TeamA) teamACount++;
@@ -161,7 +175,7 @@ namespace FlagBandits.Network
             Quaternion rot = Quaternion.identity;
             bool foundTeamSpawn = false;
 
-            foreach (var zone in FindObjectsByType<TeamBaseZone>())
+            foreach (var zone in FindObjectsByType<TeamBaseZone>(FindObjectsSortMode.None))
             {
                 if (zone != null && zone.Team == assignedTeam && zone.SpawnPoint != null)
                 {

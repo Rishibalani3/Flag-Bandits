@@ -4,23 +4,22 @@
 
 ## Current Status
 
-- Phase: 3 (CTF logic) IN PROGRESS — Step 3.2 (Flag Prefabs & NetworkFlag State Machine) completed & verified
+- Phase: 3 (CTF logic) COMPLETE — Step 3.3 (Captures, Score, Match Timer & Win Loop) verified in 2-player MPPM
 - Done:
-  1. `CTFSettings` ScriptableObject (`Assets/_Project/Settings/CTFSettings.asset`): Tunable pickup/return/capture radii, 10s dropped flag auto-return timer, post-respawn pickup delay, carry offset, and Step 3.3 match defaults.
-  2. `NetworkFlag` (`Assets/_Project/Scripts/Gameplay/NetworkFlag.cs`): Master-Client authoritative state machine (`AtBase`, `Carried`, `Dropped`) synced via `[Networked]` properties (`State`, `OwningTeam`, `CarrierPlayer`, `WorldAnchorPosition`, `ReturnTimer`).
-  3. Carrier Integration (`NetworkPlayer.cs` + `PlayerMovement.cs`): Automatically enables `SetCarryingFlag(true)` (`0.75x` speed, sprint disabled) while carrying enemy flag; drops flag to ground (or returns on void fall) when carrier dies or disconnects; uses `NetworkTransform.Teleport` before respawn to prevent flag re-grab.
-  4. Touch-to-Return & Auto-Return: Dropped flags return automatically after 10s or immediately when touched by a living teammate.
-  5. Flag Prefabs & Scene Wiring (`NetworkSetup.cs`): Generated `Flag_Blue.prefab` & `Flag_Red.prefab` (tagged `FusionPrefab`, `MasterClientObject` authority), `Base_TeamA` / `Base_TeamB` `TeamBaseZone` pedestals in `NetworkTest.unity`, and `CtfDebugHud` top-center flag status strip.
-  6. Verified: 2-player MPPM Play Mode test confirmed pickup, slowdown, drop on death, respawn without flag re-grab, and return; `dotnet build` passed with `0 Error(s)`.
-- Next up: Phase 3 — Step 3.3 (Captures, Score, Match Timer & Win Loop).
+  1. Reverted Unity `6000.6.10f1` package/project bump back to `6000.3.29f1` (6.3 LTS) in `Packages/manifest.json`, `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `ProjectSettings/VirtualProjectsConfig.json`, and fixed 6 `FindObjectsByType` calls (`FindObjectsSortMode.None`) for 6.3 compatibility.
+  2. `NetworkMatchManager` (`Assets/_Project/Scripts/Gameplay/NetworkMatchManager.cs` + `MatchManager.prefab`): Master-Client authoritative match state (`Playing`/`Ended`), `[Networked]` `TeamAScore`/`TeamBScore`, `MatchTimer` (360s), `WinningTeam`, `MatchRound`, and `RestartTimer` (`matchRestartDelay = 5f` in `CTFSettings`).
+  3. Capture Detection (`NetworkFlag.cs`): Detects living carrier reaching friendly `TeamBaseZone.FlagPedestal` within `flagCaptureRadius`, enforces `requireOwnFlagAtBaseToScore`, returns enemy flag to base, and calls `RegisterCapture`.
+  4. Round Reset & Score HUD (`NetworkPlayer.cs` + `CtfDebugHud.cs`): Freezes input/shooting on `MatchState.Ended`, teleports players to spawn with full HP on `MatchRound` increment, and renders live scoreboard, countdown timer, and victory/draw banner.
+  5. Verified: Unity `6000.3.29f1` compile (`0` errors), `NetworkSetup.SetupNetworkScene()`, Play Mode Photon connection (`consoleErrors: 0`), solo capture/scoring/slowdown, and 2-player MPPM test confirming hit detection, flag drop/respawn/return, and blocked capture when own flag is away from base.
+- Next up: Phase 4a — Review/refine `docs/design/MAP_RUINED_TOWN.md`.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
-- Unity version installed: 6000.6.10f1 (recorded in ProjectVersion.txt; 6.3 LTS earlier note superseded)
+- Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md (reverted accidental 6000.6.10f1 manifest bump)
 - Blockers: Android NDK install failed — fix before Phase 10
 
 ## Next session
 
-- Task: Phase 3 — Step 3.3: Captures, Score, Match Timer & Win Loop
-- Tool: Antigravity / Claude Code (Tier: STRONG per AGENTS.md)
+- Task: Phase 4a — Review/refine docs/design/MAP_RUINED_TOWN.md
+- Tool: Claude Code → Opus, High effort (Tier: STRONG per AGENTS.md)
 
 ## Open Questions
 
@@ -39,6 +38,7 @@
 - 2026-11-22: Photon FixedRegion set to "asia" so all local dev instances connect to the same cluster.
 - 2026-11-23: Phase 2 Networking Core finalized with remote hit detection, visual damage/death reactions, and bottom health HUD.
 - 2026-11-24: Phase 3 Step 3.1 completed: Team assignment (Team A Blue / Team B Red), team color materials, team-based base spawning, and team HUD badge.
+- 2026-12-15: Reverted Unity version & packages from 6000.6.10f1 back to 6000.3.29f1 (6.3 LTS) per AGENTS.md; added `FindObjectsSortMode.None` to `FindObjectsByType` calls for 6000.3 compatibility.
 
 ## Log (newest first)
 
@@ -48,6 +48,16 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-15 | Phase 3 — Step 3.3: Captures, Score, Timer & Win Loop (+ 6.3 LTS revert) | Author: Rishi | Tool: Antigravity | Model: Pro (High)
+- Done:
+  1. Reverted Unity `6000.6.10f1` package/project version bump back to `6000.3.29f1` (6.3 LTS) and updated `FindObjectsByType` calls with `FindObjectsSortMode.None`.
+  2. Created Master-Client authoritative `NetworkMatchManager` (`MatchManager.prefab`) tracking team scores, `360s` match timer, win/draw detection at `scoreToWin = 3` or timer expiry, and automatic `5s` round restart.
+  3. Added enemy flag capture detection in `NetworkFlag` (checks `flagCaptureRadius` at friendly `TeamBaseZone.FlagPedestal` and `requireOwnFlagAtBaseToScore`) and match-end freeze / round reset in `NetworkPlayer`.
+  4. Extended `CtfDebugHud` with top-center team scoreboard, countdown timer, and end-of-match banner; wired `MatchManager.prefab` into `NetworkBootstrap` and `NetworkSetup.cs` (`NetworkTest.unity`).
+  5. Verified: Unity `6000.3.29f1` compile (`0` errors), Play Mode Photon startup (`consoleErrors: 0`), solo capture/slowdown/scoring, and 2-player MPPM test confirming hit detection, flag drop/respawn, and capture blocked while own flag is away.
+- Files changed: Packages/manifest.json, Packages/packages-lock.json, ProjectSettings/ProjectVersion.txt, ProjectSettings/VirtualProjectsConfig.json, ProjectSettings/PackageManagerSettings.asset, Assets/Settings/UniversalRenderPipelineGlobalSettings.asset, Assets/_Project/Scripts/Gameplay/CTFSettings.cs, Assets/_Project/Scripts/Gameplay/NetworkMatchManager.cs, Assets/_Project/Scripts/Gameplay/NetworkFlag.cs, Assets/_Project/Scripts/Network/NetworkPlayer.cs, Assets/_Project/Scripts/Network/NetworkBootstrap.cs, Assets/_Project/Scripts/Player/ThirdPersonCamera.cs, Assets/_Project/Scripts/UI/CtfDebugHud.cs, Assets/_Project/Scripts/Editor/NetworkSetup.cs, Assets/_Project/Prefabs/MatchManager.prefab, Assets/_Project/Scenes/NetworkTest.unity, docs/PROGRESS.md
+- Bugs/Notes: Phase 3 CTF core verified across 2-player MPPM (win-banner/round-reset timeout can be spot-checked anytime by setting scoreToWin=1). Ready for Phase 4a (Ruined Town map spec review).
 
 ### 2026-11-26 | Phase 3 — Step 3.2: Flag Prefabs & NetworkFlag State Machine | Author: Akshay | Tool: Antigravity | Model: Pro (Planning)
 - Done: Implemented Step 3.2 CTF flag mechanics & scene setup:

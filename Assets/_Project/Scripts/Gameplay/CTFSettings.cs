@@ -60,5 +60,8 @@ namespace FlagBandits.Gameplay
 
         [Tooltip("Match duration in seconds (360 = 6 minutes)")]
         public float matchDurationSeconds = 360f;
+
+        [Tooltip("Seconds to show the match result banner before starting a new round")]
+        public float matchRestartDelay = 5f;
     }
 }

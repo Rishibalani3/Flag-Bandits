@@ -59,7 +59,7 @@ namespace FlagBandits.Player
 
             // Only follow an enabled PlayerMovement (remote network players have it disabled).
             PlayerMovement player = null;
-            foreach (var pm in Object.FindObjectsByType<PlayerMovement>())
+            foreach (var pm in Object.FindObjectsByType<PlayerMovement>(FindObjectsSortMode.None))
             {
                 if (pm.enabled) { player = pm; break; }
             }

@@ -4,7 +4,7 @@ using FlagBandits.Gameplay;
 namespace FlagBandits.UI
 {
     /// <summary>
-    /// Lightweight top-center OnGUI status strip displaying Blue and Red flag states
+    /// Lightweight top-center OnGUI scoreboard, timer, flag status strip, and match-end banner
     /// for Phase 3 gameplay verification before Phase 8 uGUI replacement.
     /// </summary>
     public class CtfDebugHud : MonoBehaviour
@@ -15,22 +15,75 @@ namespace FlagBandits.UI
         {
             if (!showHud) return;
 
+            var match = NetworkMatchManager.Instance;
+            bool hasMatch = match != null && match.Object != null && match.Object.IsValid;
             var blueFlag = NetworkFlag.FindFlag(Team.TeamA);
             var redFlag = NetworkFlag.FindFlag(Team.TeamB);
-            if (blueFlag == null && redFlag == null) return;
+            if (!hasMatch && blueFlag == null && redFlag == null) return;
 
-            float width = Mathf.Clamp(Screen.width * 0.42f, 340f, 560f);
-            float height = 38f;
+            float width = Mathf.Clamp(Screen.width * 0.46f, 380f, 620f);
+            float scoreHeight = hasMatch ? 36f : 0f;
+            float flagHeight = 36f;
+            float totalHeight = scoreHeight + flagHeight + (hasMatch ? 6f : 0f);
             float x = (Screen.width - width) * 0.5f;
-            float y = 12f;
+            float y = 10f;
 
-            GUI.color = new Color(0.08f, 0.1f, 0.18f, 0.85f);
-            GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
+            GUI.color = new Color(0.08f, 0.1f, 0.18f, 0.88f);
+            GUI.DrawTexture(new Rect(x, y, width, totalHeight), Texture2D.whiteTexture);
 
+            if (hasMatch)
+            {
+                DrawScoreRow(new Rect(x + 4f, y + 4f, width - 8f, scoreHeight - 4f), match);
+            }
+
+            float flagY = y + scoreHeight + (hasMatch ? 4f : 4f);
             float halfWidth = width * 0.5f;
-            DrawFlagBadge(new Rect(x + 4f, y + 4f, halfWidth - 6f, height - 8f), "BLUE FLAG", blueFlag, new Color(0.2f, 0.5f, 1f, 0.9f));
-            DrawFlagBadge(new Rect(x + halfWidth + 2f, y + 4f, halfWidth - 6f, height - 8f), "RED FLAG", redFlag, new Color(0.95f, 0.25f, 0.25f, 0.9f));
+            DrawFlagBadge(new Rect(x + 4f, flagY, halfWidth - 6f, flagHeight - 8f), "BLUE FLAG", blueFlag, new Color(0.2f, 0.5f, 1f, 0.9f));
+            DrawFlagBadge(new Rect(x + halfWidth + 2f, flagY, halfWidth - 6f, flagHeight - 8f), "RED FLAG", redFlag, new Color(0.95f, 0.25f, 0.25f, 0.9f));
+
+            if (hasMatch && match.State == MatchState.Ended)
+            {
+                DrawMatchEndedBanner(match);
+            }
+
             GUI.color = Color.white;
+        }
+
+        private static void DrawScoreRow(Rect rect, NetworkMatchManager match)
+        {
+            float sideWidth = rect.width * 0.28f;
+            float centerWidth = rect.width - sideWidth * 2f;
+
+            // Blue score
+            GUI.color = new Color(0.15f, 0.35f, 0.8f, 0.9f);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, sideWidth - 4f, rect.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            var scoreStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 16
+            };
+            GUI.Label(new Rect(rect.x, rect.y, sideWidth - 4f, rect.height), $"BLUE: {match.TeamAScore}", scoreStyle);
+
+            // Match timer + target
+            string timerText = match.State == MatchState.Playing
+                ? FormatTime(match.GetRemainingMatchTime())
+                : "MATCH OVER";
+            var centerStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 14
+            };
+            GUI.Label(new Rect(rect.x + sideWidth, rect.y, centerWidth, rect.height), $"{timerText}  (First to {match.ScoreToWin})", centerStyle);
+
+            // Red score
+            float redX = rect.x + sideWidth + centerWidth + 4f;
+            GUI.color = new Color(0.8f, 0.18f, 0.18f, 0.9f);
+            GUI.DrawTexture(new Rect(redX, rect.y, sideWidth - 4f, rect.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(redX, rect.y, sideWidth - 4f, rect.height), $"RED: {match.TeamBScore}", scoreStyle);
         }
 
         private static void DrawFlagBadge(Rect rect, string title, NetworkFlag flag, Color accentColor)
@@ -48,6 +101,53 @@ namespace FlagBandits.UI
 
             string statusText = FormatFlagStatus(flag);
             GUI.Label(rect, $"{title}: {statusText}", style);
+        }
+
+        private static void DrawMatchEndedBanner(NetworkMatchManager match)
+        {
+            float bannerW = Mathf.Clamp(Screen.width * 0.44f, 360f, 540f);
+            float bannerH = 120f;
+            float bannerX = (Screen.width - bannerW) * 0.5f;
+            float bannerY = (Screen.height - bannerH) * 0.35f;
+
+            Color bg = match.WinningTeam == Team.TeamA
+                ? new Color(0.1f, 0.28f, 0.65f, 0.94f)
+                : (match.WinningTeam == Team.TeamB
+                    ? new Color(0.65f, 0.12f, 0.12f, 0.94f)
+                    : new Color(0.18f, 0.2f, 0.26f, 0.94f));
+
+            GUI.color = bg;
+            GUI.DrawTexture(new Rect(bannerX, bannerY, bannerW, bannerH), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+
+            string headline = match.WinningTeam == Team.TeamA
+                ? "BLUE TEAM WINS!"
+                : (match.WinningTeam == Team.TeamB ? "RED TEAM WINS!" : "MATCH DRAW!");
+
+            var titleStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 24
+            };
+            var subStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 14
+            };
+
+            GUI.Label(new Rect(bannerX, bannerY + 14f, bannerW, 38f), headline, titleStyle);
+            GUI.Label(new Rect(bannerX, bannerY + 52f, bannerW, 24f), $"Final Score: Blue {match.TeamAScore} - {match.TeamBScore} Red", subStyle);
+            GUI.Label(new Rect(bannerX, bannerY + 80f, bannerW, 24f), $"Next match in {match.GetRemainingRestartTime():F1}s...", subStyle);
+        }
+
+        private static string FormatTime(float seconds)
+        {
+            int total = Mathf.Max(0, Mathf.CeilToInt(seconds));
+            int mins = total / 60;
+            int secs = total % 60;
+            return $"{mins:00}:{secs:00}";
         }
 
         private static string FormatFlagStatus(NetworkFlag flag)
