@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using FlagBandits.Gameplay;
 
 namespace FlagBandits.Player
 {
@@ -25,15 +26,22 @@ namespace FlagBandits.Player
         private bool jumpRequested;
         private Vector2 lastInput;
 
+        private LadderZone activeLadder;
+        private float ladderDetachCooldown;
+        private readonly Collider[] ladderOverlapBuffer = new Collider[8];
+
         private Vector3 spawnPosition;
         private Quaternion spawnRotation;
+        private bool hasExplicitSpawnPoint;
 
         public bool IsGrounded => isGrounded;
         public bool IsMoving { get; private set; }
+        public bool IsClimbingLadder => activeLadder != null;
         public bool IsNetworked { get; set; } = false;
         public Vector3 Velocity => controller != null ? controller.velocity : Vector3.zero;
         public Vector3 SpawnPosition => spawnPosition;
         public Quaternion SpawnRotation => spawnRotation;
+        public bool HasExplicitSpawnPoint => hasExplicitSpawnPoint;
 
         private void Awake()
         {
@@ -55,6 +63,7 @@ namespace FlagBandits.Player
 
         private void OnDisable()
         {
+            DetachFromLadder(0f);
             moveAction?.Disable();
             jumpAction?.Disable();
             sprintAction?.Disable();
@@ -62,8 +71,11 @@ namespace FlagBandits.Player
 
         private void Start()
         {
-            spawnPosition = transform.position;
-            spawnRotation = transform.rotation;
+            if (!hasExplicitSpawnPoint)
+            {
+                spawnPosition = transform.position;
+                spawnRotation = transform.rotation;
+            }
         }
 
         private void SetupInputActions()
@@ -122,10 +134,23 @@ namespace FlagBandits.Player
 
             if (controller == null || !controller.enabled) return;
 
+            if (ladderDetachCooldown > 0f)
+            {
+                ladderDetachCooldown = Mathf.Max(0f, ladderDetachCooldown - deltaTime);
+            }
+
             CheckFallReset();
+
+            if (activeLadder != null)
+            {
+                HandleLadderClimb(deltaTime);
+                return;
+            }
+
             CheckGrounded();
-            HandleMovement(deltaTime);
+            Vector3 moveDirection = HandleMovement(deltaTime);
             HandleJumpAndGravity(deltaTime);
+            TryAttachToLadder(moveDirection);
         }
 
         private void CheckFallReset()
@@ -140,6 +165,8 @@ namespace FlagBandits.Player
 
         public void ResetToSpawn(bool keepControllerDisabled = false)
         {
+            DetachFromLadder(0f);
+
             if (controller != null)
             {
                 controller.enabled = false;
@@ -159,6 +186,7 @@ namespace FlagBandits.Player
         {
             spawnPosition = position;
             spawnRotation = rotation;
+            hasExplicitSpawnPoint = true;
         }
 
         private void CheckGrounded()
@@ -170,7 +198,7 @@ namespace FlagBandits.Player
             }
         }
 
-        private void HandleMovement(float deltaTime)
+        private Vector2 ReadMoveInput()
         {
             Vector2 input = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
 
@@ -192,6 +220,12 @@ namespace FlagBandits.Player
             }
 
             lastInput = input;
+            return input;
+        }
+
+        private Vector3 HandleMovement(float deltaTime)
+        {
+            Vector2 input = ReadMoveInput();
             Vector3 moveDirection = Vector3.zero;
 
             if (cameraTransform == null && Camera.main != null)
@@ -243,6 +277,146 @@ namespace FlagBandits.Player
             }
 
             controller.Move(moveDirection * (targetSpeed * deltaTime));
+            return moveDirection;
+        }
+
+        private void TryAttachToLadder(Vector3 moveDirection)
+        {
+            if (ladderDetachCooldown > 0f || moveDirection.sqrMagnitude < 0.001f)
+            {
+                return;
+            }
+
+            int hitCount = OverlapLadderTriggers(0.05f);
+            if (hitCount <= 0) return;
+
+            float feetY = transform.position.y + controller.center.y - (controller.height * 0.5f);
+            Vector3 moveDirFlat = new Vector3(moveDirection.x, 0f, moveDirection.z).normalized;
+
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider hit = ladderOverlapBuffer[i];
+                if (hit == null) continue;
+
+                LadderZone ladder = hit.GetComponent<LadderZone>();
+                if (ladder == null) continue;
+
+                if (feetY >= ladder.TopY - 0.15f) continue;
+
+                Vector3 climbDir = ladder.ClimbDirection;
+                if (Vector3.Dot(moveDirFlat, climbDir) > 0.35f && Vector3.Dot(transform.forward, climbDir) > 0.2f)
+                {
+                    activeLadder = ladder;
+                    verticalVelocity = Vector3.zero;
+                    jumpRequested = false;
+                    isGrounded = false;
+                    return;
+                }
+            }
+        }
+
+        private void HandleLadderClimb(float deltaTime)
+        {
+            if (activeLadder == null || !activeLadder.gameObject.activeInHierarchy)
+            {
+                DetachFromLadder(0f);
+                return;
+            }
+
+            if (jumpRequested)
+            {
+                jumpRequested = false;
+                DetachFromLadder(0.35f);
+                verticalVelocity.y = Mathf.Sqrt(2f * settings.jumpHeight * -settings.gravity);
+                return;
+            }
+
+            Vector3 climbDir = activeLadder.ClimbDirection;
+            Quaternion faceLadderRot = Quaternion.LookRotation(climbDir, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, faceLadderRot, settings.rotationSpeed * deltaTime);
+
+            Vector2 input = ReadMoveInput();
+            float climbInput = Mathf.Clamp(input.y, -1f, 1f);
+            IsMoving = Mathf.Abs(climbInput) > 0.05f;
+
+            float climbSpeed = settings.ladderClimbSpeed > 0f ? settings.ladderClimbSpeed : 3.5f;
+            if (isCarryingFlag)
+            {
+                climbSpeed *= settings.flagCarrierSpeedMultiplier;
+            }
+
+            // Gently center laterally along the ladder axis so top parapet gaps stay clear.
+            Vector3 triggerPos = activeLadder.transform.position;
+            Vector3 toTrigger = new Vector3(triggerPos.x - transform.position.x, 0f, triggerPos.z - transform.position.z);
+            Vector3 lateralOffset = toTrigger - climbDir * Vector3.Dot(toTrigger, climbDir);
+            Vector3 lateralMove = Vector3.ClampMagnitude(lateralOffset, 4f * deltaTime);
+
+            float forwardDist = Vector3.Dot(toTrigger, climbDir);
+            Vector3 forwardNudge = forwardDist > 0.05f ? climbDir * Mathf.Min(forwardDist, 2f * deltaTime) : Vector3.zero;
+            Vector3 verticalMove = Vector3.up * (climbInput * climbSpeed * deltaTime);
+
+            controller.Move(lateralMove + forwardNudge + verticalMove);
+
+            float feetY = transform.position.y + controller.center.y - (controller.height * 0.5f);
+            if (climbInput > 0.05f && feetY >= activeLadder.TopY - 0.05f)
+            {
+                float targetCenterY = activeLadder.TopY + (controller.height * 0.5f) - controller.center.y + 0.08f;
+                float stepUp = Mathf.Max(0f, targetCenterY - transform.position.y);
+                if (stepUp > 0f)
+                {
+                    controller.Move(Vector3.up * stepUp);
+                }
+
+                Vector3 landingPos = triggerPos + climbDir * activeLadder.TopStepForwardDistance;
+                Vector3 stepForward = new Vector3(landingPos.x - transform.position.x, 0f, landingPos.z - transform.position.z);
+                if (stepForward.sqrMagnitude > 0.001f)
+                {
+                    controller.Move(stepForward);
+                }
+
+                DetachFromLadder(0.35f);
+                return;
+            }
+
+            if (climbInput < -0.05f && controller.isGrounded)
+            {
+                DetachFromLadder(0.35f);
+                return;
+            }
+
+            if (!IsOverlappingLadder(activeLadder))
+            {
+                DetachFromLadder(0.2f);
+            }
+        }
+
+        private int OverlapLadderTriggers(float radiusPadding)
+        {
+            Vector3 center = transform.TransformPoint(controller.center);
+            float halfCyl = Mathf.Max(0f, (controller.height * 0.5f) - controller.radius);
+            Vector3 p1 = center + Vector3.up * halfCyl;
+            Vector3 p2 = center - Vector3.up * halfCyl;
+            return Physics.OverlapCapsuleNonAlloc(p1, p2, controller.radius + radiusPadding, ladderOverlapBuffer, ~0, QueryTriggerInteraction.Collide);
+        }
+
+        private bool IsOverlappingLadder(LadderZone ladder)
+        {
+            if (ladder == null) return false;
+            int hitCount = OverlapLadderTriggers(0.2f);
+            for (int i = 0; i < hitCount; i++)
+            {
+                if (ladderOverlapBuffer[i] != null && ladderOverlapBuffer[i].GetComponent<LadderZone>() == ladder)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void DetachFromLadder(float cooldown)
+        {
+            activeLadder = null;
+            ladderDetachCooldown = cooldown;
         }
 
         private void HandleJumpAndGravity(float deltaTime)

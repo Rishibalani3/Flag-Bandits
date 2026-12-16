@@ -103,7 +103,7 @@ namespace FlagBandits.Network
             changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
 
             bool isLocal = HasStateAuthority || HasInputAuthority || (Object != null && Object.StateAuthority == Runner.LocalPlayer);
-            Debug.Log($"[NetworkPlayer] Spawned! isLocal: {isLocal}, HasStateAuthority: {HasStateAuthority}, StateAuthority: {Object.StateAuthority}, LocalPlayer: {Runner.LocalPlayer}, Team: {PlayerTeam}");
+            Debug.Log($"[NetworkPlayer] Spawned! isLocal: {isLocal}, HasStateAuthority: {HasStateAuthority}, StateAuthority: {Object.StateAuthority}, LocalPlayer: {Runner.LocalPlayer}, Team: {PlayerTeam}, pos: {transform.position}, frame: {Time.frameCount}");
             gameObject.name = isLocal ? $"Player (Local - {PlayerTeam})" : $"Player (Remote {Object.StateAuthority} - {PlayerTeam})";
 
             networkHealth = GetComponent<NetworkHealth>();
@@ -130,6 +130,15 @@ namespace FlagBandits.Network
 
             if (isLocal)
             {
+                if (HasStateAuthority && playerMovement != null && networkTransform != null && Runner != null && Runner.IsRunning)
+                {
+                    Vector3 spawnPos = playerMovement.HasExplicitSpawnPoint ? playerMovement.SpawnPosition : transform.position;
+                    Quaternion spawnRot = playerMovement.HasExplicitSpawnPoint ? playerMovement.SpawnRotation : transform.rotation;
+                    if (charController != null) charController.enabled = false;
+                    transform.SetPositionAndRotation(spawnPos, spawnRot);
+                    networkTransform.Teleport(spawnPos, spawnRot);
+                    if (charController != null) charController.enabled = true;
+                }
                 EnableLocalPlayer();
             }
             else

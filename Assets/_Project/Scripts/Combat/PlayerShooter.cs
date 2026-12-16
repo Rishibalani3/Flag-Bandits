@@ -89,6 +89,11 @@ namespace FlagBandits.Combat
                 return;
             }
 
+            if (playerMovement != null && playerMovement.IsClimbingLadder)
+            {
+                return;
+            }
+
             bool wantsToFire = false;
             if (attackAction != null && attackAction.enabled)
             {
@@ -274,7 +279,7 @@ namespace FlagBandits.Combat
 
         private bool TryGetFirstHitNotSelf(Ray ray, float maxDistance, out RaycastHit closestHit)
         {
-            RaycastHit[] hits = Physics.RaycastAll(ray, maxDistance, weaponSettings.hitLayers);
+            RaycastHit[] hits = Physics.RaycastAll(ray, maxDistance, weaponSettings.hitLayers, QueryTriggerInteraction.Ignore);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
             Transform rootTransform = transform.root;

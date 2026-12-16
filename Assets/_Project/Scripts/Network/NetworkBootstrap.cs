@@ -174,15 +174,20 @@ namespace FlagBandits.Network
             Vector3 pos = Vector3.zero;
             Quaternion rot = Quaternion.identity;
             bool foundTeamSpawn = false;
+            int teamSlot = (assignedTeam == Team.TeamA) ? teamACount : teamBCount;
 
             foreach (var zone in FindObjectsByType<TeamBaseZone>(FindObjectsSortMode.None))
             {
-                if (zone != null && zone.Team == assignedTeam && zone.SpawnPoint != null)
+                if (zone != null && zone.Team == assignedTeam)
                 {
-                    pos = zone.SpawnPoint.position;
-                    rot = zone.SpawnPoint.rotation;
-                    foundTeamSpawn = true;
-                    break;
+                    Transform spawn = zone.GetSpawnPoint(teamSlot);
+                    if (spawn != null)
+                    {
+                        pos = spawn.position;
+                        rot = spawn.rotation;
+                        foundTeamSpawn = true;
+                        break;
+                    }
                 }
             }
 
@@ -210,6 +215,12 @@ namespace FlagBandits.Network
                 if (netPlayer != null)
                 {
                     netPlayer.PlayerTeam = assignedTeam;
+                }
+
+                var pm = obj.GetComponent<FlagBandits.Player.PlayerMovement>();
+                if (pm != null)
+                {
+                    pm.SetSpawnPoint(pos, rot);
                 }
             });
         }

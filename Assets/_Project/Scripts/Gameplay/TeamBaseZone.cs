@@ -13,11 +13,38 @@ namespace FlagBandits.Gameplay
 
         [Header("Pedestal & Spawn References")]
         [SerializeField] private Transform flagPedestal;
-        [SerializeField] private Transform spawnPoint;
+        [SerializeField] private Transform[] spawnPoints;
 
         public Team Team => team;
         public Transform FlagPedestal => flagPedestal != null ? flagPedestal : transform;
-        public Transform SpawnPoint => spawnPoint != null ? spawnPoint : transform;
+        public Transform SpawnPoint => GetSpawnPoint(0);
+        public int SpawnPointCount => spawnPoints != null ? spawnPoints.Length : 0;
+
+        /// <summary>
+        /// Returns the spawn Transform for the given zero-based team slot index.
+        /// Falls back to index 0 or the base transform if unassigned.
+        /// </summary>
+        public Transform GetSpawnPoint(int slot)
+        {
+            if (spawnPoints != null && spawnPoints.Length > 0)
+            {
+                int index = slot >= 0 ? (slot % spawnPoints.Length) : 0;
+                if (spawnPoints[index] != null)
+                {
+                    return spawnPoints[index];
+                }
+
+                for (int i = 0; i < spawnPoints.Length; i++)
+                {
+                    if (spawnPoints[i] != null)
+                    {
+                        return spawnPoints[i];
+                    }
+                }
+            }
+
+            return transform;
+        }
 
         private void OnDrawGizmos()
         {

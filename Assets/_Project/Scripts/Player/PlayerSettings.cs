@@ -15,6 +15,9 @@ namespace FlagBandits.Player
         [Tooltip("Flag carrier speed penalty multiplier")]
         public float flagCarrierSpeedMultiplier = 0.75f;
 
+        [Tooltip("Vertical ladder climb speed in m/s (multiplied by flagCarrierSpeedMultiplier when carrying a flag)")]
+        public float ladderClimbSpeed = 3.5f;
+
         [Header("Jump & Gravity")]
         [Tooltip("Jump apex height in meters")]
         public float jumpHeight = 1.8f;
