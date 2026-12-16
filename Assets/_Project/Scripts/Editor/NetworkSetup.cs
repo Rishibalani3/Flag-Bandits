@@ -426,7 +426,9 @@ public static class NetworkSetup
         var so = new SerializedObject(zone);
         so.FindProperty("team").intValue = (int)team;
         so.FindProperty("flagPedestal").objectReferenceValue = anchor.transform;
-        so.FindProperty("spawnPoint").objectReferenceValue = spawnPoint;
+        var spawnPointsProp = so.FindProperty("spawnPoints");
+        spawnPointsProp.arraySize = 1;
+        spawnPointsProp.GetArrayElementAtIndex(0).objectReferenceValue = spawnPoint;
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 

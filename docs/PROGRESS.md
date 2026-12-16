@@ -4,10 +4,9 @@
 
 ## Current Status
 
-- Phase: 4a (Map spec) COMPLETE — `docs/design/MAP_RUINED_TOWN.md` upgraded to v2 (build-ready)
-- Done: exact coordinates/sizes for arena, bases, 3 lanes, tower, market hall, 8 ladders, 4 doors, 6 pickups, 10 spawns, NavMesh links; mortar range verified; 4b build steps + acceptance checklist.
-- Next up: Phase 4b — Ruined Town greybox (ProBuilder) + NavMesh, built via editor script from the spec.
-- Needed in 4b: install `com.unity.probuilder`; `TeamBaseZone` multi-spawn (`Transform[] spawnPoints`); ladder climb (`PlayerSettings.ladderClimbSpeed`). Doors/pickups/mortar = markers only.
+- Phase: 4b (Map blockout) COMPLETE — `Map_RuinedTown.unity` built via editor script from `MAP_RUINED_TOWN.md` v2; Path A chosen (keep Ruined Town for MVP; handle open/locked door visuals & logic in Phase 5, final 3D art for ladders/buildings post-MVP).
+- Done: installed `com.unity.probuilder` (`6.1.4`); implemented `TeamBaseZone` multi-spawn (`Transform[] spawnPoints`, `GetSpawnPoint(int slot)`), `NetworkBootstrap` team-slot spawning, `PlayerSettings.ladderClimbSpeed = 3.5f` + `LadderZone` + `PlayerMovement` ladder climb (`×0.75` carrier, jump detach, auto-step, no shooting while climbing), `RuinedTownBlockoutBuilder.cs`, 8 URP Simple Lit blockout materials, `Map_RuinedTown.unity` (all geometry, 4 wedges, 8 ladders, 4 door markers, 6 pickup markers, mortar mount, 10 spawns, 16 `NavMeshLink`s), and fixed `NetworkTransform` initial-tick spawn race (`PlayerMovement.SetSpawnPoint` + `NetworkTransform.Teleport` on spawn).
+- Next up: Phase 5 — Weapons (pickups, pistol, rifle, shotgun, grenades, melee) + lockable doors (`D1`/`D2` logic & open/locked visuals).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -15,8 +14,8 @@
 
 ## Next session
 
-- Task: Phase 4b — Greybox Ruined Town from MAP_RUINED_TOWN.md v2 (editor-script builder, NavMesh, multi-spawn, ladder climb)
-- Tool: Antigravity → Flash (Tier: FAST per AGENTS.md); escalate ladder/spawn netcode issues to Claude Code Opus
+- Task: Phase 5 — Weapons (pickups, pistol, rifle, shotgun, grenades, melee) + lockable door behavior/visuals
+- Tool: Antigravity → Flash / Gemini 4 Hydrogen (Tier: FAST per AGENTS.md)
 
 ## Open Questions
 
@@ -37,6 +36,7 @@
 - 2026-11-24: Phase 3 Step 3.1 completed: Team assignment (Team A Blue / Team B Red), team color materials, team-based base spawning, and team HUD badge.
 - 2026-12-16: Ruined Town spec v2: mortar range 15–27 m, splash 3.5 m (flags/spawns unreachable); routes reclassified by measured length (street shortest, rooftops = high-ground/flank lane); ladders 3.5 m/s, carrier ×0.75, no shooting while climbing; doors lockable by either team, Master Client owned; 5 spawns per team.
 - 2026-12-15: Reverted Unity version & packages from 6000.6.10f1 back to 6000.3.29f1 (6.3 LTS) per AGENTS.md; added `FindObjectsSortMode.None` to `FindObjectsByType` calls for 6000.3 compatibility.
+- 2026-12-16: Phase 4b kept Ruined Town layout (Path A) for MVP; door lock/open state + visuals deferred to Phase 5 and final 3D meshes (ladders/buildings) to post-MVP art pass. `RuinedTownBlockoutBuilder` snaps `NavMeshLink` endpoints inward onto baked NavMesh polygons to account for `agentRadius = 0.5` margin.
 
 ## Log (newest first)
 
@@ -46,6 +46,17 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-16 | Phase 4b — Ruined Town blockout, multi-spawn & ladder climb | Author: Rishi | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
+- Done:
+  1. Installed `com.unity.probuilder` (`6.1.4`); configured `Ladder` tag/layer, `Ladder` NavMesh area (cost `3`), and Humanoid NavMesh agent (`0.5` radius, `2.0` height, `0.3` step, `45°` slope).
+  2. Updated `TeamBaseZone` (`Transform[] spawnPoints`, `GetSpawnPoint(int slot)`), `NetworkBootstrap` (team-slot spawn assignment), and `NetworkSetup` (`spawnPoints` array).
+  3. Added `PlayerSettings.ladderClimbSpeed = 3.5f`, `LadderZone`, `PlayerMovement` ladder climb (`3.5 m/s`, `×0.75` carrier, auto-step top, jump detach), and `PlayerShooter` climb fire lock + `QueryTriggerInteraction.Ignore`.
+  4. Created `RuinedTownBlockoutBuilder.cs` (`Flag Bandits/Build Ruined Town Blockout`) and generated `Map_RuinedTown.unity` + 8 URP Simple Lit blockout materials + `NavMeshSurface`/`NavMeshModifier`s/16 `NavMeshLink`s.
+  5. Fixed `MasterClient` spawn-under-map race (`NetworkTransform` overwriting initial position before `PlayerMovement.Start()`) via `PlayerMovement.SetSpawnPoint` in `NetworkBootstrap` and `networkTransform.Teleport` in `NetworkPlayer.Spawned()`.
+  6. Verified: 0 compile/console errors, all 14 `NavMesh.CalculatePath` routes + all 16 `NavMeshLink`s returned `PathComplete`, and Play Mode spawned Team A at `(-38.50, 1.10, 0.00)` cleanly across `1438+` frames.
+- Files changed: Packages/manifest.json, Packages/packages-lock.json, ProjectSettings/TagManager.asset, ProjectSettings/NavMeshAreas.asset, Assets/_Project/Scripts/Gameplay/TeamBaseZone.cs, Assets/_Project/Scripts/Gameplay/LadderZone.cs, Assets/_Project/Scripts/Network/NetworkBootstrap.cs, Assets/_Project/Scripts/Network/NetworkPlayer.cs, Assets/_Project/Scripts/Player/PlayerSettings.cs, Assets/_Project/Scripts/Player/PlayerMovement.cs, Assets/_Project/Scripts/Combat/PlayerShooter.cs, Assets/_Project/Scripts/Editor/NetworkSetup.cs, Assets/_Project/Scripts/Editor/RuinedTownBlockoutBuilder.cs, Assets/_Project/Materials/Blockout/*, Assets/_Project/Scenes/Map_RuinedTown.unity, docs/PROGRESS.md
+- Bugs/Notes: `NavMeshSurface.BuildNavMesh()` builds `NavMeshData` in-memory on the component rather than a standalone `.asset` file — click Bake on `Map_RuinedTown`'s `NavMeshSurface` in the Editor (or save `.asset` in Phase 7) so `NavMeshData` persists across machines for bots. Full 2-player MPPM route/draw-call spot-check can continue alongside Phase 5.
 
 ### 2026-12-16 | Phase 4a — Ruined Town map spec v2 | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
 - Done: Rewrote `docs/design/MAP_RUINED_TOWN.md` as a build-ready spec checked against PlayerSettings/CTFSettings/Player.prefab (jump 1.8 m, speeds 6/9/4.5, capture 2.2 m, CC r0.5 h2): exact boxes for arena, bases (raised 1 m pedestal, 2 ramps, 2 entrances, 5 spawns), rooftop/street/alley lanes, planks, clock tower + mortar range table, market hall, 8 ladders, 4 doors, pickups, NavMesh surface/modifiers/links (Blue + Red), 4b build steps, perf notes, acceptance checklist.
