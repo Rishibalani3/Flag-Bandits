@@ -4,22 +4,19 @@
 
 ## Current Status
 
-- Phase: 3 (CTF logic) COMPLETE — Step 3.3 (Captures, Score, Match Timer & Win Loop) verified in 2-player MPPM
-- Done:
-  1. Reverted Unity `6000.6.10f1` package/project bump back to `6000.3.29f1` (6.3 LTS) in `Packages/manifest.json`, `Packages/packages-lock.json`, `ProjectSettings/ProjectVersion.txt`, `ProjectSettings/VirtualProjectsConfig.json`, and fixed 6 `FindObjectsByType` calls (`FindObjectsSortMode.None`) for 6.3 compatibility.
-  2. `NetworkMatchManager` (`Assets/_Project/Scripts/Gameplay/NetworkMatchManager.cs` + `MatchManager.prefab`): Master-Client authoritative match state (`Playing`/`Ended`), `[Networked]` `TeamAScore`/`TeamBScore`, `MatchTimer` (360s), `WinningTeam`, `MatchRound`, and `RestartTimer` (`matchRestartDelay = 5f` in `CTFSettings`).
-  3. Capture Detection (`NetworkFlag.cs`): Detects living carrier reaching friendly `TeamBaseZone.FlagPedestal` within `flagCaptureRadius`, enforces `requireOwnFlagAtBaseToScore`, returns enemy flag to base, and calls `RegisterCapture`.
-  4. Round Reset & Score HUD (`NetworkPlayer.cs` + `CtfDebugHud.cs`): Freezes input/shooting on `MatchState.Ended`, teleports players to spawn with full HP on `MatchRound` increment, and renders live scoreboard, countdown timer, and victory/draw banner.
-  5. Verified: Unity `6000.3.29f1` compile (`0` errors), `NetworkSetup.SetupNetworkScene()`, Play Mode Photon connection (`consoleErrors: 0`), solo capture/scoring/slowdown, and 2-player MPPM test confirming hit detection, flag drop/respawn/return, and blocked capture when own flag is away from base.
-- Next up: Phase 4a — Review/refine `docs/design/MAP_RUINED_TOWN.md`.
+- Phase: 4a (Map spec) COMPLETE — `docs/design/MAP_RUINED_TOWN.md` upgraded to v2 (build-ready)
+- Done: exact coordinates/sizes for arena, bases, 3 lanes, tower, market hall, 8 ladders, 4 doors, 6 pickups, 10 spawns, NavMesh links; mortar range verified; 4b build steps + acceptance checklist.
+- Next up: Phase 4b — Ruined Town greybox (ProBuilder) + NavMesh, built via editor script from the spec.
+- Needed in 4b: install `com.unity.probuilder`; `TeamBaseZone` multi-spawn (`Transform[] spawnPoints`); ladder climb (`PlayerSettings.ladderClimbSpeed`). Doors/pickups/mortar = markers only.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
-- Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md (reverted accidental 6000.6.10f1 manifest bump)
+- Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
+- Untracked: `Assets/Photon/FusionDemos/`, `Assets/Photon/FusionMenu/` — decide whether to commit or gitignore.
 
 ## Next session
 
-- Task: Phase 4a — Review/refine docs/design/MAP_RUINED_TOWN.md
-- Tool: Claude Code → Opus, High effort (Tier: STRONG per AGENTS.md)
+- Task: Phase 4b — Greybox Ruined Town from MAP_RUINED_TOWN.md v2 (editor-script builder, NavMesh, multi-spawn, ladder climb)
+- Tool: Antigravity → Flash (Tier: FAST per AGENTS.md); escalate ladder/spawn netcode issues to Claude Code Opus
 
 ## Open Questions
 
@@ -38,6 +35,7 @@
 - 2026-11-22: Photon FixedRegion set to "asia" so all local dev instances connect to the same cluster.
 - 2026-11-23: Phase 2 Networking Core finalized with remote hit detection, visual damage/death reactions, and bottom health HUD.
 - 2026-11-24: Phase 3 Step 3.1 completed: Team assignment (Team A Blue / Team B Red), team color materials, team-based base spawning, and team HUD badge.
+- 2026-12-16: Ruined Town spec v2: mortar range 15–27 m, splash 3.5 m (flags/spawns unreachable); routes reclassified by measured length (street shortest, rooftops = high-ground/flank lane); ladders 3.5 m/s, carrier ×0.75, no shooting while climbing; doors lockable by either team, Master Client owned; 5 spawns per team.
 - 2026-12-15: Reverted Unity version & packages from 6000.6.10f1 back to 6000.3.29f1 (6.3 LTS) per AGENTS.md; added `FindObjectsSortMode.None` to `FindObjectsByType` calls for 6000.3 compatibility.
 
 ## Log (newest first)
@@ -48,6 +46,11 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-16 | Phase 4a — Ruined Town map spec v2 | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
+- Done: Rewrote `docs/design/MAP_RUINED_TOWN.md` as a build-ready spec checked against PlayerSettings/CTFSettings/Player.prefab (jump 1.8 m, speeds 6/9/4.5, capture 2.2 m, CC r0.5 h2): exact boxes for arena, bases (raised 1 m pedestal, 2 ramps, 2 entrances, 5 spawns), rooftop/street/alley lanes, planks, clock tower + mortar range table, market hall, 8 ladders, 4 doors, pickups, NavMesh surface/modifiers/links (Blue + Red), 4b build steps, perf notes, acceptance checklist.
+- Files changed: docs/design/MAP_RUINED_TOWN.md, docs/PROGRESS.md
+- Bugs/Notes: Not validated in Unity (spec only). ProBuilder not installed yet. Rooftop lane is not the fastest carrier route by geometry; zipline is the Phase 9 fallback if unused.
 
 ### 2026-12-15 | Phase 3 — Step 3.3: Captures, Score, Timer & Win Loop (+ 6.3 LTS revert) | Author: Rishi | Tool: Antigravity | Model: Pro (High)
 - Done:
