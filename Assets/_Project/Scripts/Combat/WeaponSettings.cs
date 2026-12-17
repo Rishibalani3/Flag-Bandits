@@ -6,6 +6,9 @@ namespace FlagBandits.Combat
     public class WeaponSettings : ScriptableObject
     {
         [Header("General")]
+        [Tooltip("Weapon archetype")]
+        public WeaponType weaponType = WeaponType.Pistol;
+
         [Tooltip("Name of the weapon")]
         public string weaponName = "Basic Pistol";
 
@@ -13,21 +16,46 @@ namespace FlagBandits.Combat
         public bool isAutomatic = true;
 
         [Header("Combat Stats")]
-        [Tooltip("Damage dealt per hit")]
+        [Tooltip("Damage dealt per hit (or per pellet for shotgun)")]
         public float damage = 20f;
 
-        [Tooltip("Rate of fire in rounds per second")]
+        [Tooltip("Rate of fire in rounds (or swings) per second")]
         public float fireRate = 5f;
 
         [Tooltip("Maximum effective range in meters")]
         public float maxRange = 60f;
 
+        [Tooltip("Number of pellets fired per shot (1 for single-shot, >1 for shotgun)")]
+        public int pelletsPerShot = 1;
+
+        [Tooltip("Random cone spread in degrees")]
+        public float spreadAngleDegrees = 0f;
+
+        [Tooltip("Sweep radius in meters for melee attacks")]
+        public float meleeSweepRadius = 0.65f;
+
         [Tooltip("Physics impulse force applied to rigidbodies upon impact")]
         public float impactForce = 150f;
+
+        [Header("Ammo")]
+        [Tooltip("If true, this weapon never runs out of ammo")]
+        public bool infiniteAmmo = true;
+
+        [Tooltip("Ammo granted when picked up")]
+        public int startingAmmo = 0;
+
+        [Tooltip("Maximum ammo capacity")]
+        public int maxAmmo = 0;
 
         [Header("Visuals & FX")]
         [Tooltip("Duration in seconds that the bullet tracer line is visible")]
         public float tracerDuration = 0.04f;
+
+        [Tooltip("Color of the bullet tracer")]
+        public Color tracerColor = new Color(1f, 0.95f, 0.3f, 1f);
+
+        [Tooltip("Starting width of the bullet tracer")]
+        public float tracerWidth = 0.12f;
 
         [Tooltip("Layer mask of colliders this weapon can hit")]
         public LayerMask hitLayers = ~0;

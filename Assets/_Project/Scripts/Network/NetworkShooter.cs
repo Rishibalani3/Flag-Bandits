@@ -1,35 +1,45 @@
 using UnityEngine;
 using Fusion;
+using FlagBandits.Combat;
 
 namespace FlagBandits.Network
 {
     /// <summary>
     /// Networked shooting. The local PlayerShooter handles input and local raycasting.
-    /// This component broadcasts visual effects (tracers, muzzle flash) to remote clients
-    /// and sends damage RPCs to victims for server-authoritative validation.
+    /// This component broadcasts equipped weapon state, visual effects (tracers, muzzle flash,
+    /// shotgun pellets, melee swing) to remote clients and sends damage RPCs to victims.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
     public class NetworkShooter : NetworkBehaviour
     {
         [Header("References")]
         [SerializeField] private Transform firePoint;
+        [SerializeField] private WeaponSettings shotgunSettings;
+        [SerializeField] private WeaponSettings rifleSettings;
+        [SerializeField] private WeaponSettings pistolSettings;
 
-        // Networked tick counter — incremented each shot so remotes detect new shots.
+        // Networked tick state — synced to remotes for visual parity.
+        [Networked] public WeaponType EquippedWeapon { get; set; }
         [Networked] public int ShotCount { get; set; }
         [Networked] public Vector3 LastHitPoint { get; set; }
         [Networked] public Vector3 LastFireOrigin { get; set; }
+        [Networked] public WeaponType LastShotWeapon { get; set; }
+        [Networked] public int LastShotSeed { get; set; }
 
         private int localShotCount;
         private Material tracerMaterial;
         private Material flashMaterial;
+        private WeaponVisuals weaponVisuals;
 
         private void Awake()
         {
+            weaponVisuals = GetComponent<WeaponVisuals>();
+
             Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
             if (unlitShader == null) unlitShader = Shader.Find("Sprites/Default");
 
             tracerMaterial = new Material(unlitShader);
-            tracerMaterial.color = new Color(1f, 0.95f, 0.3f, 1f);
+            tracerMaterial.color = Color.white;
 
             flashMaterial = new Material(unlitShader);
             flashMaterial.color = new Color(1f, 0.9f, 0.5f, 1f);
@@ -41,21 +51,36 @@ namespace FlagBandits.Network
 
             if (firePoint == null)
             {
-                // Find the DefaultFirePoint child created by PlayerShooter
                 var fp = transform.Find("DefaultFirePoint");
                 if (fp != null) firePoint = fp;
             }
+
+            if (weaponVisuals == null)
+            {
+                weaponVisuals = GetComponent<WeaponVisuals>();
+            }
+            weaponVisuals?.SetEquippedWeapon(EquippedWeapon);
         }
 
         public override void Render()
         {
-            // Detect new shots from remote players by watching ShotCount changes.
-            if (!HasStateAuthority && ShotCount != localShotCount)
+            if (!HasStateAuthority)
             {
-                // A new shot was fired by the remote owner — show visuals.
-                SpawnRemoteTracer(LastFireOrigin, LastHitPoint);
-                SpawnRemoteMuzzleFlash(LastFireOrigin, (LastHitPoint - LastFireOrigin).normalized);
-                localShotCount = ShotCount;
+                weaponVisuals?.SetEquippedWeapon(EquippedWeapon);
+
+                if (ShotCount != localShotCount)
+                {
+                    PlayRemoteShotVisuals();
+                    localShotCount = ShotCount;
+                }
+            }
+        }
+
+        public void SetEquippedWeapon(WeaponType type)
+        {
+            if (Object != null && Object.IsValid && HasStateAuthority)
+            {
+                EquippedWeapon = type;
             }
         }
 
@@ -63,12 +88,14 @@ namespace FlagBandits.Network
         /// Called by the LOCAL PlayerShooter when the local player fires.
         /// Updates networked state so remotes can render visuals.
         /// </summary>
-        public void OnLocalShot(Vector3 origin, Vector3 hitPoint)
+        public void OnLocalShot(Vector3 origin, Vector3 hitPoint, WeaponType weaponType = WeaponType.Pistol, int shotSeed = 0)
         {
-            if (!HasStateAuthority) return;
+            if (Object == null || !Object.IsValid || !HasStateAuthority) return;
 
             LastFireOrigin = origin;
             LastHitPoint = hitPoint;
+            LastShotWeapon = weaponType;
+            LastShotSeed = shotSeed;
             ShotCount++;
         }
 
@@ -80,21 +107,92 @@ namespace FlagBandits.Network
         {
             if (victimHealth == null) return;
 
-            // In Shared Mode, we call an RPC that runs on the victim's State Authority.
             victimHealth.RPC_ReceiveDamage(damage, shooterPos, maxRange);
         }
 
         // ---- Remote Visual Effects ----
 
-        private void SpawnRemoteTracer(Vector3 start, Vector3 end)
+        private void PlayRemoteShotVisuals()
+        {
+            weaponVisuals?.PlayFireKick(LastShotWeapon);
+
+            if (LastShotWeapon == WeaponType.Melee)
+            {
+                Vector3 dir = (LastHitPoint - LastFireOrigin).normalized;
+                if (dir.sqrMagnitude < 0.001f) dir = transform.forward;
+                SpawnRemoteMeleeSlash(LastFireOrigin, dir);
+                return;
+            }
+
+            Vector3 baseDir = (LastHitPoint - LastFireOrigin).normalized;
+            if (baseDir.sqrMagnitude < 0.001f) baseDir = transform.forward;
+
+            if (LastShotWeapon == WeaponType.Shotgun)
+            {
+                int pellets = shotgunSettings != null ? Mathf.Max(1, shotgunSettings.pelletsPerShot) : 8;
+                float spread = shotgunSettings != null ? shotgunSettings.spreadAngleDegrees : 7.5f;
+                float range = shotgunSettings != null ? shotgunSettings.maxRange : 22f;
+                Color col = shotgunSettings != null ? shotgunSettings.tracerColor : new Color(1f, 0.45f, 0.15f, 1f);
+                float width = shotgunSettings != null && shotgunSettings.tracerWidth > 0f ? shotgunSettings.tracerWidth : 0.08f;
+
+                var rng = new System.Random(LastShotSeed != 0 ? LastShotSeed : 1);
+                for (int i = 0; i < pellets; i++)
+                {
+                    Vector3 pelletDir = PlayerShooter.ApplySpread(baseDir, spread, rng);
+                    Vector3 pelletEnd = LastFireOrigin + pelletDir * range;
+                    if (Physics.Raycast(LastFireOrigin, pelletDir, out RaycastHit hit, range, ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        pelletEnd = hit.point;
+                    }
+                    SpawnRemoteTracer(LastFireOrigin, pelletEnd, col, width);
+                }
+
+                SpawnRemoteMuzzleFlash(LastFireOrigin, baseDir);
+                return;
+            }
+
+            Color tracerColor = LastShotWeapon == WeaponType.Rifle
+                ? (rifleSettings != null ? rifleSettings.tracerColor : new Color(1f, 0.72f, 0.2f, 1f))
+                : (pistolSettings != null ? pistolSettings.tracerColor : new Color(1f, 0.95f, 0.3f, 1f));
+            float tracerWidth = LastShotWeapon == WeaponType.Rifle
+                ? (rifleSettings != null && rifleSettings.tracerWidth > 0f ? rifleSettings.tracerWidth : 0.10f)
+                : (pistolSettings != null && pistolSettings.tracerWidth > 0f ? pistolSettings.tracerWidth : 0.12f);
+
+            SpawnRemoteTracer(LastFireOrigin, LastHitPoint, tracerColor, tracerWidth);
+            SpawnRemoteMuzzleFlash(LastFireOrigin, baseDir);
+        }
+
+        private void SpawnRemoteMeleeSlash(Vector3 origin, Vector3 direction)
+        {
+            GameObject slashObj = new GameObject("RemoteMeleeSlash");
+            slashObj.transform.position = origin + direction * 0.9f;
+            slashObj.transform.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(0f, 0f, -35f);
+
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            quad.name = "SlashArc";
+            Destroy(quad.GetComponent<Collider>());
+            quad.transform.SetParent(slashObj.transform, false);
+            quad.transform.localScale = new Vector3(1.1f, 0.08f, 0.45f);
+
+            var rend = quad.GetComponent<MeshRenderer>();
+            if (rend != null && flashMaterial != null)
+            {
+                rend.material = flashMaterial;
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            Destroy(slashObj, 0.1f);
+        }
+
+        private void SpawnRemoteTracer(Vector3 start, Vector3 end, Color color, float startWidth)
         {
             GameObject lineObj = new GameObject("RemoteTracer");
             var tracer = lineObj.AddComponent<LineRenderer>();
             tracer.material = tracerMaterial;
-            tracer.startWidth = 0.12f;
-            tracer.endWidth = 0.05f;
-            tracer.startColor = new Color(1f, 0.95f, 0.4f, 1f);
-            tracer.endColor = new Color(1f, 0.55f, 0.1f, 0.8f);
+            tracer.startWidth = startWidth;
+            tracer.endWidth = startWidth * 0.42f;
+            tracer.startColor = color;
+            tracer.endColor = new Color(color.r, color.g * 0.65f, color.b * 0.3f, 0.75f);
             tracer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             tracer.receiveShadows = false;
             tracer.positionCount = 2;

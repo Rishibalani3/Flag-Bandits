@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 4b (Map blockout) COMPLETE — `Map_RuinedTown.unity` built via editor script from `MAP_RUINED_TOWN.md` v2; Path A chosen (keep Ruined Town for MVP; handle open/locked door visuals & logic in Phase 5, final 3D art for ladders/buildings post-MVP).
-- Done: installed `com.unity.probuilder` (`6.1.4`); implemented `TeamBaseZone` multi-spawn (`Transform[] spawnPoints`, `GetSpawnPoint(int slot)`), `NetworkBootstrap` team-slot spawning, `PlayerSettings.ladderClimbSpeed = 3.5f` + `LadderZone` + `PlayerMovement` ladder climb (`×0.75` carrier, jump detach, auto-step, no shooting while climbing), `RuinedTownBlockoutBuilder.cs`, 8 URP Simple Lit blockout materials, `Map_RuinedTown.unity` (all geometry, 4 wedges, 8 ladders, 4 door markers, 6 pickup markers, mortar mount, 10 spawns, 16 `NavMeshLink`s), and fixed `NetworkTransform` initial-tick spawn race (`PlayerMovement.SetSpawnPoint` + `NetworkTransform.Teleport` on spawn).
-- Next up: Phase 5 — Weapons (pickups, pistol, rifle, shotgun, grenades, melee) + lockable doors (`D1`/`D2` logic & open/locked visuals).
+- Phase: 5 (Weapons & Lockable Doors) IN PROGRESS — Sub-tasks 5.1 (weapon loadout + Pistol/Rifle/Shotgun/Melee) & 5.2 (throwable grenades + dev test dummies) complete; Sub-tasks 5.3 (pickups) & 5.4 (lockable doors) remaining.
+- Done: Phases 0–4b complete (`Map_RuinedTown.unity` blockout, ladders, 10 spawns, NavMesh). Phase 5.1–5.2: `WeaponType`, expanded `WeaponSettings` + `Pistol`/`Rifle`/`Shotgun`/`Melee` SOs, `WeaponLoadout` (3-slot switching, ammo depletion, flag-carrier Pistol-only lock, HUD) & `WeaponVisuals`, multi-pellet/melee `PlayerShooter` & synced `NetworkShooter`/`NetworkPlayer`, `GrenadeSettings` + `NetworkGrenade` (`Grenade.prefab`, bounce, 2.2s fuse, LoS-occluded splash damage, blast VFX), `TargetDummy` death visual + 2 dev test dummies in `Map_RuinedTown.unity`, and `WeaponSetup.cs`.
+- Next up: Phase 5.3 & 5.4 — Master-Client weapon/grenade pickups (`PK_*`) + lockable doors (`D1`/`D2` logic & open/locked visuals), plus 2-player MPPM test of all Phase 5 weapons.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Task: Phase 5 — Weapons (pickups, pistol, rifle, shotgun, grenades, melee) + lockable door behavior/visuals
+- Task: Phase 5 (cont.) — Networked weapon/grenade pickups (`PK_*`) + lockable doors (`D1`/`D2` behavior & open/locked visuals) + 2-player MPPM check
 - Tool: Antigravity → Flash / Gemini 4 Hydrogen (Tier: FAST per AGENTS.md)
 
 ## Open Questions
@@ -46,6 +46,16 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-17 | Phase 5 (5.1–5.2) — Weapons loadout, Pistol/Rifle/Shotgun/Melee, Grenades & Test Dummies | Author: Rishi | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
+- Done:
+  1. Added `WeaponType` and expanded `WeaponSettings` (pellets, spread, melee sweep radius, ammo limits, tracer color/width); created/updated `WeaponSettings_{Pistol,Rifle,Shotgun,Melee}.asset` via `WeaponSetup.cs`.
+  2. Implemented `WeaponVisuals` (blockout held weapon meshes + fire/melee swing kick) and `WeaponLoadout` (slots `[1]` Pistol, `[2]` Rifle/Shotgun, `[3]` Melee, `Q`/scroll cycling, ammo auto-fallback to Pistol, flag-carrier Pistol-only lock, bottom-right weapon/grenade HUD, and temporary `F6`/`F7`/`F8` Editor test hotkeys).
+  3. Updated `PlayerShooter` (multi-pellet shotgun spread + aggregated hit damage, melee spherecast/overlap + LoS check) and `NetworkShooter` + `NetworkPlayer` (synced equipped weapon, deterministic remote shotgun spread, remote melee slash, loadout reset on respawn/new round).
+  4. Implemented `GrenadeSettings` (`GrenadeSettings.asset`) and `NetworkGrenade` (`Grenade.prefab`: bouncy physics, 2.2s fuse, LoS-occluded splash damage, 0.5× self-damage, expanding blast VFX, networked spawn + offline fallback).
+  5. Updated `TargetDummy` with knocked-down death state and placed 2 dev test dummies (`DevTestDummies`) in `Map_RuinedTown.unity` (`0` compile errors, `0` console errors).
+- Files changed: Assets/_Project/Scripts/Combat/WeaponType.cs, Assets/_Project/Scripts/Combat/WeaponSettings.cs, Assets/_Project/Scripts/Combat/WeaponVisuals.cs, Assets/_Project/Scripts/Combat/WeaponLoadout.cs, Assets/_Project/Scripts/Combat/PlayerShooter.cs, Assets/_Project/Scripts/Combat/GrenadeSettings.cs, Assets/_Project/Scripts/Combat/NetworkGrenade.cs, Assets/_Project/Scripts/Combat/TargetDummy.cs, Assets/_Project/Scripts/Network/NetworkShooter.cs, Assets/_Project/Scripts/Network/NetworkPlayer.cs, Assets/_Project/Scripts/Editor/WeaponSetup.cs, Assets/_Project/Settings/WeaponSettings_*.asset, Assets/_Project/Settings/GrenadeSettings.asset, Assets/_Project/Settings/GrenadeBounce.physicMaterial, Assets/_Project/Materials/GrenadeMat.mat, Assets/_Project/Prefabs/Grenade.prefab, Assets/_Project/Prefabs/Player.prefab, Assets/_Project/Scenes/Map_RuinedTown.unity, docs/PROGRESS.md
+- Bugs/Notes: 5.1 tested solo; 5.2 (grenades + dummies) and 2-player MPPM verification pending (to test at start of next session alongside 5.3 pickups & 5.4 lockable doors). Temporary `F6`/`F7`/`F8` Editor hotkeys in `WeaponLoadout` can be kept or disabled once 5.3 pickups are wired. Remove `DevTestDummies` from `Map_RuinedTown.unity` before Phase 9/release.
 
 ### 2026-12-16 | Phase 4b — Ruined Town blockout, multi-spawn & ladder climb | Author: Rishi | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
 - Done:

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc50746bb7bf83546ad103903de70b23, type: 3}
+  m_Name: GrenadeSettings
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Combat.GrenadeSettings
+  startingGrenades: 0
+  pickupGrantCount: 2
+  maxGrenades: 4
+  throwSpeed: 18
+  upwardThrowBoost: 4.5
+  fuseSeconds: 2.2
+  throwCooldown: 0.8
+  bounciness: 0.45
+  explosionRadius: 4.5
+  maxDamage: 85
+  minDamage: 20
+  selfDamageMultiplier: 0.5
+  explosionImpulse: 450
+  damageLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
