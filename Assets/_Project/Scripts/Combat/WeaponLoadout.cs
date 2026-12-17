@@ -1,0 +1,482 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Fusion;
+using FlagBandits.Gameplay;
+using FlagBandits.Network;
+using FlagBandits.Player;
+
+namespace FlagBandits.Combat
+{
+    /// <summary>
+    /// Manages the local player's weapon slots:
+    /// Slot 0 (1): Basic Pistol (always owned, infinite ammo, forced while carrying flag)
+    /// Slot 1 (2): Special pickup gun (Rifle or Shotgun, limited ammo)
+    /// Slot 2 (3): Melee (always owned, infinite uses)
+    /// </summary>
+    public class WeaponLoadout : MonoBehaviour
+    {
+        public const int SlotPistol = 0;
+        public const int SlotSpecial = 1;
+        public const int SlotMelee = 2;
+
+        [Header("Default Weapon Assets")]
+        [SerializeField] private WeaponSettings pistolSettings;
+        [SerializeField] private WeaponSettings rifleSettings;
+        [SerializeField] private WeaponSettings shotgunSettings;
+        [SerializeField] private WeaponSettings meleeSettings;
+        [SerializeField] private GrenadeSettings grenadeSettings;
+        [SerializeField] private GameObject grenadePrefab;
+
+        [Header("Debug / Testing")]
+        [SerializeField] private bool enableDebugWeaponHotkeys = true;
+        [SerializeField] private bool showWeaponHud = true;
+
+        private WeaponSettings specialSettings;
+        private int specialAmmo;
+        private int grenadeCount;
+        private float nextGrenadeTime;
+        private int activeSlot = SlotPistol;
+        private bool isCarryingFlag;
+        private float flagLockWarningTimer;
+
+        private PlayerShooter playerShooter;
+        private PlayerMovement playerMovement;
+        private NetworkPlayer networkPlayer;
+        private NetworkShooter networkShooter;
+        private NetworkHealth networkHealth;
+        private WeaponVisuals weaponVisuals;
+
+        public WeaponSettings CurrentWeapon
+        {
+            get
+            {
+                switch (activeSlot)
+                {
+                    case SlotSpecial:
+                        return specialSettings != null ? specialSettings : pistolSettings;
+                    case SlotMelee:
+                        return meleeSettings != null ? meleeSettings : pistolSettings;
+                    default:
+                        return pistolSettings;
+                }
+            }
+        }
+
+        public WeaponType CurrentWeaponType => CurrentWeapon != null ? CurrentWeapon.weaponType : WeaponType.Pistol;
+        public WeaponSettings SpecialWeapon => specialSettings;
+        public int SpecialAmmo => specialAmmo;
+        public int SpecialMaxAmmo => specialSettings != null ? specialSettings.maxAmmo : 0;
+        public int GrenadeCount => grenadeCount;
+        public int MaxGrenades => grenadeSettings != null ? grenadeSettings.maxGrenades : 4;
+        public int ActiveSlot => activeSlot;
+        public bool IsCarryingFlag => isCarryingFlag;
+
+        private void Awake()
+        {
+            playerShooter = GetComponent<PlayerShooter>();
+            playerMovement = GetComponent<PlayerMovement>();
+            networkPlayer = GetComponent<NetworkPlayer>();
+            networkShooter = GetComponent<NetworkShooter>();
+            networkHealth = GetComponent<NetworkHealth>();
+            weaponVisuals = GetComponent<WeaponVisuals>();
+
+            LoadFallbackSettings();
+            grenadeCount = grenadeSettings != null ? grenadeSettings.startingGrenades : 0;
+            SyncEquippedWeapon();
+        }
+
+        private void Update()
+        {
+            if (networkHealth != null && networkHealth.IsDead) return;
+
+            HandleSwitchingInput();
+            HandleGrenadeInput();
+
+            if (flagLockWarningTimer > 0f)
+            {
+                flagLockWarningTimer = Mathf.Max(0f, flagLockWarningTimer - Time.deltaTime);
+            }
+
+#if UNITY_EDITOR
+            if (enableDebugWeaponHotkeys && Keyboard.current != null)
+            {
+                if (Keyboard.current.f6Key.wasPressedThisFrame && rifleSettings != null)
+                {
+                    GrantWeapon(rifleSettings);
+                }
+                else if (Keyboard.current.f7Key.wasPressedThisFrame && shotgunSettings != null)
+                {
+                    GrantWeapon(shotgunSettings);
+                }
+                else if (Keyboard.current.f8Key.wasPressedThisFrame)
+                {
+                    int grant = grenadeSettings != null ? grenadeSettings.pickupGrantCount : 2;
+                    AddGrenades(grant);
+                }
+            }
+#endif
+        }
+
+        public void SetCarryingFlag(bool carrying)
+        {
+            isCarryingFlag = carrying;
+            if (isCarryingFlag && activeSlot != SlotPistol)
+            {
+                activeSlot = SlotPistol;
+                SyncEquippedWeapon();
+            }
+        }
+
+        public bool CanEquipWeapon(WeaponSettings candidate)
+        {
+            if (candidate == null) return false;
+            if (candidate.weaponType == WeaponType.Pistol || candidate.weaponType == WeaponType.Melee)
+            {
+                return false;
+            }
+
+            // Don't consume a pickup if player already holds this exact weapon at max ammo.
+            if (specialSettings == candidate && specialAmmo >= candidate.maxAmmo && candidate.maxAmmo > 0)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        public bool GrantWeapon(WeaponSettings newWeapon)
+        {
+            if (!CanEquipWeapon(newWeapon)) return false;
+
+            int grantAmount = newWeapon.startingAmmo > 0 ? newWeapon.startingAmmo : newWeapon.maxAmmo;
+            if (specialSettings == newWeapon)
+            {
+                int cap = newWeapon.maxAmmo > 0 ? newWeapon.maxAmmo : int.MaxValue;
+                specialAmmo = Mathf.Min(cap, specialAmmo + grantAmount);
+            }
+            else
+            {
+                specialSettings = newWeapon;
+                int cap = newWeapon.maxAmmo > 0 ? newWeapon.maxAmmo : int.MaxValue;
+                specialAmmo = Mathf.Min(cap, grantAmount);
+            }
+
+            if (!isCarryingFlag)
+            {
+                activeSlot = SlotSpecial;
+                SyncEquippedWeapon();
+            }
+
+            return true;
+        }
+
+        public bool SelectSlot(int slotIndex)
+        {
+            if (slotIndex < SlotPistol || slotIndex > SlotMelee) return false;
+
+            if (isCarryingFlag && slotIndex != SlotPistol)
+            {
+                flagLockWarningTimer = 1.25f;
+                if (activeSlot != SlotPistol)
+                {
+                    activeSlot = SlotPistol;
+                    SyncEquippedWeapon();
+                }
+                return false;
+            }
+
+            if (slotIndex == SlotSpecial && (specialSettings == null || specialAmmo <= 0))
+            {
+                return false;
+            }
+
+            if (slotIndex == SlotMelee && meleeSettings == null)
+            {
+                return false;
+            }
+
+            if (activeSlot != slotIndex)
+            {
+                activeSlot = slotIndex;
+                SyncEquippedWeapon();
+            }
+            return true;
+        }
+
+        public void CycleWeapon(int direction)
+        {
+            if (isCarryingFlag)
+            {
+                flagLockWarningTimer = 1.25f;
+                return;
+            }
+
+            int step = direction >= 0 ? 1 : -1;
+            int candidate = activeSlot;
+            for (int i = 0; i < 3; i++)
+            {
+                candidate = (candidate + step + 3) % 3;
+                if (SelectSlot(candidate)) return;
+            }
+        }
+
+        public bool HasAmmoForCurrentWeapon()
+        {
+            WeaponSettings weapon = CurrentWeapon;
+            if (weapon == null) return false;
+            if (weapon.infiniteAmmo || activeSlot != SlotSpecial) return true;
+            return specialAmmo > 0;
+        }
+
+        public void ConsumeAmmoAfterShot()
+        {
+            WeaponSettings weapon = CurrentWeapon;
+            if (weapon == null || weapon.infiniteAmmo || activeSlot != SlotSpecial)
+            {
+                return;
+            }
+
+            specialAmmo = Mathf.Max(0, specialAmmo - 1);
+            if (specialAmmo <= 0)
+            {
+                specialSettings = null;
+                activeSlot = SlotPistol;
+                SyncEquippedWeapon();
+            }
+        }
+
+        public void ResetLoadout()
+        {
+            specialSettings = null;
+            specialAmmo = 0;
+            grenadeCount = grenadeSettings != null ? grenadeSettings.startingGrenades : 0;
+            activeSlot = SlotPistol;
+            flagLockWarningTimer = 0f;
+            SyncEquippedWeapon();
+        }
+
+        public bool CanAddGrenades()
+        {
+            return grenadeCount < MaxGrenades;
+        }
+
+        public bool AddGrenades(int amount)
+        {
+            if (amount <= 0 || grenadeCount >= MaxGrenades) return false;
+            grenadeCount = Mathf.Min(MaxGrenades, grenadeCount + amount);
+            return true;
+        }
+
+        private void HandleGrenadeInput()
+        {
+            if (Keyboard.current == null || !Keyboard.current.gKey.wasPressedThisFrame) return;
+
+            if (isCarryingFlag)
+            {
+                flagLockWarningTimer = 1.25f;
+                return;
+            }
+
+            if (playerMovement != null && playerMovement.IsClimbingLadder) return;
+            if (grenadeCount <= 0 || Time.time < nextGrenadeTime) return;
+            if (grenadePrefab == null)
+            {
+                Debug.LogWarning("[WeaponLoadout] Grenade prefab is not assigned.");
+                return;
+            }
+
+            ThrowGrenade();
+        }
+
+        private void ThrowGrenade()
+        {
+            if (playerMovement != null)
+            {
+                playerMovement.FaceAimDirection(true);
+            }
+
+            Camera cam = Camera.main;
+            Vector3 aimDir = cam != null ? cam.transform.forward : transform.forward;
+            aimDir.Normalize();
+
+            float speed = grenadeSettings != null ? grenadeSettings.throwSpeed : 18f;
+            float upBoost = grenadeSettings != null ? grenadeSettings.upwardThrowBoost : 4.5f;
+            float cooldown = grenadeSettings != null ? grenadeSettings.throwCooldown : 0.8f;
+
+            Vector3 throwOrigin = transform.position + Vector3.up * 0.65f + aimDir * 0.75f;
+            Vector3 velocity = aimDir * speed + Vector3.up * upBoost;
+
+            if (networkPlayer != null && networkPlayer.Object != null && networkPlayer.Object.IsValid && networkPlayer.Runner != null && networkPlayer.Runner.IsRunning)
+            {
+                NetworkObject netPrefab = grenadePrefab.GetComponent<NetworkObject>();
+                if (netPrefab != null)
+                {
+                    Team team = networkPlayer.PlayerTeam;
+                    PlayerRef owner = networkPlayer.Runner.LocalPlayer;
+                    networkPlayer.Runner.Spawn(netPrefab, throwOrigin, Quaternion.identity, owner, (r, obj) =>
+                    {
+                        var ng = obj.GetComponent<NetworkGrenade>();
+                        if (ng != null)
+                        {
+                            ng.InitializeThrow(velocity, team, owner, grenadeSettings, transform.root);
+                        }
+                    });
+                }
+            }
+            else
+            {
+                GameObject go = Instantiate(grenadePrefab, throwOrigin, Quaternion.identity);
+                var ng = go.GetComponent<NetworkGrenade>();
+                if (ng != null)
+                {
+                    ng.InitializeThrow(velocity, Team.None, PlayerRef.None, grenadeSettings, transform.root);
+                }
+            }
+
+            grenadeCount = Mathf.Max(0, grenadeCount - 1);
+            nextGrenadeTime = Time.time + cooldown;
+        }
+
+        private void HandleSwitchingInput()
+        {
+            if (Keyboard.current != null)
+            {
+                if (Keyboard.current.digit1Key.wasPressedThisFrame)
+                {
+                    SelectSlot(SlotPistol);
+                }
+                else if (Keyboard.current.digit2Key.wasPressedThisFrame)
+                {
+                    SelectSlot(SlotSpecial);
+                }
+                else if (Keyboard.current.digit3Key.wasPressedThisFrame)
+                {
+                    SelectSlot(SlotMelee);
+                }
+                else if (Keyboard.current.qKey.wasPressedThisFrame)
+                {
+                    CycleWeapon(1);
+                }
+            }
+
+            if (Mouse.current != null)
+            {
+                float scrollY = Mouse.current.scroll.ReadValue().y;
+                if (scrollY > 0.1f)
+                {
+                    CycleWeapon(-1);
+                }
+                else if (scrollY < -0.1f)
+                {
+                    CycleWeapon(1);
+                }
+            }
+        }
+
+        private void SyncEquippedWeapon()
+        {
+            WeaponSettings current = CurrentWeapon;
+            if (playerShooter != null && current != null)
+            {
+                playerShooter.SetWeaponSettings(current);
+            }
+
+            WeaponType type = CurrentWeaponType;
+            if (weaponVisuals != null)
+            {
+                weaponVisuals.SetEquippedWeapon(type);
+            }
+
+            if (networkShooter != null)
+            {
+                networkShooter.SetEquippedWeapon(type);
+            }
+        }
+
+        private void LoadFallbackSettings()
+        {
+            if (pistolSettings == null) pistolSettings = Resources.Load<WeaponSettings>("WeaponSettings_Pistol");
+            if (rifleSettings == null) rifleSettings = Resources.Load<WeaponSettings>("WeaponSettings_Rifle");
+            if (shotgunSettings == null) shotgunSettings = Resources.Load<WeaponSettings>("WeaponSettings_Shotgun");
+            if (meleeSettings == null) meleeSettings = Resources.Load<WeaponSettings>("WeaponSettings_Melee");
+            if (grenadeSettings == null) grenadeSettings = Resources.Load<GrenadeSettings>("GrenadeSettings");
+        }
+
+        public void SetWeaponReferences(WeaponSettings pistol, WeaponSettings rifle, WeaponSettings shotgun, WeaponSettings melee, GrenadeSettings grenade = null, GameObject grenadeObj = null)
+        {
+            pistolSettings = pistol;
+            rifleSettings = rifle;
+            shotgunSettings = shotgun;
+            meleeSettings = melee;
+            if (grenade != null) grenadeSettings = grenade;
+            if (grenadeObj != null) grenadePrefab = grenadeObj;
+            SyncEquippedWeapon();
+        }
+
+        private void OnGUI()
+        {
+            if (!showWeaponHud) return;
+            if (networkShooter != null && networkShooter.Object != null && networkShooter.Object.IsValid && !networkShooter.HasStateAuthority) return;
+            if (networkHealth != null && networkHealth.IsDead) return;
+
+            float slotW = 175f;
+            float slotH = 32f;
+            float gap = 5f;
+            float x = Screen.width - slotW - 18f;
+            float bottomY = Screen.height - 20f;
+
+            string specialLabel = specialSettings != null
+                ? $"[2] {ShortName(specialSettings)}  {specialAmmo}/{specialSettings.maxAmmo}"
+                : "[2] ---";
+
+            DrawSlotRow(new Rect(x, bottomY - (slotH * 4 + gap * 3), slotW, slotH), "[1] Pistol  INF", activeSlot == SlotPistol, true);
+            DrawSlotRow(new Rect(x, bottomY - (slotH * 3 + gap * 2), slotW, slotH), specialLabel, activeSlot == SlotSpecial, specialSettings != null && specialAmmo > 0 && !isCarryingFlag);
+            DrawSlotRow(new Rect(x, bottomY - (slotH * 2 + gap), slotW, slotH), "[3] Melee  INF", activeSlot == SlotMelee, !isCarryingFlag);
+            DrawSlotRow(new Rect(x, bottomY - slotH, slotW, slotH), $"[G] Grenades  {grenadeCount}/{MaxGrenades}", false, grenadeCount > 0 && !isCarryingFlag);
+
+            if (flagLockWarningTimer > 0f)
+            {
+                GUI.color = new Color(0.95f, 0.72f, 0.1f, 0.95f);
+                var warnStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleRight,
+                    fontStyle = FontStyle.Bold,
+                    fontSize = 13
+                };
+                GUI.Label(new Rect(x - 100f, bottomY - (slotH * 4 + gap * 3) - 26f, slotW + 100f, 22f), "CARRYING FLAG: PISTOL ONLY", warnStyle);
+            }
+
+            GUI.color = Color.white;
+        }
+
+        private static void DrawSlotRow(Rect rect, string text, bool isActive, bool isAvailable)
+        {
+            GUI.color = isActive
+                ? new Color(0.95f, 0.75f, 0.15f, 0.92f)
+                : (isAvailable ? new Color(0.10f, 0.12f, 0.18f, 0.82f) : new Color(0.10f, 0.12f, 0.18f, 0.45f));
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+
+            GUI.color = isActive ? Color.black : (isAvailable ? Color.white : new Color(0.65f, 0.65f, 0.65f, 0.7f));
+            var style = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontStyle = isActive ? FontStyle.Bold : FontStyle.Normal,
+                fontSize = 13,
+                padding = new RectOffset(10, 8, 0, 0)
+            };
+            GUI.Label(rect, text, style);
+        }
+
+        private static string ShortName(WeaponSettings w)
+        {
+            if (w == null) return "---";
+            switch (w.weaponType)
+            {
+                case WeaponType.Rifle: return "Rifle";
+                case WeaponType.Shotgun: return "Shotgun";
+                case WeaponType.Melee: return "Melee";
+                default: return w.weaponName;
+            }
+        }
+    }
+}

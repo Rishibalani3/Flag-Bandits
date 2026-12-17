@@ -53,6 +53,8 @@ namespace FlagBandits.Network
         private CharacterController charController;
         private PlayerInput playerInput;
         private PlayerShooter playerShooter;
+        private WeaponLoadout weaponLoadout;
+        private WeaponVisuals weaponVisuals;
 
         private Renderer playerRenderer;
         private Color originalColor = Color.white;
@@ -112,6 +114,8 @@ namespace FlagBandits.Network
             charController = GetComponent<CharacterController>();
             playerInput = GetComponent<PlayerInput>();
             playerShooter = GetComponent<PlayerShooter>();
+            weaponLoadout = GetComponent<WeaponLoadout>();
+            weaponVisuals = GetComponent<WeaponVisuals>();
 
             if (networkHealth != null)
             {
@@ -152,6 +156,7 @@ namespace FlagBandits.Network
 
                 if (playerMovement != null) playerMovement.enabled = false;
                 if (playerShooter != null) playerShooter.enabled = false;
+                if (weaponLoadout != null) weaponLoadout.enabled = false;
                 // Keep CharacterController enabled so remote player has hit detection collider!
                 if (charController != null) charController.enabled = true;
             }
@@ -183,6 +188,7 @@ namespace FlagBandits.Network
                         IsCarryingFlag = false;
                         if (playerMovement != null) playerMovement.SetCarryingFlag(false);
                         if (playerShooter != null) playerShooter.enabled = false;
+                        if (weaponLoadout != null) weaponLoadout.enabled = false;
                     }
                 }
 
@@ -209,6 +215,11 @@ namespace FlagBandits.Network
 
             bool carrying = Object != null && NetworkFlag.IsPlayerCarryingAnyFlag(Object.StateAuthority);
             IsCarryingFlag = carrying;
+
+            if (weaponLoadout != null && weaponLoadout.enabled)
+            {
+                weaponLoadout.SetCarryingFlag(carrying);
+            }
 
             if (playerMovement != null && playerMovement.enabled)
             {
@@ -261,6 +272,8 @@ namespace FlagBandits.Network
             if (playerInput == null) playerInput = GetComponent<PlayerInput>();
             if (playerMovement == null) playerMovement = GetComponent<PlayerMovement>();
             if (playerShooter == null) playerShooter = GetComponent<PlayerShooter>();
+            if (weaponLoadout == null) weaponLoadout = GetComponent<WeaponLoadout>();
+            if (weaponVisuals == null) weaponVisuals = GetComponent<WeaponVisuals>();
             if (charController == null) charController = GetComponent<CharacterController>();
             if (networkHealth == null) networkHealth = GetComponent<NetworkHealth>();
 
@@ -281,6 +294,7 @@ namespace FlagBandits.Network
                 playerMovement.IsNetworked = (Runner != null && Runner.IsRunning);
             }
             if (playerShooter != null) playerShooter.enabled = true;
+            if (weaponLoadout != null) weaponLoadout.enabled = true;
             if (charController != null) charController.enabled = true;
 
             // Point the scene camera at the local player.
@@ -360,6 +374,7 @@ namespace FlagBandits.Network
         {
             if (playerRenderer != null) playerRenderer.enabled = false;
             if (charController != null) charController.enabled = false;
+            weaponVisuals?.SetVisible(false);
         }
 
         private void HandleRespawnVisual()
@@ -370,6 +385,7 @@ namespace FlagBandits.Network
                 SetRendererColor(originalColor);
             }
             if (charController != null) charController.enabled = true;
+            weaponVisuals?.SetVisible(true);
         }
 
         private void HandleLocalDeath(Vector3 deathPos)
@@ -388,6 +404,11 @@ namespace FlagBandits.Network
                 playerMovement.enabled = false;
             }
             if (playerShooter != null) playerShooter.enabled = false;
+            if (weaponLoadout != null)
+            {
+                weaponLoadout.SetCarryingFlag(false);
+                weaponLoadout.enabled = false;
+            }
             if (playerInput != null) playerInput.enabled = false;
         }
 
@@ -439,6 +460,12 @@ namespace FlagBandits.Network
                 playerMovement.enabled = true;
             }
             if (playerShooter != null) playerShooter.enabled = true;
+            if (weaponLoadout != null)
+            {
+                weaponLoadout.SetCarryingFlag(false);
+                weaponLoadout.ResetLoadout();
+                weaponLoadout.enabled = true;
+            }
         }
 
         private void ResetForNewMatchRound()
@@ -472,6 +499,12 @@ namespace FlagBandits.Network
                 playerMovement.enabled = true;
             }
             if (playerShooter != null) playerShooter.enabled = true;
+            if (weaponLoadout != null)
+            {
+                weaponLoadout.SetCarryingFlag(false);
+                weaponLoadout.ResetLoadout();
+                weaponLoadout.enabled = true;
+            }
         }
 
         private void OnGUI()

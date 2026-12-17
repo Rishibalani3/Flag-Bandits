@@ -71,7 +71,14 @@ namespace FlagBandits.Combat
 
         private void HandleDeath(Vector3 deathPoint)
         {
-            // Reset after 1.5 seconds for easy repeat testing
+            // Knocked-down visual for 1.5s so shotgun/melee/grenade kills are unmistakable
+            if (flashCoroutine != null)
+            {
+                StopCoroutine(flashCoroutine);
+                flashCoroutine = null;
+            }
+            SetColor(new Color(0.25f, 0.25f, 0.25f, 1f));
+            transform.localScale = new Vector3(1f, 0.35f, 1f);
             StartCoroutine(RespawnRoutine());
         }
 
@@ -86,6 +93,7 @@ namespace FlagBandits.Combat
         private IEnumerator RespawnRoutine()
         {
             yield return new WaitForSeconds(1.5f);
+            transform.localScale = Vector3.one;
             health.ResetHealth();
             SetColor(originalColor);
         }

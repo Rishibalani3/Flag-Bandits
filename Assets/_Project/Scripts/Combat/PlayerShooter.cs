@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using FlagBandits.Player;
@@ -21,11 +22,18 @@ namespace FlagBandits.Combat
         private PlayerInput playerInput;
         private PlayerMovement playerMovement;
         private NetworkShooter networkShooter;
+        private WeaponLoadout weaponLoadout;
+        private WeaponVisuals weaponVisuals;
         private InputAction attackAction;
         private Camera mainCamera;
         private float nextFireTime;
         private Material tracerMaterial;
         private Material flashMaterial;
+
+        private readonly Dictionary<IDamageable, float> pendingDamageByTarget = new Dictionary<IDamageable, float>();
+        private readonly Dictionary<IDamageable, NetworkHealth> netHealthByTarget = new Dictionary<IDamageable, NetworkHealth>();
+        private readonly Dictionary<IDamageable, RaycastHit> sampleHitByTarget = new Dictionary<IDamageable, RaycastHit>();
+        private readonly List<IDamageable> hitTargetsOrder = new List<IDamageable>();
 
         public WeaponSettings CurrentWeapon => weaponSettings;
 
@@ -34,6 +42,8 @@ namespace FlagBandits.Combat
             playerInput = GetComponent<PlayerInput>();
             playerMovement = GetComponent<PlayerMovement>();
             networkShooter = GetComponent<NetworkShooter>();
+            weaponLoadout = GetComponent<WeaponLoadout>();
+            weaponVisuals = GetComponent<WeaponVisuals>();
             mainCamera = Camera.main;
 
             SetupInputActions();
@@ -46,11 +56,10 @@ namespace FlagBandits.Combat
                 firePoint = defaultFirePoint.transform;
             }
 
-            // Create shared material for high-visibility unlit tracers
             Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
             if (unlitShader == null) unlitShader = Shader.Find("Sprites/Default");
             tracerMaterial = new Material(unlitShader);
-            tracerMaterial.color = new Color(1f, 0.95f, 0.3f, 1f);
+            tracerMaterial.color = Color.white;
 
             flashMaterial = new Material(unlitShader);
             flashMaterial.color = new Color(1f, 0.9f, 0.5f, 1f);
@@ -84,12 +93,22 @@ namespace FlagBandits.Combat
 
         private void Update()
         {
+            if (weaponLoadout != null && weaponLoadout.CurrentWeapon != null)
+            {
+                weaponSettings = weaponLoadout.CurrentWeapon;
+            }
+
             if (weaponSettings == null)
             {
                 return;
             }
 
             if (playerMovement != null && playerMovement.IsClimbingLadder)
+            {
+                return;
+            }
+
+            if (weaponLoadout != null && !weaponLoadout.HasAmmoForCurrentWeapon())
             {
                 return;
             }
@@ -140,77 +159,268 @@ namespace FlagBandits.Combat
                 }
             }
 
-            Vector3 startPos = firePoint.position;
-            Vector3 aimTarget;
+            if (weaponSettings.weaponType == WeaponType.Melee)
+            {
+                PerformMeleeAttack();
+                return;
+            }
 
-            // 2. Raycast from camera center (through crosshair) into the world
+            Vector3 startPos = firePoint.position;
+            Vector3 aimTarget = ResolveAimTarget(startPos);
+            Vector3 baseDirection = (aimTarget - startPos).normalized;
+            if (baseDirection.sqrMagnitude < 0.0001f)
+            {
+                baseDirection = transform.forward;
+            }
+
+            int pellets = Mathf.Max(1, weaponSettings.pelletsPerShot);
+            int shotSeed = UnityEngine.Random.Range(1, int.MaxValue);
+            var rng = new System.Random(shotSeed);
+
+            pendingDamageByTarget.Clear();
+            netHealthByTarget.Clear();
+            sampleHitByTarget.Clear();
+            hitTargetsOrder.Clear();
+
+            float duration = weaponSettings.tracerDuration > 0f ? weaponSettings.tracerDuration : 0.05f;
+            Color tracerCol = weaponSettings.tracerColor;
+            float tracerWidth = weaponSettings.tracerWidth > 0f ? weaponSettings.tracerWidth : 0.12f;
+
+            for (int i = 0; i < pellets; i++)
+            {
+                Vector3 pelletDir = ApplySpread(baseDirection, weaponSettings.spreadAngleDegrees, rng);
+                Vector3 pelletEnd = startPos + pelletDir * weaponSettings.maxRange;
+
+                Ray gunRay = new Ray(startPos, pelletDir);
+                if (TryGetFirstHitNotSelf(gunRay, weaponSettings.maxRange, out RaycastHit gunHit))
+                {
+                    pelletEnd = gunHit.point;
+
+                    IDamageable damageable = gunHit.collider.GetComponentInParent<IDamageable>();
+                    if (damageable != null)
+                    {
+                        if (!pendingDamageByTarget.ContainsKey(damageable))
+                        {
+                            pendingDamageByTarget[damageable] = 0f;
+                            netHealthByTarget[damageable] = gunHit.collider.GetComponentInParent<NetworkHealth>();
+                            sampleHitByTarget[damageable] = gunHit;
+                            hitTargetsOrder.Add(damageable);
+                        }
+                        pendingDamageByTarget[damageable] += weaponSettings.damage;
+                    }
+
+                    Rigidbody rb = gunHit.collider.attachedRigidbody;
+                    if (rb != null && !rb.isKinematic)
+                    {
+                        float forcePerPellet = weaponSettings.impactForce / pellets;
+                        rb.AddForceAtPosition(pelletDir * forcePerPellet, gunHit.point, ForceMode.Impulse);
+                    }
+                }
+
+                StartCoroutine(SpawnTracerRoutine(startPos, pelletEnd, duration, tracerCol, tracerWidth));
+            }
+
+            bool hitAnyDamageable = false;
+            for (int i = 0; i < hitTargetsOrder.Count; i++)
+            {
+                IDamageable target = hitTargetsOrder[i];
+                float totalDamage = pendingDamageByTarget[target];
+                NetworkHealth victimNetHealth = netHealthByTarget[target];
+                RaycastHit sampleHit = sampleHitByTarget[target];
+
+                if (victimNetHealth != null && networkShooter != null)
+                {
+                    networkShooter.SendDamageToVictim(
+                        victimNetHealth,
+                        totalDamage,
+                        transform.position,
+                        weaponSettings.maxRange
+                    );
+                }
+                else
+                {
+                    target.TakeDamage(totalDamage, sampleHit.point, sampleHit.normal);
+                }
+                hitAnyDamageable = true;
+            }
+
+            if (hitAnyDamageable)
+            {
+                CrosshairUI.TriggerHitMarker();
+            }
+
+            SpawnMuzzleFlash(startPos, baseDirection);
+            weaponVisuals?.PlayFireKick(weaponSettings.weaponType);
+
+            if (networkShooter != null)
+            {
+                networkShooter.OnLocalShot(startPos, aimTarget, weaponSettings.weaponType, shotSeed);
+            }
+
+            weaponLoadout?.ConsumeAmmoAfterShot();
+        }
+
+        private void PerformMeleeAttack()
+        {
+            Vector3 swingOrigin = transform.position + Vector3.up * 0.35f;
+            Vector3 aimDir = mainCamera != null
+                ? mainCamera.transform.forward
+                : transform.forward;
+            aimDir.Normalize();
+
+            float range = Mathf.Max(0.5f, weaponSettings.maxRange);
+            float sweepRadius = Mathf.Max(0.2f, weaponSettings.meleeSweepRadius);
+
+            RaycastHit bestHit = default;
+            IDamageable bestTarget = null;
+            float bestDist = float.MaxValue;
+
+            // Check point-blank overlap first so enemies touching our capsule are still hit cleanly.
+            Vector3 frontCenter = swingOrigin + aimDir * Mathf.Min(1.0f, range * 0.5f);
+            Collider[] nearby = Physics.OverlapSphere(frontCenter, sweepRadius + 0.3f, weaponSettings.hitLayers, QueryTriggerInteraction.Ignore);
+            Transform rootTransform = transform.root;
+
+            for (int i = 0; i < nearby.Length; i++)
+            {
+                if (nearby[i] == null || nearby[i].transform.root == rootTransform) continue;
+                IDamageable dmg = nearby[i].GetComponentInParent<IDamageable>();
+                if (dmg == null) continue;
+
+                Vector3 closest = nearby[i].ClosestPoint(swingOrigin);
+                float dist = Vector3.Distance(swingOrigin, closest);
+                if (dist <= range && dist < bestDist && HasClearMeleeSight(swingOrigin, closest, rootTransform, nearby[i]))
+                {
+                    bestDist = dist;
+                    bestTarget = dmg;
+                    bestHit = new RaycastHit { point = closest, normal = -aimDir };
+                }
+            }
+
+            // Also spherecast forward along aim direction up to maxRange.
+            RaycastHit[] hits = Physics.SphereCastAll(swingOrigin, sweepRadius, aimDir, range, weaponSettings.hitLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i].collider == null || hits[i].transform.root == rootTransform) continue;
+                IDamageable dmg = hits[i].collider.GetComponentInParent<IDamageable>();
+                if (dmg == null) continue;
+
+                if (hits[i].distance < bestDist && HasClearMeleeSight(swingOrigin, hits[i].point, rootTransform, hits[i].collider))
+                {
+                    bestDist = hits[i].distance;
+                    bestTarget = dmg;
+                    bestHit = hits[i];
+                }
+            }
+
+            Vector3 slashEnd = swingOrigin + aimDir * range;
+            if (bestTarget != null)
+            {
+                slashEnd = bestHit.point;
+                NetworkHealth victimNetHealth = bestHit.collider != null
+                    ? bestHit.collider.GetComponentInParent<NetworkHealth>()
+                    : (bestTarget as Component)?.GetComponentInParent<NetworkHealth>();
+
+                if (victimNetHealth != null && networkShooter != null)
+                {
+                    networkShooter.SendDamageToVictim(
+                        victimNetHealth,
+                        weaponSettings.damage,
+                        transform.position,
+                        range + sweepRadius + 0.5f
+                    );
+                }
+                else
+                {
+                    bestTarget.TakeDamage(weaponSettings.damage, bestHit.point, bestHit.normal);
+                }
+
+                CrosshairUI.TriggerHitMarker();
+            }
+
+            weaponVisuals?.PlayFireKick(WeaponType.Melee);
+            SpawnMeleeSlashEffect(swingOrigin, aimDir);
+
+            if (networkShooter != null)
+            {
+                networkShooter.OnLocalShot(swingOrigin, slashEnd, WeaponType.Melee, 0);
+            }
+        }
+
+        private bool HasClearMeleeSight(Vector3 origin, Vector3 targetPoint, Transform selfRoot, Collider targetCollider)
+        {
+            Vector3 toTarget = targetPoint - origin;
+            float dist = toTarget.magnitude;
+            if (dist < 0.05f) return true;
+
+            RaycastHit[] blockers = Physics.RaycastAll(origin, toTarget / dist, dist, weaponSettings.hitLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < blockers.Length; i++)
+            {
+                if (blockers[i].collider == null) continue;
+                if (blockers[i].transform.root == selfRoot) continue;
+                if (blockers[i].collider == targetCollider || blockers[i].transform.root == targetCollider.transform.root) continue;
+                return false;
+            }
+            return true;
+        }
+
+        private Vector3 ResolveAimTarget(Vector3 startPos)
+        {
             if (mainCamera != null)
             {
                 Ray camRay = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
                 if (TryGetFirstHitNotSelf(camRay, weaponSettings.maxRange, out RaycastHit camHit))
                 {
-                    aimTarget = camHit.point;
+                    return camHit.point;
                 }
-                else
-                {
-                    aimTarget = camRay.GetPoint(weaponSettings.maxRange);
-                }
+                return camRay.GetPoint(weaponSettings.maxRange);
             }
-            else
+            return startPos + transform.forward * weaponSettings.maxRange;
+        }
+
+        public static Vector3 ApplySpread(Vector3 direction, float spreadAngleDegrees, System.Random rng)
+        {
+            if (spreadAngleDegrees <= 0.001f || rng == null)
             {
-                aimTarget = startPos + transform.forward * weaponSettings.maxRange;
+                return direction;
             }
 
-            // 3. Fire from gun muzzle toward aimTarget
-            Vector3 shootDirection = (aimTarget - startPos).normalized;
-            Vector3 hitPoint = aimTarget;
+            float angleRad = spreadAngleDegrees * Mathf.Deg2Rad;
+            // Uniform angle within cone
+            float u = (float)rng.NextDouble();
+            float v = (float)rng.NextDouble();
+            float theta = u * Mathf.PI * 2f;
+            float phi = Mathf.Sqrt(v) * angleRad;
 
-            Ray gunRay = new Ray(startPos, shootDirection);
-            if (TryGetFirstHitNotSelf(gunRay, weaponSettings.maxRange, out RaycastHit gunHit))
+            Vector3 localOffset = new Vector3(
+                Mathf.Sin(phi) * Mathf.Cos(theta),
+                Mathf.Sin(phi) * Mathf.Sin(theta),
+                Mathf.Cos(phi)
+            );
+
+            Quaternion rot = Quaternion.FromToRotation(Vector3.forward, direction.normalized);
+            return (rot * localOffset).normalized;
+        }
+
+        private void SpawnMeleeSlashEffect(Vector3 origin, Vector3 direction)
+        {
+            GameObject slashObj = new GameObject("MeleeSlash");
+            slashObj.transform.position = origin + direction * 0.9f;
+            slashObj.transform.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(0f, 0f, -35f);
+
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            quad.name = "SlashArc";
+            Destroy(quad.GetComponent<Collider>());
+            quad.transform.SetParent(slashObj.transform, false);
+            quad.transform.localScale = new Vector3(1.1f, 0.08f, 0.45f);
+
+            var rend = quad.GetComponent<MeshRenderer>();
+            if (rend != null && flashMaterial != null)
             {
-                hitPoint = gunHit.point;
-
-                IDamageable damageable = gunHit.collider.GetComponentInParent<IDamageable>();
-                if (damageable != null)
-                {
-                    // Try networked damage path first (shooter → victim RPC).
-                    NetworkHealth victimNetHealth = gunHit.collider.GetComponentInParent<NetworkHealth>();
-                    if (victimNetHealth != null && networkShooter != null)
-                    {
-                        networkShooter.SendDamageToVictim(
-                            victimNetHealth,
-                            weaponSettings.damage,
-                            transform.position,
-                            weaponSettings.maxRange
-                        );
-                    }
-                    else
-                    {
-                        // Offline fallback — direct damage.
-                        damageable.TakeDamage(weaponSettings.damage, gunHit.point, gunHit.normal);
-                    }
-                    CrosshairUI.TriggerHitMarker();
-                }
-
-                Rigidbody rb = gunHit.collider.attachedRigidbody;
-                if (rb != null && !rb.isKinematic)
-                {
-                    rb.AddForceAtPosition(shootDirection * weaponSettings.impactForce, gunHit.point, ForceMode.Impulse);
-                }
+                rend.material = flashMaterial;
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
-            // 4. Muzzle flash effect at gun barrel
-            SpawnMuzzleFlash(startPos, shootDirection);
-
-            // 5. High-visibility bullet tracer from muzzle to hitPoint
-            float duration = weaponSettings.tracerDuration > 0f ? weaponSettings.tracerDuration : 0.05f;
-            StartCoroutine(SpawnTracerRoutine(startPos, hitPoint, duration));
-
-            // 6. Notify NetworkShooter so remote clients see the shot.
-            if (networkShooter != null)
-            {
-                networkShooter.OnLocalShot(startPos, hitPoint);
-            }
+            Destroy(slashObj, 0.1f);
         }
 
         private void SpawnMuzzleFlash(Vector3 position, Vector3 direction)
@@ -219,7 +429,6 @@ namespace FlagBandits.Combat
             flashObj.transform.position = position;
             flashObj.transform.rotation = Quaternion.LookRotation(direction);
 
-            // Visual flash quad
             GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             quad.name = "FlashVisual";
             quad.transform.SetParent(flashObj.transform, false);
@@ -234,7 +443,6 @@ namespace FlagBandits.Combat
                 quadRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
-            // Small dynamic point light for instant illumination
             Light flashLight = flashObj.AddComponent<Light>();
             flashLight.type = LightType.Point;
             flashLight.color = new Color(1f, 0.85f, 0.4f);
@@ -245,7 +453,7 @@ namespace FlagBandits.Combat
             Destroy(flashObj, 0.04f);
         }
 
-        private IEnumerator SpawnTracerRoutine(Vector3 start, Vector3 end, float duration)
+        private IEnumerator SpawnTracerRoutine(Vector3 start, Vector3 end, float duration, Color color, float startWidth)
         {
             LineRenderer tracer;
             if (tracerPrefab != null)
@@ -257,10 +465,10 @@ namespace FlagBandits.Combat
                 GameObject lineObj = new GameObject("BulletTracer");
                 tracer = lineObj.AddComponent<LineRenderer>();
                 tracer.material = tracerMaterial;
-                tracer.startWidth = 0.12f;
-                tracer.endWidth = 0.05f;
-                tracer.startColor = new Color(1f, 0.95f, 0.4f, 1f);
-                tracer.endColor = new Color(1f, 0.55f, 0.1f, 0.8f);
+                tracer.startWidth = startWidth;
+                tracer.endWidth = startWidth * 0.42f;
+                tracer.startColor = color;
+                tracer.endColor = new Color(color.r, color.g * 0.65f, color.b * 0.3f, 0.75f);
                 tracer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 tracer.receiveShadows = false;
             }

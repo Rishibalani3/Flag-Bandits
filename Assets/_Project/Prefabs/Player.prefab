@@ -20,6 +20,8 @@ GameObject:
   - component: {fileID: 7066035297382155805}
   - component: {fileID: 647910081368470905}
   - component: {fileID: 6377298083949410034}
+  - component: {fileID: 9045561202834153645}
+  - component: {fileID: 6141828429686385501}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -168,6 +170,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Player.PlayerMovement
   settings: {fileID: 11400000, guid: b155850d8a45d3e46a18ca49927c4479, type: 2}
   cameraTransform: {fileID: 0}
+  showDebugHUD: 0
 --- !u!114 &8392019482710492817
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -259,6 +262,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 49928ec5e023bd44680d61449e169998, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Network.NetworkPlayer
+  _PlayerTeam: 0
 --- !u!114 &647910081368470905
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -288,6 +292,44 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Network.NetworkShooter
   firePoint: {fileID: 0}
+  shotgunSettings: {fileID: 11400000, guid: dba53459d68a7624fbfbe39ab370b520, type: 2}
+  rifleSettings: {fileID: 11400000, guid: fb6c9f9d77a64414ba4ce21456f57fdd, type: 2}
+  pistolSettings: {fileID: 11400000, guid: bc9a3c8dae4833e4783d2966b9e7779d, type: 2}
+  _EquippedWeapon: 0
   _ShotCount: 0
   _LastHitPoint: {x: 0, y: 0, z: 0}
   _LastFireOrigin: {x: 0, y: 0, z: 0}
+  _LastShotWeapon: 0
+  _LastShotSeed: 0
+--- !u!114 &9045561202834153645
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2439303738695743363}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92988457f81ad61428635abaebee7a5c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Combat.WeaponVisuals
+--- !u!114 &6141828429686385501
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2439303738695743363}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0fe2c04b1fa5074c9460b86beaa2abf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Combat.WeaponLoadout
+  pistolSettings: {fileID: 11400000, guid: bc9a3c8dae4833e4783d2966b9e7779d, type: 2}
+  rifleSettings: {fileID: 11400000, guid: fb6c9f9d77a64414ba4ce21456f57fdd, type: 2}
+  shotgunSettings: {fileID: 11400000, guid: dba53459d68a7624fbfbe39ab370b520, type: 2}
+  meleeSettings: {fileID: 11400000, guid: 3b60d43be1ae96548b2e7d58f8f97105, type: 2}
+  grenadeSettings: {fileID: 11400000, guid: 9457835c8f1295b4b95657c5f2850334, type: 2}
+  grenadePrefab: {fileID: 3174639916471086641, guid: da3782496dab1ce4cbcce191c7db00ad, type: 3}
+  enableDebugWeaponHotkeys: 1
+  showWeaponHud: 1

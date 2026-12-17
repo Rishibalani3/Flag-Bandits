@@ -12,13 +12,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2c6fdb54263edc84cbfc8a01276464bd, type: 3}
   m_Name: WeaponSettings_Pistol
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Combat.WeaponSettings
+  weaponType: 0
   weaponName: Basic Pistol
   isAutomatic: 1
   damage: 20
   fireRate: 5
   maxRange: 60
+  pelletsPerShot: 1
+  spreadAngleDegrees: 0.5
+  meleeSweepRadius: 0.5
   impactForce: 150
+  infiniteAmmo: 1
+  startingAmmo: 0
+  maxAmmo: 0
   tracerDuration: 0.05
+  tracerColor: {r: 1, g: 0.95, b: 0.3, a: 1}
+  tracerWidth: 0.12
   hitLayers:
     serializedVersion: 2
     m_Bits: 4294967295
