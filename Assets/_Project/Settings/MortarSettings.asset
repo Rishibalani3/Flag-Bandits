@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b92d292f5e7f50f4fb86184d2365e63d, type: 3}
+  m_Name: MortarSettings
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Gameplay.MortarSettings
+  reloadSeconds: 3
+  minRange: 15
+  maxRange: 27
+  splashRadius: 3.5
+  flightDuration: 1.6
+  arcApexHeight: 20
+  skyRaycastHeight: 45
+  maxDamage: 95
+  minDamage: 25
+  selfDamageMultiplier: 0.5
+  explosionImpulse: 550
+  damageLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  interactRadius: 2.6
+  maxInteractHeightDiff: 2.5
+  maxOperateDistance: 3.4
+  serverRangeTolerance: 0.85
+  aimMoveSpeed: 14
+  mouseAimSensitivity: 0.08
+  overheadCameraHeight: 28
+  overheadCameraBackOffset: 10
+  baseColor: {r: 0.26, g: 0.28, b: 0.31, a: 1}
+  barrelColor: {r: 0.18, g: 0.2, b: 0.23, a: 1}
+  rangeRingColor: {r: 1, g: 0.85, b: 0.25, a: 0.55}
+  aimReadyColor: {r: 0.25, g: 0.95, b: 0.45, a: 0.9}
+  aimReloadColor: {r: 1, g: 0.65, b: 0.15, a: 0.85}
+  warningColor: {r: 0.95, g: 0.2, b: 0.15, a: 0.95}
+  shellColor: {r: 0.15, g: 0.15, b: 0.18, a: 1}

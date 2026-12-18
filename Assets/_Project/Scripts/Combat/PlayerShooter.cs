@@ -103,7 +103,7 @@ namespace FlagBandits.Combat
                 return;
             }
 
-            if (playerMovement != null && playerMovement.IsClimbingLadder)
+            if (playerMovement != null && (playerMovement.IsClimbingLadder || playerMovement.IsOperatingMortar))
             {
                 return;
             }

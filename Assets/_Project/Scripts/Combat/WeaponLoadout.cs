@@ -330,7 +330,7 @@ namespace FlagBandits.Combat
                 return;
             }
 
-            if (playerMovement != null && playerMovement.IsClimbingLadder) return;
+            if (playerMovement != null && (playerMovement.IsClimbingLadder || playerMovement.IsOperatingMortar)) return;
             if (grenadeCount <= 0 || Time.time < nextGrenadeTime) return;
             if (grenadePrefab == null)
             {

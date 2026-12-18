@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 5 (Weapons & Lockable Doors) CODE COMPLETE — Sub-tasks 5.1–5.4 scripts & Editor builders implemented; Unity `6000.3.29f1` scene/prefab generation for 5.4 + live 2-player MPPM test (5.2–5.4) pending.
-- Done: Phases 0–4b complete. Phase 5: weapons/loadout/grenades/dummies (5.1–5.2), pickups `PK_*` (5.3), and lockable doors `D1`/`D2` (5.4 scripts + builders: `DoorSettings`, `DoorSpawnPoint`, Master-Client `NetworkDoor`, `NetworkBootstrap.EnsureDoorsSpawned()`, `WeaponSetup.SetupDoors()`, and `RuinedTownBlockoutBuilder` door setup).
-- Next up: On Unity `6000.3.29f1`, run `Flag Bandits -> Setup Weapons (Phase 5)` + `Flag Bandits -> Build Ruined Town Blockout`, then Play Mode & 2-player MPPM test (grenades, pickups, lockable doors), then Phase 6 (Center Mortar).
+- Phase: 6 (Center Mortar) COMPLETE — Verified working in Unity `6000.3.29f1` (`0` compile/console errors).
+- Done: Phases 0–6 complete: setup, offline player, Photon Fusion Shared Mode networking, CTF core, Ruined Town spec & blockout, weapons/grenades/pickups/lockable doors (Phase 5 verified in 2-player MPPM), and Clock Tower Center Mortar (`MortarSettings`, `MortarSpawnPoint`, Master-Client `NetworkMortar`, sky-down roof blocking, tactical overhead camera, range rings, arc/warning telegraph, VFX, `MortarSetup` builder).
+- Next up: Phase 7 (Rooms + Bots) — start with 7.1 Quick Play + private 5-letter room codes (`FAST`), then 7.2 Bot AI (`STRONG`).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,8 +14,8 @@
 
 ## Next session
 
-- Task: Run 5.4 Editor setup (`Setup Weapons` + `Build Ruined Town Blockout` on `6000.3.29f1`), verify 5.2–5.4 in 2-player MPPM, then start Phase 6 (Center Mortar)
-- Tool: Antigravity → Flash / Gemini 4 Hydrogen (Tier: FAST per AGENTS.md)
+- Task: Phase 7.1 — Quick Play + private 5-letter room codes (host sets time, captures, team size, map); then Phase 7.2 — Bot AI (STRONG)
+- Tool: Antigravity → Gemini Helium, Medium effort for 7.1 (FAST); switch to Claude Code → Opus, High effort for 7.2 Bot AI (STRONG per AGENTS.md)
 
 ## Open Questions
 
@@ -46,6 +46,23 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-19 | Phase 6 — Center Mortar | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
+- Done:
+  1. Added `MortarSettings` (`Assets/_Project/Settings/MortarSettings.asset`: `3s` reload, `15–27 m` ring, `3.5 m` splash, `1.6s` flight time, `95→25` dmg, `0.5×` self-damage) and `MortarSpawnPoint` on `C_MortarMount` `(0, 8.6, 0)`.
+  2. Implemented Master-Client authoritative `NetworkMortar` (`CenterMortar.prefab`, `MasterClientObject` + Fusion prefab registration): `E` to man/exit (also Right-Click, death, flag pickup, leaving tower, match end), WASD/mouse steering clamped to `15–27 m`, tactical overhead camera, `15 m`/`27 m` range rings + `3.5 m` reticle, sky-down raycast so corridor/Market Hall roofs block shells, synced arcing shell + pulsing red warning ring + blast VFX, preserved `inFlightTeam`/`inFlightPlayer` across operator exit/death.
+  3. Added tiny hooks in `PlayerMovement` (`IsOperatingMortar`), `PlayerShooter` & `WeaponLoadout` (block fire/grenade on mortar), `ThirdPersonCamera` (`SetExternalViewOverride` / `ClearExternalViewOverride`), `NetworkBootstrap` (`EnsureMortarSpawned()`), `MortarSetup.cs` (`Flag Bandits -> Setup Mortar (Phase 6)`), and `RuinedTownBlockoutBuilder.cs` (auto-attaches `MortarSpawnPoint` and wires `mortarPrefab`).
+  4. Verified in Unity `6000.3.29f1` (`0` compile errors, `0` console errors); tested working in Play Mode.
+- Files changed: Assets/_Project/Scripts/Gameplay/MortarSettings.cs, Assets/_Project/Scripts/Gameplay/MortarSpawnPoint.cs, Assets/_Project/Scripts/Gameplay/NetworkMortar.cs, Assets/_Project/Scripts/Player/PlayerMovement.cs, Assets/_Project/Scripts/Player/ThirdPersonCamera.cs, Assets/_Project/Scripts/Combat/PlayerShooter.cs, Assets/_Project/Scripts/Combat/WeaponLoadout.cs, Assets/_Project/Scripts/Network/NetworkBootstrap.cs, Assets/_Project/Scripts/Editor/MortarSetup.cs, Assets/_Project/Scripts/Editor/RuinedTownBlockoutBuilder.cs, Assets/_Project/Settings/MortarSettings.asset, Assets/_Project/Prefabs/CenterMortar.prefab, Assets/_Project/Scenes/Map_RuinedTown.unity, Assets/Photon/Fusion/Resources/NetworkProjectConfig.fusion, docs/PROGRESS.md
+- Bugs/Notes: Current visuals/skins/VFX/animations are placeholder MVP greybox — polish pass (weapon skins, player model/skins, camera view, grenade/mortar animations & particle VFX) planned after Phases 7–9.
+
+### 2026-12-19 | Phase 5 (5.2–5.4) — MPPM Verification Complete | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
+- Done: Ran `Flag Bandits -> Setup Doors (Phase 5.4)` + `Flag Bandits -> Build Ruined Town Blockout` on Unity `6000.3.29f1` (generated `DoorSettings.asset`, `LockableDoor.prefab`, and wired 4 live `DoorSpawnPoint` doors `D1_W/E`, `D2_W/E`). Verified in 2-player MPPM:
+  1. Grenades explode and damage the remote player across clients.
+  2. Pickups disappear for the other client when grabbed.
+  3. Lockable doors (`E`) show prompt, lock/block players, and transition cleanly.
+- Files changed: Assets/_Project/Settings/DoorSettings.asset, Assets/_Project/Prefabs/LockableDoor.prefab, Assets/_Project/Scenes/Map_RuinedTown.unity, Assets/Photon/Fusion/Resources/NetworkProjectConfig.fusion, docs/PROGRESS.md
+- Bugs/Notes: Phase 5 complete. Moving to Phase 6 (Center Mortar). Note: Unity Console UI badge showed 10 stale older errors while active CLI log buffer showed 0 errors / `compilationFailed: false`.
 
 ### 2026-12-18 | Phase 5 (5.4) — Lockable Doors (`D1`/`D2`) | Author: Akshay | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
 - Done: Implemented Phase 5.4 Master-Client lockable door system and Editor builders:

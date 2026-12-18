@@ -23,6 +23,7 @@ namespace FlagBandits.Player
         private Vector3 verticalVelocity;
         private bool isGrounded;
         private bool isCarryingFlag;
+        private bool isOperatingMortar;
         private bool jumpRequested;
         private Vector2 lastInput;
 
@@ -37,6 +38,16 @@ namespace FlagBandits.Player
         public bool IsGrounded => isGrounded;
         public bool IsMoving { get; private set; }
         public bool IsClimbingLadder => activeLadder != null;
+        public bool IsOperatingMortar => isOperatingMortar;
+        public void SetOperatingMortar(bool operating)
+        {
+            isOperatingMortar = operating;
+            if (operating)
+            {
+                jumpRequested = false;
+                IsMoving = false;
+            }
+        }
         public bool IsNetworked { get; set; } = false;
         public Vector3 Velocity => controller != null ? controller.velocity : Vector3.zero;
         public Vector3 SpawnPosition => spawnPosition;
@@ -64,6 +75,7 @@ namespace FlagBandits.Player
         private void OnDisable()
         {
             DetachFromLadder(0f);
+            isOperatingMortar = false;
             moveAction?.Disable();
             jumpAction?.Disable();
             sprintAction?.Disable();
@@ -140,6 +152,15 @@ namespace FlagBandits.Player
             }
 
             CheckFallReset();
+
+            if (isOperatingMortar)
+            {
+                jumpRequested = false;
+                IsMoving = false;
+                CheckGrounded();
+                HandleJumpAndGravity(deltaTime);
+                return;
+            }
 
             if (activeLadder != null)
             {
