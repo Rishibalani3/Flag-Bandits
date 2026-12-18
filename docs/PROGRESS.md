@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 5 (Weapons & Lockable Doors) IN PROGRESS — Sub-tasks 5.1 (weapon loadout + Pistol/Rifle/Shotgun/Melee), 5.2 (grenades + dev test dummies), and 5.3 (Master-Client weapon/grenade pickups `PK_*`) built; Sub-task 5.4 (lockable doors `D1`/`D2`) and Play Mode / 2-player MPPM verification remaining.
-- Done: Phases 0–4b complete (`Map_RuinedTown.unity` blockout, ladders, 10 spawns, NavMesh). Phase 5.1–5.3: `WeaponType`, `WeaponSettings`, `WeaponLoadout`, `WeaponVisuals`, multi-pellet/melee `PlayerShooter`, `NetworkShooter`, `GrenadeSettings` + `NetworkGrenade`, `TargetDummy` + 2 dev dummies, `PickupType`, `PickupSettings.asset`, `PickupSpawnPoint` on all 6 `PK_*` pads in `Map_RuinedTown.unity`, `NetworkPickup` (`WeaponPickup.prefab` Master-Client authoritative, 20s respawn, floating visuals + pad status ring + prompts), and `NetworkBootstrap.EnsurePickupsSpawned()`.
-- Next up: Phase 5.4 — Lockable doors (`D1`/`D2` Master-Client lock/cooldown + open/locked visuals), followed by Play Mode / 2-player MPPM test of pickups, grenades, and doors.
+- Phase: 5 (Weapons & Lockable Doors) CODE COMPLETE — Sub-tasks 5.1–5.4 scripts & Editor builders implemented; Unity `6000.3.29f1` scene/prefab generation for 5.4 + live 2-player MPPM test (5.2–5.4) pending.
+- Done: Phases 0–4b complete. Phase 5: weapons/loadout/grenades/dummies (5.1–5.2), pickups `PK_*` (5.3), and lockable doors `D1`/`D2` (5.4 scripts + builders: `DoorSettings`, `DoorSpawnPoint`, Master-Client `NetworkDoor`, `NetworkBootstrap.EnsureDoorsSpawned()`, `WeaponSetup.SetupDoors()`, and `RuinedTownBlockoutBuilder` door setup).
+- Next up: On Unity `6000.3.29f1`, run `Flag Bandits -> Setup Weapons (Phase 5)` + `Flag Bandits -> Build Ruined Town Blockout`, then Play Mode & 2-player MPPM test (grenades, pickups, lockable doors), then Phase 6 (Center Mortar).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Task: Phase 5 (cont.) — Lockable doors (`D1`/`D2` Master-Client state, 5s lock, 10s cooldown, open/locked visuals) + Play Mode & 2-player MPPM check (5.2–5.4)
+- Task: Run 5.4 Editor setup (`Setup Weapons` + `Build Ruined Town Blockout` on `6000.3.29f1`), verify 5.2–5.4 in 2-player MPPM, then start Phase 6 (Center Mortar)
 - Tool: Antigravity → Flash / Gemini 4 Hydrogen (Tier: FAST per AGENTS.md)
 
 ## Open Questions
@@ -46,6 +46,15 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-18 | Phase 5 (5.4) — Lockable Doors (`D1`/`D2`) | Author: Akshay | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
+- Done: Implemented Phase 5.4 Master-Client lockable door system and Editor builders:
+  1. Added `DoorSettings` (`ScriptableObject`: `5s` lock duration, `10s` cooldown, `3x2.6x3.6` interact extents, `10` slide speed, open/locked/cooldown colors) and `DoorSpawnPoint` scene marker.
+  2. Created Master-Client authoritative `NetworkDoor` (`DoorState`: `Open`, `Locked`, `Cooldown`): either team can press `E` from either side; locking enables `BoxCollider` + carving `NavMeshObstacle` for `5s`, gently nudges overlapping players out of the doorway, animates the overhead shutter visual down/up, shows non-overlapping proximity prompts (`0.61f`), resets on new round, and blocks during `MatchState.Ended`.
+  3. Wired `NetworkBootstrap.EnsureDoorsSpawned()` (`doorPrefab`), `WeaponSetup.SetupDoors()` / `SetupWeapons()` (`DoorSettings.asset` + `LockableDoor.prefab` with `MasterClientObject` + `FusionPrefab`), and `RuinedTownBlockoutBuilder.CreateDoorMarker()` (`D1_W/E`, `D2_W/E` with `DoorSpawnPoint` + shutter visual).
+  4. Verified C# compilation (`0 Error(s)` via scratch Roslyn check covering all scripts except `RuinedTownBlockoutBuilder.cs`, whose `ProBuilder` DLL isn't cached on this `6000.6`-only host; avoided running `6000.6.10f1` on the repo per `6000.3.29f1` lock rule).
+- Files changed: Assets/_Project/Scripts/Gameplay/DoorSettings.cs, Assets/_Project/Scripts/Gameplay/DoorSpawnPoint.cs, Assets/_Project/Scripts/Gameplay/NetworkDoor.cs, Assets/_Project/Scripts/Network/NetworkBootstrap.cs, Assets/_Project/Scripts/Editor/WeaponSetup.cs, Assets/_Project/Scripts/Editor/RuinedTownBlockoutBuilder.cs, docs/PROGRESS.md
+- Bugs/Notes: On a machine with Unity `6000.3.29f1`, run `Flag Bandits -> Setup Weapons (Phase 5)` (or `Setup Doors (Phase 5.4)`) then `Flag Bandits -> Build Ruined Town Blockout` to generate `DoorSettings.asset`, `LockableDoor.prefab`, and updated `Map_RuinedTown.unity`, then test 5.2–5.4 in Play Mode / 2-player MPPM.
 
 ### 2026-12-18 | Phase 5 (5.3) — Master-Client Weapon & Grenade Pickups | Author: Rishi | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
 - Done:

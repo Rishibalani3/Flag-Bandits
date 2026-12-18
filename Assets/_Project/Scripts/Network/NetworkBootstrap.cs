@@ -18,6 +18,7 @@ namespace FlagBandits.Network
         [SerializeField] private NetworkObject flagBluePrefab;
         [SerializeField] private NetworkObject flagRedPrefab;
         [SerializeField] private NetworkObject pickupPrefab;
+        [SerializeField] private NetworkObject doorPrefab;
         [SerializeField] private Transform[] spawnPoints;
         [SerializeField] private string sessionName = "dev-room";
         [SerializeField] private string fixedRegion = "asia";
@@ -75,6 +76,7 @@ namespace FlagBandits.Network
                 EnsureMatchManagerSpawned();
                 EnsureFlagsSpawned();
                 EnsurePickupsSpawned();
+                EnsureDoorsSpawned();
             }
 
             await SpawnLocalPlayer();
@@ -174,6 +176,48 @@ namespace FlagBandits.Network
                     if (pickup != null)
                     {
                         pickup.InitializeFromMaster(kind, pos);
+                    }
+                });
+            }
+        }
+
+        private void EnsureDoorsSpawned()
+        {
+            var markers = FindObjectsByType<DoorSpawnPoint>(FindObjectsSortMode.None);
+            if (markers == null || markers.Length == 0) return;
+
+            if (doorPrefab == null)
+            {
+                Debug.LogWarning("[NetworkBootstrap] DoorSpawnPoints found in scene, but doorPrefab is not assigned.");
+                return;
+            }
+
+            var existingDoors = NetworkDoor.ActiveDoors;
+            for (int i = 0; i < markers.Length; i++)
+            {
+                var marker = markers[i];
+                if (marker == null) continue;
+
+                Vector3 pos = marker.transform.position;
+                bool alreadyExists = false;
+                for (int j = 0; j < existingDoors.Count; j++)
+                {
+                    var d = existingDoors[j];
+                    if (d != null && d.Object != null && d.Object.IsValid && Vector3.SqrMagnitude(d.AnchorPosition - pos) < 0.25f)
+                    {
+                        alreadyExists = true;
+                        break;
+                    }
+                }
+                if (alreadyExists) continue;
+
+                string doorId = marker.DoorId;
+                runner.Spawn(doorPrefab, pos, marker.transform.rotation, null, (r, obj) =>
+                {
+                    var door = obj.GetComponent<NetworkDoor>();
+                    if (door != null)
+                    {
+                        door.InitializeFromMaster(doorId, pos);
                     }
                 });
             }
