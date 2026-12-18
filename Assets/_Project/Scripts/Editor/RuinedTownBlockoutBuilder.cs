@@ -29,6 +29,7 @@ namespace FlagBandits.Editor
         private const string FlagBluePrefabPath = "Assets/_Project/Prefabs/Flag_Blue.prefab";
         private const string FlagRedPrefabPath = "Assets/_Project/Prefabs/Flag_Red.prefab";
         private const string PickupPrefabPath = "Assets/_Project/Prefabs/WeaponPickup.prefab";
+        private const string DoorPrefabPath = "Assets/_Project/Prefabs/LockableDoor.prefab";
 
         private enum GroupId
         {
@@ -563,20 +564,16 @@ namespace FlagBandits.Editor
         private static void CreateDoorMarker(string name, Vector3 center, Transform parent, Material woodMat)
         {
             Vector3 panelSize = new Vector3(0.15f, 2.6f, 2.4f);
-            ProBuilderMesh pb = ShapeGenerator.GenerateCube(PivotLocation.Center, panelSize);
-            GameObject go = pb.gameObject;
-            go.name = name;
+
+            GameObject go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.position = center;
-            ApplyProBuilderMaterial(pb, woodMat);
 
-            // Phase 4b: Doors left open (collider disabled, NavMeshObstacle added & disabled, NOT static).
-            ReplaceWithColliderMode(go, ColliderMode.Box, panelSize);
-            var panelCol = go.GetComponent<BoxCollider>();
-            if (panelCol != null)
-            {
-                panelCol.enabled = false;
-            }
+            // Root holds collider, NavMeshObstacle, and DoorSpawnPoint (NOT static).
+            var panelCol = go.AddComponent<BoxCollider>();
+            panelCol.center = Vector3.zero;
+            panelCol.size = panelSize;
+            panelCol.enabled = false;
 
             var obstacle = go.AddComponent<NavMeshObstacle>();
             obstacle.shape = NavMeshObstacleShape.Box;
@@ -585,6 +582,20 @@ namespace FlagBandits.Editor
             obstacle.carving = true;
             obstacle.carveOnlyStationary = true;
             obstacle.enabled = false;
+
+            // Animated visual slab starts retracted up into the top of the doorway so Open looks clearly passable.
+            ProBuilderMesh pb = ShapeGenerator.GenerateCube(PivotLocation.Center, panelSize);
+            GameObject visualGo = pb.gameObject;
+            visualGo.name = $"{name}_PanelVisual";
+            visualGo.transform.SetParent(go.transform, false);
+            visualGo.transform.localPosition = new Vector3(0f, (1f - 0.15f) * 2.6f * 0.5f, 0f);
+            visualGo.transform.localScale = new Vector3(1f, 0.15f, 1f);
+            ApplyProBuilderMaterial(pb, woodMat);
+            ReplaceWithColliderMode(visualGo, ColliderMode.None, panelSize);
+            var panelRenderer = visualGo.GetComponent<Renderer>();
+
+            var spawnPoint = go.AddComponent<DoorSpawnPoint>();
+            spawnPoint.Configure(name, panelCol, obstacle, visualGo.transform, panelRenderer);
 
             GameObject trigGo = new GameObject($"{name}_InteractTrigger");
             trigGo.transform.SetParent(go.transform, false);
@@ -719,6 +730,12 @@ namespace FlagBandits.Editor
             GameObject flagBlueGo = AssetDatabase.LoadAssetAtPath<GameObject>(FlagBluePrefabPath);
             GameObject flagRedGo = AssetDatabase.LoadAssetAtPath<GameObject>(FlagRedPrefabPath);
             GameObject pickupGo = AssetDatabase.LoadAssetAtPath<GameObject>(PickupPrefabPath);
+            GameObject doorGo = AssetDatabase.LoadAssetAtPath<GameObject>(DoorPrefabPath);
+            if (doorGo == null)
+            {
+                WeaponSetup.SetupDoors();
+                doorGo = AssetDatabase.LoadAssetAtPath<GameObject>(DoorPrefabPath);
+            }
 
             var so = new SerializedObject(bootstrap);
             if (playerPrefab != null) so.FindProperty("playerPrefab").objectReferenceValue = playerPrefab.GetComponent<NetworkObject>();
@@ -726,6 +743,7 @@ namespace FlagBandits.Editor
             if (flagBlueGo != null) so.FindProperty("flagBluePrefab").objectReferenceValue = flagBlueGo.GetComponent<NetworkObject>();
             if (flagRedGo != null) so.FindProperty("flagRedPrefab").objectReferenceValue = flagRedGo.GetComponent<NetworkObject>();
             if (pickupGo != null) so.FindProperty("pickupPrefab").objectReferenceValue = pickupGo.GetComponent<NetworkObject>();
+            if (doorGo != null) so.FindProperty("doorPrefab").objectReferenceValue = doorGo.GetComponent<NetworkObject>();
 
             var spawnsProp = so.FindProperty("spawnPoints");
             if (spawnsProp != null)

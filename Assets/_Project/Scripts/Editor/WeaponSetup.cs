@@ -16,6 +16,7 @@ namespace FlagBandits.Editor
         private const string PlayerPrefabPath = "Assets/_Project/Prefabs/Player.prefab";
         private const string GrenadePrefabPath = "Assets/_Project/Prefabs/Grenade.prefab";
         private const string PickupPrefabPath = "Assets/_Project/Prefabs/WeaponPickup.prefab";
+        private const string DoorPrefabPath = "Assets/_Project/Prefabs/LockableDoor.prefab";
         private const string TargetDummyPrefabPath = "Assets/_Project/Prefabs/TargetDummy.prefab";
         private const string RuinedTownScenePath = "Assets/_Project/Scenes/Map_RuinedTown.unity";
 
@@ -107,12 +108,26 @@ namespace FlagBandits.Editor
             var pickupSettings = EnsurePickupSettingsAsset($"{SettingsDir}/PickupSettings.asset");
             CreateOrUpdatePickupPrefab(pickupSettings, rifle, shotgun, grenadeSettings);
 
+            var doorSettings = EnsureDoorSettingsAsset($"{SettingsDir}/DoorSettings.asset");
+            CreateOrUpdateDoorPrefab(doorSettings);
+
             ConfigurePlayerPrefab(pistol, rifle, shotgun, melee, grenadeSettings, grenadePrefab);
 
             Fusion.Editor.NetworkProjectConfigImporter.RebuildPrefabHash();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[WeaponSetup] Configured Pistol, Rifle, Shotgun, Melee, Grenade, Pickup assets/prefabs and updated Player.prefab.");
+            Debug.Log("[WeaponSetup] Configured Pistol, Rifle, Shotgun, Melee, Grenade, Pickup, and LockableDoor assets/prefabs and updated Player.prefab.");
+        }
+
+        [MenuItem("Flag Bandits/Setup Doors (Phase 5.4)")]
+        public static void SetupDoors()
+        {
+            var doorSettings = EnsureDoorSettingsAsset($"{SettingsDir}/DoorSettings.asset");
+            CreateOrUpdateDoorPrefab(doorSettings);
+            Fusion.Editor.NetworkProjectConfigImporter.RebuildPrefabHash();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[WeaponSetup] Configured DoorSettings.asset and LockableDoor.prefab.");
         }
 
         [MenuItem("Flag Bandits/Place Test Dummies (Dev)")]
@@ -199,6 +214,55 @@ namespace FlagBandits.Editor
                 pickup.SetSettings(pickupSettings, rifle, shotgun, grenadeSettings);
 
                 GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, PickupPrefabPath);
+                AssetDatabase.SetLabels(saved, new[] { Fusion.Editor.NetworkProjectConfigImporter.FusionPrefabTag });
+                EditorUtility.SetDirty(saved);
+                return saved;
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static DoorSettings EnsureDoorSettingsAsset(string path)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<DoorSettings>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<DoorSettings>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+
+            asset.lockDurationSeconds = 5f;
+            asset.cooldownSeconds = 10f;
+            asset.interactHalfExtents = new Vector3(1.5f, 1.8f, 1.8f);
+            asset.serverRangeTolerance = 0.75f;
+            asset.panelHeight = 2.6f;
+            asset.openShutterScaleY = 0.15f;
+            asset.slideSpeed = 10f;
+            asset.openColor = new Color(0.25f, 0.75f, 0.85f, 1f);
+            asset.lockedColor = new Color(0.92f, 0.24f, 0.20f, 1f);
+            asset.cooldownColor = new Color(0.45f, 0.48f, 0.52f, 1f);
+
+            EditorUtility.SetDirty(asset);
+            return asset;
+        }
+
+        private static GameObject CreateOrUpdateDoorPrefab(DoorSettings doorSettings)
+        {
+            GameObject root = new GameObject("LockableDoor");
+            try
+            {
+                var netObj = root.AddComponent<NetworkObject>();
+                var flags = netObj.Flags | NetworkObjectFlags.MasterClientObject;
+                flags &= ~NetworkObjectFlags.AllowStateAuthorityOverride;
+                flags &= ~NetworkObjectFlags.DestroyWhenStateAuthorityLeaves;
+                netObj.Flags = flags;
+
+                var door = root.AddComponent<NetworkDoor>();
+                door.SetSettings(doorSettings);
+
+                GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, DoorPrefabPath);
                 AssetDatabase.SetLabels(saved, new[] { Fusion.Editor.NetworkProjectConfigImporter.FusionPrefabTag });
                 EditorUtility.SetDirty(saved);
                 return saved;
