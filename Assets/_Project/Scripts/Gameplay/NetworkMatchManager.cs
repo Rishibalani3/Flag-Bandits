@@ -36,8 +36,30 @@ namespace FlagBandits.Gameplay
         public event Action<int> OnMatchRestarted;
 
         public CTFSettings Settings => settings;
-        public int ScoreToWin => settings != null ? Mathf.Max(1, settings.scoreToWin) : 3;
-        private float MatchDurationSeconds => settings != null && settings.matchDurationSeconds > 0f ? settings.matchDurationSeconds : 360f;
+        public int ScoreToWin
+        {
+            get
+            {
+                if (FlagBandits.Network.RoomLaunchContext.HasActiveSession &&
+                    FlagBandits.Network.RoomLaunchContext.ActiveConfig.ScoreToWin > 0)
+                {
+                    return FlagBandits.Network.RoomLaunchContext.ActiveConfig.ScoreToWin;
+                }
+                return settings != null ? Mathf.Max(1, settings.scoreToWin) : 3;
+            }
+        }
+        private float MatchDurationSeconds
+        {
+            get
+            {
+                if (FlagBandits.Network.RoomLaunchContext.HasActiveSession &&
+                    FlagBandits.Network.RoomLaunchContext.ActiveConfig.MatchDurationSeconds > 0)
+                {
+                    return FlagBandits.Network.RoomLaunchContext.ActiveConfig.MatchDurationSeconds;
+                }
+                return settings != null && settings.matchDurationSeconds > 0f ? settings.matchDurationSeconds : 360f;
+            }
+        }
         private float MatchRestartDelay => settings != null && settings.matchRestartDelay > 0f ? settings.matchRestartDelay : 5f;
 
         private int cachedScoreA;

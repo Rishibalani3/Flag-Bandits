@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aed2c493be894294098dcb41fce480f8, type: 3}
+  m_Name: RoomSettings
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Network.RoomSettings
+  fixedRegion: asia
+  quickPlayModeTag: quick
+  privateModeTag: private
+  roomCodeLength: 5
+  roomCodeAlphabet: ABCDEFGHJKLMNPQRSTUVWXYZ
+  lobbySceneName: Lobby
+  availableMapScenes:
+  - Map_RuinedTown
+  availableMapLabels:
+  - Ruined Town
+  defaultMatchTimeMinutes: 6
+  defaultCapturesToWin: 3
+  defaultTeamSize: 5
+  defaultBotsEnabled: 1
+  minMatchTimeMinutes: 2
+  maxMatchTimeMinutes: 15
+  minCapturesToWin: 1
+  maxCapturesToWin: 10
+  minTeamSize: 2
+  maxTeamSize: 5
+  minPlayersToStartPrivate: 3
+  minPlayersToStartQuickPlay: 1
+  quickPlayCountdownSeconds: 3
+  playerNamePrefsKey: FlagBandits_PlayerName
+  maxPlayerNameLength: 14
