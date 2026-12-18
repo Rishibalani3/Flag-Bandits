@@ -17,6 +17,7 @@ namespace FlagBandits.Network
         [SerializeField] private NetworkObject matchManagerPrefab;
         [SerializeField] private NetworkObject flagBluePrefab;
         [SerializeField] private NetworkObject flagRedPrefab;
+        [SerializeField] private NetworkObject pickupPrefab;
         [SerializeField] private Transform[] spawnPoints;
         [SerializeField] private string sessionName = "dev-room";
         [SerializeField] private string fixedRegion = "asia";
@@ -73,6 +74,7 @@ namespace FlagBandits.Network
             {
                 EnsureMatchManagerSpawned();
                 EnsureFlagsSpawned();
+                EnsurePickupsSpawned();
             }
 
             await SpawnLocalPlayer();
@@ -133,6 +135,48 @@ namespace FlagBandits.Network
             }
 
             runner.Spawn(prefab, pos, rot, null);
+        }
+
+        private void EnsurePickupsSpawned()
+        {
+            var markers = FindObjectsByType<PickupSpawnPoint>(FindObjectsSortMode.None);
+            if (markers == null || markers.Length == 0) return;
+
+            if (pickupPrefab == null)
+            {
+                Debug.LogWarning("[NetworkBootstrap] PickupSpawnPoints found in scene, but pickupPrefab is not assigned.");
+                return;
+            }
+
+            var existingPickups = NetworkPickup.ActivePickups;
+            for (int i = 0; i < markers.Length; i++)
+            {
+                var marker = markers[i];
+                if (marker == null) continue;
+
+                Vector3 pos = marker.transform.position;
+                bool alreadyExists = false;
+                for (int j = 0; j < existingPickups.Count; j++)
+                {
+                    var p = existingPickups[j];
+                    if (p != null && p.Object != null && p.Object.IsValid && Vector3.SqrMagnitude(p.AnchorPosition - pos) < 0.25f)
+                    {
+                        alreadyExists = true;
+                        break;
+                    }
+                }
+                if (alreadyExists) continue;
+
+                PickupType kind = marker.PickupType;
+                runner.Spawn(pickupPrefab, pos, marker.transform.rotation, null, (r, obj) =>
+                {
+                    var pickup = obj.GetComponent<NetworkPickup>();
+                    if (pickup != null)
+                    {
+                        pickup.InitializeFromMaster(kind, pos);
+                    }
+                });
+            }
         }
 
         private async Task SpawnLocalPlayer()

@@ -28,6 +28,7 @@ namespace FlagBandits.Editor
         private const string MatchManagerPrefabPath = "Assets/_Project/Prefabs/MatchManager.prefab";
         private const string FlagBluePrefabPath = "Assets/_Project/Prefabs/Flag_Blue.prefab";
         private const string FlagRedPrefabPath = "Assets/_Project/Prefabs/Flag_Red.prefab";
+        private const string PickupPrefabPath = "Assets/_Project/Prefabs/WeaponPickup.prefab";
 
         private enum GroupId
         {
@@ -330,13 +331,13 @@ namespace FlagBandits.Editor
             CreateDoorMarker("D2_W", new Vector3(-14f, 1.3f, -16f), groups[GroupId.Doors], materials[MatId.Wood]);
             CreateDoorMarker("D2_E", new Vector3(14f, 1.3f, -16f), groups[GroupId.Doors], materials[MatId.Wood]);
 
-            // Build weapon pickup markers (6 total, Phase 4b pads + trigger markers).
-            CreatePickupMarker("PK_Shotgun_W", new Vector3(-16.5f, 0.05f, -16f), groups[GroupId.Pickups], materials[MatId.Interact]);
-            CreatePickupMarker("PK_Shotgun_E", new Vector3(16.5f, 0.05f, -16f), groups[GroupId.Pickups], materials[MatId.Interact]);
-            CreatePickupMarker("PK_Rifle_W", new Vector3(-13.5f, 5.55f, 8f), groups[GroupId.Pickups], materials[MatId.Interact]);
-            CreatePickupMarker("PK_Rifle_E", new Vector3(13.5f, 5.55f, 8f), groups[GroupId.Pickups], materials[MatId.Interact]);
-            CreatePickupMarker("PK_Grenades_W", new Vector3(-13.5f, 0.05f, -4.5f), groups[GroupId.Pickups], materials[MatId.Interact]);
-            CreatePickupMarker("PK_Grenades_E", new Vector3(13.5f, 0.05f, -4.5f), groups[GroupId.Pickups], materials[MatId.Interact]);
+            // Build weapon pickup markers (6 total, Phase 5 PickupSpawnPoint pads).
+            CreatePickupMarker("PK_Shotgun_W", new Vector3(-16.5f, 0.05f, -16f), PickupType.Shotgun, groups[GroupId.Pickups], materials[MatId.Interact]);
+            CreatePickupMarker("PK_Shotgun_E", new Vector3(16.5f, 0.05f, -16f), PickupType.Shotgun, groups[GroupId.Pickups], materials[MatId.Interact]);
+            CreatePickupMarker("PK_Rifle_W", new Vector3(-13.5f, 5.55f, 8f), PickupType.Rifle, groups[GroupId.Pickups], materials[MatId.Interact]);
+            CreatePickupMarker("PK_Rifle_E", new Vector3(13.5f, 5.55f, 8f), PickupType.Rifle, groups[GroupId.Pickups], materials[MatId.Interact]);
+            CreatePickupMarker("PK_Grenades_W", new Vector3(-13.5f, 0.05f, -4.5f), PickupType.Grenades, groups[GroupId.Pickups], materials[MatId.Interact]);
+            CreatePickupMarker("PK_Grenades_E", new Vector3(13.5f, 0.05f, -4.5f), PickupType.Grenades, groups[GroupId.Pickups], materials[MatId.Interact]);
 
             // Build TeamBaseZones + 5 spawns per team.
             Transform spawnA0 = CreateTeamBase("Base_TeamA", Team.TeamA, new Vector3(-34f, 0f, 0f), groups[GroupId.Bases]);
@@ -593,7 +594,7 @@ namespace FlagBandits.Editor
             trigCol.size = new Vector3(3f, 2.6f, 3.6f);
         }
 
-        private static void CreatePickupMarker(string name, Vector3 center, Transform parent, Material interactMat)
+        private static void CreatePickupMarker(string name, Vector3 center, PickupType pickupType, Transform parent, Material interactMat)
         {
             Vector3 padSize = new Vector3(1.2f, 0.1f, 1.2f);
             ProBuilderMesh pb = ShapeGenerator.GenerateCube(PivotLocation.Center, padSize);
@@ -603,6 +604,9 @@ namespace FlagBandits.Editor
             go.transform.position = center;
             ApplyProBuilderMaterial(pb, interactMat);
             ReplaceWithColliderMode(go, ColliderMode.None, padSize);
+
+            var spawnPoint = go.AddComponent<PickupSpawnPoint>();
+            spawnPoint.Configure(pickupType);
 
             GameObject trigGo = new GameObject($"{name}_Trigger");
             trigGo.transform.SetParent(go.transform, false);
@@ -714,12 +718,14 @@ namespace FlagBandits.Editor
             GameObject matchManagerGo = AssetDatabase.LoadAssetAtPath<GameObject>(MatchManagerPrefabPath);
             GameObject flagBlueGo = AssetDatabase.LoadAssetAtPath<GameObject>(FlagBluePrefabPath);
             GameObject flagRedGo = AssetDatabase.LoadAssetAtPath<GameObject>(FlagRedPrefabPath);
+            GameObject pickupGo = AssetDatabase.LoadAssetAtPath<GameObject>(PickupPrefabPath);
 
             var so = new SerializedObject(bootstrap);
             if (playerPrefab != null) so.FindProperty("playerPrefab").objectReferenceValue = playerPrefab.GetComponent<NetworkObject>();
             if (matchManagerGo != null) so.FindProperty("matchManagerPrefab").objectReferenceValue = matchManagerGo.GetComponent<NetworkObject>();
             if (flagBlueGo != null) so.FindProperty("flagBluePrefab").objectReferenceValue = flagBlueGo.GetComponent<NetworkObject>();
             if (flagRedGo != null) so.FindProperty("flagRedPrefab").objectReferenceValue = flagRedGo.GetComponent<NetworkObject>();
+            if (pickupGo != null) so.FindProperty("pickupPrefab").objectReferenceValue = pickupGo.GetComponent<NetworkObject>();
 
             var spawnsProp = so.FindProperty("spawnPoints");
             if (spawnsProp != null)

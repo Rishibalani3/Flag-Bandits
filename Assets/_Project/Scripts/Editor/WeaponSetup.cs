@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using Fusion;
 using FlagBandits.Combat;
+using FlagBandits.Gameplay;
 using FlagBandits.Network;
 
 namespace FlagBandits.Editor
@@ -14,6 +15,7 @@ namespace FlagBandits.Editor
         private const string MaterialsDir = "Assets/_Project/Materials";
         private const string PlayerPrefabPath = "Assets/_Project/Prefabs/Player.prefab";
         private const string GrenadePrefabPath = "Assets/_Project/Prefabs/Grenade.prefab";
+        private const string PickupPrefabPath = "Assets/_Project/Prefabs/WeaponPickup.prefab";
         private const string TargetDummyPrefabPath = "Assets/_Project/Prefabs/TargetDummy.prefab";
         private const string RuinedTownScenePath = "Assets/_Project/Scenes/Map_RuinedTown.unity";
 
@@ -102,13 +104,15 @@ namespace FlagBandits.Editor
 
             var grenadeSettings = EnsureGrenadeSettingsAsset($"{SettingsDir}/GrenadeSettings.asset");
             GameObject grenadePrefab = CreateOrUpdateGrenadePrefab(grenadeSettings);
+            var pickupSettings = EnsurePickupSettingsAsset($"{SettingsDir}/PickupSettings.asset");
+            CreateOrUpdatePickupPrefab(pickupSettings, rifle, shotgun, grenadeSettings);
 
             ConfigurePlayerPrefab(pistol, rifle, shotgun, melee, grenadeSettings, grenadePrefab);
 
             Fusion.Editor.NetworkProjectConfigImporter.RebuildPrefabHash();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[WeaponSetup] Configured Pistol, Rifle, Shotgun, Melee, Grenade assets/prefab and updated Player.prefab.");
+            Debug.Log("[WeaponSetup] Configured Pistol, Rifle, Shotgun, Melee, Grenade, Pickup assets/prefabs and updated Player.prefab.");
         }
 
         [MenuItem("Flag Bandits/Place Test Dummies (Dev)")]
@@ -148,6 +152,61 @@ namespace FlagBandits.Editor
             instance.name = name;
             instance.transform.SetParent(parent, false);
             instance.transform.position = pos;
+        }
+
+        private static PickupSettings EnsurePickupSettingsAsset(string path)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<PickupSettings>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<PickupSettings>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+
+            asset.respawnSeconds = 20f;
+            asset.pickupRadius = 1.35f;
+            asset.maxInteractionHeightDiff = 2.2f;
+            asset.serverRangeTolerance = 1.8f;
+            asset.hoverHeight = 1.0f;
+            asset.bobAmplitude = 0.14f;
+            asset.bobSpeed = 2.6f;
+            asset.rotateSpeed = 75f;
+            asset.rifleColor = new Color(0.20f, 0.72f, 1.00f);
+            asset.shotgunColor = new Color(1.00f, 0.55f, 0.15f);
+            asset.grenadesColor = new Color(0.45f, 0.85f, 0.30f);
+            asset.cooldownColor = new Color(0.32f, 0.34f, 0.38f);
+
+            EditorUtility.SetDirty(asset);
+            return asset;
+        }
+
+        private static GameObject CreateOrUpdatePickupPrefab(
+            PickupSettings pickupSettings,
+            WeaponSettings rifle,
+            WeaponSettings shotgun,
+            GrenadeSettings grenadeSettings)
+        {
+            GameObject root = new GameObject("WeaponPickup");
+            try
+            {
+                var netObj = root.AddComponent<NetworkObject>();
+                var flags = netObj.Flags | NetworkObjectFlags.MasterClientObject;
+                flags &= ~NetworkObjectFlags.AllowStateAuthorityOverride;
+                flags &= ~NetworkObjectFlags.DestroyWhenStateAuthorityLeaves;
+                netObj.Flags = flags;
+
+                var pickup = root.AddComponent<NetworkPickup>();
+                pickup.SetSettings(pickupSettings, rifle, shotgun, grenadeSettings);
+
+                GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, PickupPrefabPath);
+                AssetDatabase.SetLabels(saved, new[] { Fusion.Editor.NetworkProjectConfigImporter.FusionPrefabTag });
+                EditorUtility.SetDirty(saved);
+                return saved;
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
         }
 
         private static GrenadeSettings EnsureGrenadeSettingsAsset(string path)

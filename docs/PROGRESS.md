@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 5 (Weapons & Lockable Doors) IN PROGRESS — Sub-tasks 5.1 (weapon loadout + Pistol/Rifle/Shotgun/Melee) & 5.2 (throwable grenades + dev test dummies) complete; Sub-tasks 5.3 (pickups) & 5.4 (lockable doors) remaining.
-- Done: Phases 0–4b complete (`Map_RuinedTown.unity` blockout, ladders, 10 spawns, NavMesh). Phase 5.1–5.2: `WeaponType`, expanded `WeaponSettings` + `Pistol`/`Rifle`/`Shotgun`/`Melee` SOs, `WeaponLoadout` (3-slot switching, ammo depletion, flag-carrier Pistol-only lock, HUD) & `WeaponVisuals`, multi-pellet/melee `PlayerShooter` & synced `NetworkShooter`/`NetworkPlayer`, `GrenadeSettings` + `NetworkGrenade` (`Grenade.prefab`, bounce, 2.2s fuse, LoS-occluded splash damage, blast VFX), `TargetDummy` death visual + 2 dev test dummies in `Map_RuinedTown.unity`, and `WeaponSetup.cs`.
-- Next up: Phase 5.3 & 5.4 — Master-Client weapon/grenade pickups (`PK_*`) + lockable doors (`D1`/`D2` logic & open/locked visuals), plus 2-player MPPM test of all Phase 5 weapons.
+- Phase: 5 (Weapons & Lockable Doors) IN PROGRESS — Sub-tasks 5.1 (weapon loadout + Pistol/Rifle/Shotgun/Melee), 5.2 (grenades + dev test dummies), and 5.3 (Master-Client weapon/grenade pickups `PK_*`) built; Sub-task 5.4 (lockable doors `D1`/`D2`) and Play Mode / 2-player MPPM verification remaining.
+- Done: Phases 0–4b complete (`Map_RuinedTown.unity` blockout, ladders, 10 spawns, NavMesh). Phase 5.1–5.3: `WeaponType`, `WeaponSettings`, `WeaponLoadout`, `WeaponVisuals`, multi-pellet/melee `PlayerShooter`, `NetworkShooter`, `GrenadeSettings` + `NetworkGrenade`, `TargetDummy` + 2 dev dummies, `PickupType`, `PickupSettings.asset`, `PickupSpawnPoint` on all 6 `PK_*` pads in `Map_RuinedTown.unity`, `NetworkPickup` (`WeaponPickup.prefab` Master-Client authoritative, 20s respawn, floating visuals + pad status ring + prompts), and `NetworkBootstrap.EnsurePickupsSpawned()`.
+- Next up: Phase 5.4 — Lockable doors (`D1`/`D2` Master-Client lock/cooldown + open/locked visuals), followed by Play Mode / 2-player MPPM test of pickups, grenades, and doors.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Task: Phase 5 (cont.) — Networked weapon/grenade pickups (`PK_*`) + lockable doors (`D1`/`D2` behavior & open/locked visuals) + 2-player MPPM check
+- Task: Phase 5 (cont.) — Lockable doors (`D1`/`D2` Master-Client state, 5s lock, 10s cooldown, open/locked visuals) + Play Mode & 2-player MPPM check (5.2–5.4)
 - Tool: Antigravity → Flash / Gemini 4 Hydrogen (Tier: FAST per AGENTS.md)
 
 ## Open Questions
@@ -46,6 +46,15 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-18 | Phase 5 (5.3) — Master-Client Weapon & Grenade Pickups | Author: Rishi | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
+- Done:
+  1. Added `PickupType` and `PickupSettings` (`PickupSettings.asset`: 20s respawn, 1.35m radius, bob/rotate, accent colors).
+  2. Added `PickupSpawnPoint` markers onto all 6 `PK_*` pads (`PK_Shotgun_W/E`, `PK_Rifle_W/E`, `PK_Grenades_W/E`) via `RuinedTownBlockoutBuilder.cs` and rebuilt `Map_RuinedTown.unity` + NavMesh cleanly.
+  3. Implemented Master-Client authoritative `NetworkPickup` (`WeaponPickup.prefab` with `MasterClientObject` + Fusion prefab registration via `WeaponSetup.cs`): arbitrates pickup RPCs, manages 20s respawn timer, resets on new round, renders floating Rifle/Shotgun/2x Grenades blockout visuals + pad status ring, and displays full/respawning prompts.
+  4. Added `CanAcceptPickup`, `GrantPickup`, and pickup toast HUD to `WeaponLoadout.cs`, and `EnsurePickupsSpawned()` to `NetworkBootstrap.cs`. Verified 0 compile errors and 0 new console errors via Unity CLI.
+- Files changed: Assets/_Project/Scripts/Gameplay/PickupType.cs, Assets/_Project/Scripts/Gameplay/PickupSettings.cs, Assets/_Project/Scripts/Gameplay/PickupSpawnPoint.cs, Assets/_Project/Scripts/Gameplay/NetworkPickup.cs, Assets/_Project/Scripts/Combat/WeaponLoadout.cs, Assets/_Project/Scripts/Network/NetworkBootstrap.cs, Assets/_Project/Scripts/Editor/WeaponSetup.cs, Assets/_Project/Scripts/Editor/RuinedTownBlockoutBuilder.cs, Assets/_Project/Settings/PickupSettings.asset, Assets/_Project/Prefabs/WeaponPickup.prefab, Assets/_Project/Scenes/Map_RuinedTown.unity, Assets/Photon/Fusion/Resources/NetworkProjectConfig.fusion, docs/PROGRESS.md
+- Bugs/Notes: Compiled and built cleanly (`0` compile errors). Play Mode test of 5.2 (grenades/dummies) & 5.3 (pickups/20s respawn) pending — test alongside 5.4 lockable doors in next session's 2-player MPPM check.
 
 ### 2026-12-17 | Phase 5 (5.1–5.2) — Weapons loadout, Pistol/Rifle/Shotgun/Melee, Grenades & Test Dummies | Author: Rishi | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
 - Done:
