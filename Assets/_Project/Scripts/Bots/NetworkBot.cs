@@ -1,0 +1,171 @@
+using UnityEngine;
+using Fusion;
+using FlagBandits.Gameplay;
+using FlagBandits.Network;
+
+namespace FlagBandits.Bots
+{
+    /// <summary>
+    /// Bot lifecycle, owned by the Master Client: think, fight, move, die, respawn, reset between rounds.
+    /// Everything needed to carry on is networked, so a new Master Client can take over mid-match.
+    /// Its presence on a prefab is what marks a NetworkPlayer as a bot.
+    /// </summary>
+    [RequireComponent(typeof(NetworkPlayer))]
+    [RequireComponent(typeof(NetworkHealth))]
+    [RequireComponent(typeof(BotMotor))]
+    [RequireComponent(typeof(BotBrain))]
+    [RequireComponent(typeof(BotCombat))]
+    public class NetworkBot : NetworkBehaviour
+    {
+        // Move to spawn slightly before IsDead clears, so nobody sees the bot alive at its death spot.
+        private const float RespawnTeleportLeadTime = 0.25f;
+
+        [SerializeField] private BotSettings settings;
+
+        [Networked] public int BotIndex { get; set; }
+        [Networked] private TickTimer RespawnTimer { get; set; }
+        [Networked] private NetworkBool MovedToSpawn { get; set; }
+        [Networked] private int HandledRound { get; set; }
+
+        private NetworkPlayer player;
+        private NetworkHealth health;
+        private NetworkTransform networkTransform;
+        private BotMotor motor;
+        private BotBrain brain;
+        private BotCombat combat;
+        private float nextThinkTime;
+        private bool hasGoal;
+        private Vector3 goal;
+        private bool warnedNoNavMesh;
+
+        private void Awake()
+        {
+            player = GetComponent<NetworkPlayer>();
+            health = GetComponent<NetworkHealth>();
+            networkTransform = GetComponent<NetworkTransform>();
+            motor = GetComponent<BotMotor>();
+            brain = GetComponent<BotBrain>();
+            combat = GetComponent<BotCombat>();
+        }
+
+        public override void Spawned()
+        {
+            gameObject.name = $"Bot {BotIndex + 1} ({player.PlayerTeam})";
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            motor.Deactivate();
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority) return;
+
+            if (!motor.Activate(settings))
+            {
+                if (!warnedNoNavMesh)
+                {
+                    warnedNoNavMesh = true;
+                    Debug.LogWarning($"[NetworkBot] {name} has no NavMesh nearby at {transform.position}.");
+                }
+                return;
+            }
+
+            var match = NetworkMatchManager.Instance;
+            if (match != null && match.Object != null && match.Object.IsValid)
+            {
+                if (HandledRound == 0)
+                {
+                    HandledRound = match.MatchRound;
+                }
+                else if (HandledRound != match.MatchRound)
+                {
+                    HandledRound = match.MatchRound;
+                    MoveToSpawn();
+                    Revive();
+                }
+
+                if (match.State == MatchState.Ended)
+                {
+                    StandDown();
+                    return;
+                }
+            }
+
+            if (health.IsDead)
+            {
+                TickDead();
+                return;
+            }
+
+            Think();
+            bool isCarrying = NetworkFlag.IsPlayerCarryingAnyFlag(player);
+            combat.Tick(settings, Runner.DeltaTime, canFight: !motor.IsTraversingLink);
+
+            // Carriers shoot while running home; everyone else stops to fight.
+            if (!isCarrying && combat.TryGetStrafeGoal(settings, goal, out Vector3 strafeGoal)) motor.SetGoal(strafeGoal);
+            else if (hasGoal) motor.SetGoal(goal);
+            else motor.Stop();
+
+            Vector3? faceDirection = combat.HasTarget ? combat.AimDirection : (Vector3?)null;
+            motor.Tick(Runner.DeltaTime, isCarrying, faceDirection);
+        }
+
+        private void StandDown()
+        {
+            motor.Stop();
+            combat.ClearTarget();
+            hasGoal = false;
+        }
+
+        public override void Render()
+        {
+            if (!HasStateAuthority) motor.Deactivate();
+        }
+
+        private void Think()
+        {
+            if (Time.time < nextThinkTime) return;
+            nextThinkTime = Time.time + settings.thinkInterval;
+            hasGoal = brain.TryChooseGoal(player, settings, out goal);
+        }
+
+        private void TickDead()
+        {
+            if (!RespawnTimer.IsRunning)
+            {
+                StandDown();
+                MovedToSpawn = false;
+                RespawnTimer = TickTimer.CreateFromSeconds(Runner, health.RespawnDelay);
+                return;
+            }
+
+            if (!MovedToSpawn && (RespawnTimer.RemainingTime(Runner) ?? 0f) <= RespawnTeleportLeadTime)
+            {
+                MoveToSpawn();
+            }
+
+            if (RespawnTimer.Expired(Runner)) Revive();
+        }
+
+        private void MoveToSpawn()
+        {
+            MovedToSpawn = true;
+            if (!BotManager.TryGetSpawn(player.PlayerTeam, BotIndex, out Vector3 position, out Quaternion rotation)) return;
+
+            motor.Deactivate();
+            transform.SetPositionAndRotation(position, rotation);
+            if (networkTransform != null) networkTransform.Teleport(position, rotation);
+            motor.Activate(settings);
+        }
+
+        private void Revive()
+        {
+            RespawnTimer = TickTimer.None;
+            MovedToSpawn = false;
+            nextThinkTime = 0f;
+            health.Respawn();
+        }
+    }
+}

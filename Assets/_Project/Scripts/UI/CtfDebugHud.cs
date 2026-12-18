@@ -159,7 +159,9 @@ namespace FlagBandits.UI
                 case FlagState.AtBase:
                     return "AT BASE";
                 case FlagState.Carried:
-                    return $"CARRIED ({flag.CarrierPlayer})";
+                    return FlagBandits.Network.NetworkPlayer.TryGetPlayer(flag.CarrierId, out var carrier) && carrier.IsBot
+                        ? "CARRIED (Bot)"
+                        : "CARRIED";
                 case FlagState.Dropped:
                     return $"DROPPED ({flag.GetRemainingReturnTime():F1}s)";
                 default:

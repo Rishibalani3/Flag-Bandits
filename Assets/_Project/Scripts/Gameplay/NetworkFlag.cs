@@ -16,7 +16,7 @@ namespace FlagBandits.Gameplay
 
     /// <summary>
     /// Master-Client authoritative Capture The Flag state machine (AtBase -> Carried -> Dropped).
-    /// Syncs state, carrier PlayerRef, ground anchor, and drop countdown across all clients.
+    /// Syncs state, carrier NetworkId, ground anchor, and drop countdown across all clients.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
     public class NetworkFlag : NetworkBehaviour
@@ -35,7 +35,8 @@ namespace FlagBandits.Gameplay
         // ---- Networked State (Master Client authoritative) ----
         [Networked] public FlagState State { get; set; }
         [Networked] public Team OwningTeam { get; set; }
-        [Networked] public PlayerRef CarrierPlayer { get; set; }
+        // Carrier's NetworkObject id. Not a PlayerRef: bots run on the Master Client, so they have no PlayerRef of their own.
+        [Networked] public NetworkId CarrierId { get; set; }
         [Networked] public Vector3 WorldAnchorPosition { get; set; }
         [Networked] public TickTimer ReturnTimer { get; set; }
 
@@ -43,6 +44,7 @@ namespace FlagBandits.Gameplay
 
         public Team Team => (Object != null && Object.IsValid && OwningTeam != Team.None) ? OwningTeam : flagTeam;
         public CTFSettings Settings => settings;
+        public Vector3 BasePosition => basePosition;
 
         private Vector3 basePosition;
         private Quaternion baseRotation = Quaternion.identity;
@@ -50,8 +52,8 @@ namespace FlagBandits.Gameplay
         private Vector3 lastCarrierPosition;
         private TickTimer pickupCooldownTimer;
         private FlagState cachedState;
-        private readonly Dictionary<PlayerRef, bool> lastObservedDead = new Dictionary<PlayerRef, bool>();
-        private readonly Dictionary<PlayerRef, TickTimer> respawnPickupGrace = new Dictionary<PlayerRef, TickTimer>();
+        private readonly Dictionary<NetworkId, bool> lastObservedDead = new Dictionary<NetworkId, bool>();
+        private readonly Dictionary<NetworkId, TickTimer> respawnPickupGrace = new Dictionary<NetworkId, TickTimer>();
         private readonly Dictionary<Team, Vector3> teamPedestalPositions = new Dictionary<Team, Vector3>();
 
         private float PickupRadius => settings != null ? settings.flagPickupRadius : 1.8f;
@@ -81,15 +83,15 @@ namespace FlagBandits.Gameplay
             return null;
         }
 
-        public static bool IsPlayerCarryingAnyFlag(PlayerRef player)
+        public static bool IsPlayerCarryingAnyFlag(NetworkPlayer player)
         {
             return TryGetCarriedFlag(player, out _);
         }
 
-        public static bool TryGetCarriedFlag(PlayerRef player, out NetworkFlag carriedFlag)
+        public static bool TryGetCarriedFlag(NetworkPlayer player, out NetworkFlag carriedFlag)
         {
             carriedFlag = null;
-            if (player == PlayerRef.None) return false;
+            if (player == null || player.Object == null || !player.Object.IsValid) return false;
 
             for (int i = activeFlags.Count - 1; i >= 0; i--)
             {
@@ -102,7 +104,7 @@ namespace FlagBandits.Gameplay
 
                 if (flag.Object != null && flag.Object.IsValid
                     && flag.State == FlagState.Carried
-                    && flag.CarrierPlayer == player)
+                    && flag.CarrierId == player.Object.Id)
                 {
                     carriedFlag = flag;
                     return true;
@@ -129,7 +131,7 @@ namespace FlagBandits.Gameplay
             {
                 OwningTeam = flagTeam;
                 State = FlagState.AtBase;
-                CarrierPlayer = PlayerRef.None;
+                CarrierId = default;
                 WorldAnchorPosition = basePosition;
                 ReturnTimer = TickTimer.None;
             }
@@ -208,7 +210,7 @@ namespace FlagBandits.Gameplay
 
             ResolveBaseAnchor();
             State = FlagState.AtBase;
-            CarrierPlayer = PlayerRef.None;
+            CarrierId = default;
             ReturnTimer = TickTimer.None;
             WorldAnchorPosition = basePosition;
             pickupCooldownTimer = TickTimer.CreateFromSeconds(Runner, DropCooldown);
@@ -231,8 +233,8 @@ namespace FlagBandits.Gameplay
 
         private void TickCarried()
         {
-            bool carrierStillInRoom = CarrierPlayer != PlayerRef.None && Runner.ActivePlayers.Contains(CarrierPlayer);
-            bool foundCarrier = NetworkPlayer.TryGetPlayer(CarrierPlayer, out var carrier);
+            bool foundCarrier = NetworkPlayer.TryGetPlayer(CarrierId, out var carrier);
+            bool carrierStillInRoom = foundCarrier && (carrier.IsBot || Runner.ActivePlayers.Contains(carrier.Object.StateAuthority));
 
             if (!carrierStillInRoom || !foundCarrier || carrier == null || carrier.Object == null || !carrier.Object.IsValid)
             {
@@ -266,7 +268,7 @@ namespace FlagBandits.Gameplay
 
             if (TouchOwnToReturn && TryFindNearestPlayer(WorldAnchorPosition, ReturnRadius, wantTeammate: true, out var teammate))
             {
-                Debug.Log($"[NetworkFlag] {Team} flag returned by {teammate.Object.StateAuthority}.");
+                Debug.Log($"[NetworkFlag] {Team} flag returned by {teammate.name}.");
                 ReturnToBase();
                 return;
             }
@@ -280,11 +282,11 @@ namespace FlagBandits.Gameplay
         private void PickUpBy(NetworkPlayer enemy)
         {
             State = FlagState.Carried;
-            CarrierPlayer = enemy.Object.StateAuthority;
+            CarrierId = enemy.Object.Id;
             ReturnTimer = TickTimer.None;
             lastCarrierPosition = enemy.transform.position;
 
-            Debug.Log($"[NetworkFlag] {Team} flag picked up by {CarrierPlayer}!");
+            Debug.Log($"[NetworkFlag] {Team} flag picked up by {enemy.name}!");
         }
 
         private void DropAt(Vector3 rawPosition)
@@ -292,7 +294,7 @@ namespace FlagBandits.Gameplay
             if (TryResolveGroundDropPosition(rawPosition, out Vector3 dropPos))
             {
                 State = FlagState.Dropped;
-                CarrierPlayer = PlayerRef.None;
+                CarrierId = default;
                 WorldAnchorPosition = dropPos;
                 ReturnTimer = TickTimer.CreateFromSeconds(Runner, DroppedReturnDelay);
                 pickupCooldownTimer = TickTimer.CreateFromSeconds(Runner, DropCooldown);
@@ -352,21 +354,21 @@ namespace FlagBandits.Gameplay
                 var player = players[i];
                 if (player == null || player.Object == null || !player.Object.IsValid) continue;
 
-                PlayerRef playerRef = player.Object.StateAuthority;
+                NetworkId playerId = player.Object.Id;
                 bool isDeadNow = player.IsDead;
 
-                if (lastObservedDead.TryGetValue(playerRef, out bool wasDead) && wasDead && !isDeadNow)
+                if (lastObservedDead.TryGetValue(playerId, out bool wasDead) && wasDead && !isDeadNow)
                 {
-                    respawnPickupGrace[playerRef] = TickTimer.CreateFromSeconds(Runner, PostRespawnDelay);
+                    respawnPickupGrace[playerId] = TickTimer.CreateFromSeconds(Runner, PostRespawnDelay);
                 }
 
-                lastObservedDead[playerRef] = isDeadNow;
+                lastObservedDead[playerId] = isDeadNow;
             }
         }
 
-        private bool IsPlayerBlockedFromFlagPickup(PlayerRef playerRef)
+        private bool IsPlayerBlockedFromFlagPickup(NetworkId playerId)
         {
-            return respawnPickupGrace.TryGetValue(playerRef, out var timer) && !timer.ExpiredOrNotRunning(Runner);
+            return respawnPickupGrace.TryGetValue(playerId, out var timer) && !timer.ExpiredOrNotRunning(Runner);
         }
 
         private bool TryFindNearestPlayer(Vector3 anchorPos, float radius, bool wantTeammate, out NetworkPlayer nearest)
@@ -380,7 +382,7 @@ namespace FlagBandits.Gameplay
                 var player = players[i];
                 if (player == null || player.Object == null || !player.Object.IsValid) continue;
                 if (player.PlayerTeam == Team.None || player.IsDead) continue;
-                if (!wantTeammate && IsPlayerBlockedFromFlagPickup(player.Object.StateAuthority)) continue;
+                if (!wantTeammate && IsPlayerBlockedFromFlagPickup(player.Object.Id)) continue;
 
                 bool isTeammate = player.PlayerTeam == Team;
                 if (isTeammate != wantTeammate) continue;
@@ -423,9 +425,8 @@ namespace FlagBandits.Gameplay
             float horizontalDistSq = diff.x * diff.x + diff.z * diff.z;
             if (horizontalDistSq <= CaptureRadius * CaptureRadius)
             {
-                PlayerRef scorer = CarrierPlayer;
                 ReturnToBase();
-                NetworkMatchManager.Instance?.RegisterCapture(carrierTeam, scorer);
+                NetworkMatchManager.Instance?.RegisterCapture(carrierTeam, carrier);
             }
         }
 
@@ -490,7 +491,7 @@ namespace FlagBandits.Gameplay
                     break;
 
                 case FlagState.Carried:
-                    if (NetworkPlayer.TryGetPlayer(CarrierPlayer, out var carrier) && carrier != null)
+                    if (NetworkPlayer.TryGetPlayer(CarrierId, out var carrier))
                     {
                         transform.position = carrier.transform.TransformPoint(CarryOffset);
                         transform.rotation = carrier.transform.rotation;

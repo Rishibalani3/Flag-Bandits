@@ -5,6 +5,7 @@ using Fusion;
 using FlagBandits.Player;
 using FlagBandits.Combat;
 using FlagBandits.Gameplay;
+using FlagBandits.Bots;
 
 namespace FlagBandits.Network
 {
@@ -12,6 +13,7 @@ namespace FlagBandits.Network
     /// Splits local vs remote players. The owner (State Authority) keeps input,
     /// movement, shooting and the camera. Remote copies are driven only by NetworkTransform.
     /// Handles death/respawn lifecycle, flag carrier sync, and team synchronization.
+    /// Bots share this component for team, visuals, and flags; NetworkBot drives them instead.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
     public class NetworkPlayer : NetworkBehaviour
@@ -23,7 +25,9 @@ namespace FlagBandits.Network
 
         public bool IsDead => networkHealth != null && (bool)networkHealth.IsDead;
         public bool IsCarryingFlag { get; private set; }
+        public bool IsBot { get; private set; }
 
+        /// <summary>Finds the human player owned by a client. Never returns a bot.</summary>
         public static bool TryGetPlayer(PlayerRef playerRef, out NetworkPlayer result)
         {
             result = null;
@@ -38,12 +42,28 @@ namespace FlagBandits.Network
                     continue;
                 }
 
-                if (p.Object != null && p.Object.IsValid && p.Object.StateAuthority == playerRef)
+                if (!p.IsBot && p.Object != null && p.Object.IsValid && p.Object.StateAuthority == playerRef)
                 {
                     result = p;
                     return true;
                 }
             }
+            return false;
+        }
+
+        /// <summary>Finds any player, human or bot, by its NetworkObject id.</summary>
+        public static bool TryGetPlayer(NetworkId id, out NetworkPlayer result)
+        {
+            for (int i = 0; i < activePlayers.Count; i++)
+            {
+                var p = activePlayers[i];
+                if (p != null && p.Object != null && p.Object.IsValid && p.Object.Id == id)
+                {
+                    result = p;
+                    return true;
+                }
+            }
+            result = null;
             return false;
         }
 
@@ -71,6 +91,7 @@ namespace FlagBandits.Network
 
         private void Awake()
         {
+            IsBot = GetComponent<NetworkBot>() != null;
             playerRenderer = GetComponentInChildren<Renderer>();
             if (playerRenderer != null && playerRenderer.material != null)
             {
@@ -88,7 +109,7 @@ namespace FlagBandits.Network
         private void Start()
         {
             // Offline fallback: if loaded in a scene without Fusion running (e.g. OfflineTest)
-            if (Object == null || !Object.IsValid)
+            if (!IsBot && (Object == null || !Object.IsValid))
             {
                 EnableLocalPlayer();
                 ApplyTeamVisual(PlayerTeam);
@@ -132,6 +153,8 @@ namespace FlagBandits.Network
                 lastHandledMatchRound = NetworkMatchManager.Instance.MatchRound;
             }
 
+            if (IsBot) return;
+
             if (isLocal)
             {
                 if (HasStateAuthority && playerMovement != null && networkTransform != null && Runner != null && Runner.IsRunning)
@@ -164,7 +187,7 @@ namespace FlagBandits.Network
 
         public override void FixedUpdateNetwork()
         {
-            if (!HasStateAuthority) return;
+            if (IsBot || !HasStateAuthority) return;
 
             var match = NetworkMatchManager.Instance;
             if (match != null && match.Object != null && match.Object.IsValid)
@@ -213,7 +236,7 @@ namespace FlagBandits.Network
                 return;
             }
 
-            bool carrying = Object != null && NetworkFlag.IsPlayerCarryingAnyFlag(Object.StateAuthority);
+            bool carrying = NetworkFlag.IsPlayerCarryingAnyFlag(this);
             IsCarryingFlag = carrying;
 
             if (weaponLoadout != null && weaponLoadout.enabled)
@@ -230,7 +253,7 @@ namespace FlagBandits.Network
 
         public override void Render()
         {
-            IsCarryingFlag = Object != null && Object.IsValid && NetworkFlag.IsPlayerCarryingAnyFlag(Object.StateAuthority);
+            IsCarryingFlag = NetworkFlag.IsPlayerCarryingAnyFlag(this);
 
             if (changeDetector != null)
             {
@@ -509,7 +532,7 @@ namespace FlagBandits.Network
 
         private void OnGUI()
         {
-            if (!HasStateAuthority) return;
+            if (IsBot || !HasStateAuthority) return;
 
             float hp = networkHealth != null ? networkHealth.CurrentHealth : 100f;
             float maxHp = networkHealth != null ? networkHealth.MaxHealth : 100f;

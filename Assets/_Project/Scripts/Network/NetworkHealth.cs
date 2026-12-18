@@ -25,6 +25,18 @@ namespace FlagBandits.Network
         public float MaxHealth => settings != null ? settings.maxHealth : 100f;
         public float RespawnDelay => settings != null ? settings.respawnDelay : 3f;
 
+        private NetworkPlayer networkPlayer;
+
+        private void Awake()
+        {
+            networkPlayer = GetComponent<NetworkPlayer>();
+        }
+
+        public bool IsFriendlyFire(Gameplay.Team attackerTeam)
+        {
+            return attackerTeam != Gameplay.Team.None && networkPlayer != null && networkPlayer.PlayerTeam == attackerTeam;
+        }
+
         public override void Spawned()
         {
             if (HasStateAuthority)
@@ -141,11 +153,12 @@ namespace FlagBandits.Network
 
         /// <summary>
         /// Called by the shooter's client. Executes on the victim's State Authority.
-        /// Validates and applies damage.
+        /// Validates and applies damage. Pass Team.None for self-damage.
         /// </summary>
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
-        public void RPC_ReceiveDamage(float damage, Vector3 shooterPos, float maxRange)
+        public void RPC_ReceiveDamage(float damage, Vector3 shooterPos, float maxRange, Gameplay.Team attackerTeam)
         {
+            if (IsFriendlyFire(attackerTeam)) return;
             ValidateAndApplyDamage(damage, shooterPos, maxRange);
         }
     }

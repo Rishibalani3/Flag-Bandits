@@ -1,6 +1,7 @@
 using UnityEngine;
 using Fusion;
 using FlagBandits.Combat;
+using FlagBandits.Gameplay;
 
 namespace FlagBandits.Network
 {
@@ -30,10 +31,12 @@ namespace FlagBandits.Network
         private Material tracerMaterial;
         private Material flashMaterial;
         private WeaponVisuals weaponVisuals;
+        private NetworkPlayer networkPlayer;
 
         private void Awake()
         {
             weaponVisuals = GetComponent<WeaponVisuals>();
+            networkPlayer = GetComponent<NetworkPlayer>();
 
             Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
             if (unlitShader == null) unlitShader = Shader.Find("Sprites/Default");
@@ -64,7 +67,8 @@ namespace FlagBandits.Network
 
         public override void Render()
         {
-            if (!HasStateAuthority)
+            // Bots have no PlayerShooter to draw their shots, so their owner draws them here too.
+            if (!HasStateAuthority || networkPlayer.IsBot)
             {
                 weaponVisuals?.SetEquippedWeapon(EquippedWeapon);
 
@@ -102,12 +106,17 @@ namespace FlagBandits.Network
         /// <summary>
         /// Send a damage RPC to the victim. The victim's client validates and applies.
         /// In Shared Mode, any client can call RPCs on any NetworkObject.
+        /// Returns false if no damage was sent (no victim, or the victim is a teammate).
         /// </summary>
-        public void SendDamageToVictim(NetworkHealth victimHealth, float damage, Vector3 shooterPos, float maxRange)
+        public bool SendDamageToVictim(NetworkHealth victimHealth, float damage, Vector3 shooterPos, float maxRange)
         {
-            if (victimHealth == null) return;
+            if (victimHealth == null) return false;
 
-            victimHealth.RPC_ReceiveDamage(damage, shooterPos, maxRange);
+            Team team = networkPlayer != null ? networkPlayer.PlayerTeam : Team.None;
+            if (victimHealth.IsFriendlyFire(team)) return false;
+
+            victimHealth.RPC_ReceiveDamage(damage, shooterPos, maxRange, team);
+            return true;
         }
 
         // ---- Remote Visual Effects ----
