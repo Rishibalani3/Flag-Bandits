@@ -38,6 +38,8 @@ namespace FlagBandits.Combat
         private int activeSlot = SlotPistol;
         private bool isCarryingFlag;
         private float flagLockWarningTimer;
+        private float pickupToastTimer;
+        private string pickupToastText;
 
         private PlayerShooter playerShooter;
         private PlayerMovement playerMovement;
@@ -95,6 +97,11 @@ namespace FlagBandits.Combat
             if (flagLockWarningTimer > 0f)
             {
                 flagLockWarningTimer = Mathf.Max(0f, flagLockWarningTimer - Time.deltaTime);
+            }
+
+            if (pickupToastTimer > 0f)
+            {
+                pickupToastTimer = Mathf.Max(0f, pickupToastTimer - Time.deltaTime);
             }
 
 #if UNITY_EDITOR
@@ -258,6 +265,52 @@ namespace FlagBandits.Combat
         public bool CanAddGrenades()
         {
             return grenadeCount < MaxGrenades;
+        }
+
+        public bool CanAcceptPickup(PickupType type)
+        {
+            switch (type)
+            {
+                case PickupType.Rifle:
+                    return CanEquipWeapon(rifleSettings);
+                case PickupType.Shotgun:
+                    return CanEquipWeapon(shotgunSettings);
+                case PickupType.Grenades:
+                    return CanAddGrenades();
+                default:
+                    return false;
+            }
+        }
+
+        public bool GrantPickup(PickupType type)
+        {
+            switch (type)
+            {
+                case PickupType.Rifle:
+                    if (!GrantWeapon(rifleSettings)) return false;
+                    ShowPickupToast($"+ ASSAULT RIFLE ({specialAmmo}/{specialSettings.maxAmmo})");
+                    return true;
+
+                case PickupType.Shotgun:
+                    if (!GrantWeapon(shotgunSettings)) return false;
+                    ShowPickupToast($"+ COMBAT SHOTGUN ({specialAmmo}/{specialSettings.maxAmmo})");
+                    return true;
+
+                case PickupType.Grenades:
+                    int grant = grenadeSettings != null ? grenadeSettings.pickupGrantCount : 2;
+                    if (!AddGrenades(grant)) return false;
+                    ShowPickupToast($"+{grant} GRENADES ({grenadeCount}/{MaxGrenades})");
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        private void ShowPickupToast(string message)
+        {
+            pickupToastText = message;
+            pickupToastTimer = 1.6f;
         }
 
         public bool AddGrenades(int amount)
@@ -444,6 +497,18 @@ namespace FlagBandits.Combat
                     fontSize = 13
                 };
                 GUI.Label(new Rect(x - 100f, bottomY - (slotH * 4 + gap * 3) - 26f, slotW + 100f, 22f), "CARRYING FLAG: PISTOL ONLY", warnStyle);
+            }
+
+            if (pickupToastTimer > 0f && !string.IsNullOrEmpty(pickupToastText))
+            {
+                GUI.color = new Color(0.35f, 0.95f, 0.45f, Mathf.Clamp01(pickupToastTimer));
+                var toastStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleRight,
+                    fontStyle = FontStyle.Bold,
+                    fontSize = 14
+                };
+                GUI.Label(new Rect(x - 140f, bottomY - (slotH * 4 + gap * 3) - 48f, slotW + 140f, 24f), pickupToastText, toastStyle);
             }
 
             GUI.color = Color.white;
