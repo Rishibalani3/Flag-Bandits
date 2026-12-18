@@ -41,50 +41,78 @@ namespace FlagBandits.Network
                 return;
             }
 
-            runner = gameObject.AddComponent<NetworkRunner>();
-            runner.ProvideInput = false;
-
-            FusionAppSettings customSettings = null;
-            if (PhotonAppSettings.TryGetGlobal(out var globalSettings) && globalSettings != null && globalSettings.AppSettings != null)
+            if (RoomManager.ActiveRunner != null && RoomManager.ActiveRunner.IsRunning)
             {
-                customSettings = globalSettings.AppSettings.GetCopy();
-                if (!string.IsNullOrEmpty(fixedRegion))
+                runner = RoomManager.ActiveRunner;
+                if (runner.SessionInfo.IsValid && !string.IsNullOrEmpty(runner.SessionInfo.Name))
                 {
-                    customSettings.FixedRegion = fixedRegion;
+                    sessionName = runner.SessionInfo.Name;
+                }
+                Debug.Log($"[NetworkBootstrap] Reusing active Lobby runner for session '{sessionName}' (MasterClient: {runner.IsSharedModeMasterClient})");
+
+                // Wait for Fusion's scene transition to finish before spawning networked prefabs.
+                float waitElapsed = 0f;
+                while (runner != null && runner.IsRunning && runner.SceneManager != null && runner.SceneManager.IsBusy && waitElapsed < 5f)
+                {
+                    await Task.Yield();
+                    waitElapsed += Time.unscaledDeltaTime;
+                }
+                await Task.Yield();
+
+                if (runner == null || !runner.IsRunning) return;
+                if (RoomManager.Instance != null)
+                {
+                    RoomManager.Instance.MarkInMatch();
                 }
             }
-
-            var result = await runner.StartGame(new StartGameArgs
+            else
             {
-                GameMode = GameMode.Shared,
-                SessionName = sessionName,
-                PlayerCount = maxPlayers,
-                CustomPhotonAppSettings = customSettings,
-                SceneManager = gameObject.AddComponent<NetworkSceneManagerDefault>()
-            });
+                runner = gameObject.AddComponent<NetworkRunner>();
+                runner.ProvideInput = false;
 
-            if (!result.Ok)
-            {
-                Debug.LogError($"[NetworkBootstrap] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}");
-                return;
+                FusionAppSettings customSettings = null;
+                if (PhotonAppSettings.TryGetGlobal(out var globalSettings) && globalSettings != null && globalSettings.AppSettings != null)
+                {
+                    customSettings = globalSettings.AppSettings.GetCopy();
+                    if (!string.IsNullOrEmpty(fixedRegion))
+                    {
+                        customSettings.FixedRegion = fixedRegion;
+                    }
+                }
+
+                var result = await runner.StartGame(new StartGameArgs
+                {
+                    GameMode = GameMode.Shared,
+                    SessionName = sessionName,
+                    PlayerCount = maxPlayers,
+                    CustomPhotonAppSettings = customSettings,
+                    SceneManager = gameObject.AddComponent<NetworkSceneManagerDefault>()
+                });
+
+                if (!result.Ok)
+                {
+                    Debug.LogError($"[NetworkBootstrap] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}");
+                    return;
+                }
+
+                string regionInfo = runner.SessionInfo.IsValid ? runner.SessionInfo.Region : fixedRegion;
+                Debug.Log($"[NetworkBootstrap] Joined '{sessionName}' (Region: {regionInfo}) as {runner.LocalPlayer} (MasterClient: {runner.IsSharedModeMasterClient})");
             }
-
-            string regionInfo = runner.SessionInfo.IsValid ? runner.SessionInfo.Region : fixedRegion;
-            Debug.Log($"[NetworkBootstrap] Joined '{sessionName}' (Region: {regionInfo}) as {runner.LocalPlayer} (MasterClient: {runner.IsSharedModeMasterClient})");
 
             if (runner.IsSharedModeMasterClient)
             {
-                EnsureMatchManagerSpawned();
-                EnsureFlagsSpawned();
-                EnsurePickupsSpawned();
-                EnsureDoorsSpawned();
-                EnsureMortarSpawned();
+                await EnsureMatchManagerSpawned();
+                await EnsureFlagsSpawned();
+                await EnsurePickupsSpawned();
+                await EnsureDoorsSpawned();
+                await EnsureMortarSpawned();
             }
 
+            if (runner == null || !runner.IsRunning) return;
             await SpawnLocalPlayer();
         }
 
-        private void EnsureMatchManagerSpawned()
+        private async Task EnsureMatchManagerSpawned()
         {
             if (NetworkMatchManager.Instance != null) return;
             if (matchManagerPrefab == null)
@@ -93,17 +121,17 @@ namespace FlagBandits.Network
                 return;
             }
 
-            runner.Spawn(matchManagerPrefab, Vector3.zero, Quaternion.identity, null);
+            await runner.SpawnAsync(matchManagerPrefab, Vector3.zero, Quaternion.identity, null);
         }
 
-        private void EnsureFlagsSpawned()
+        private async Task EnsureFlagsSpawned()
         {
             var zones = FindObjectsByType<TeamBaseZone>(FindObjectsSortMode.None);
-            SpawnFlagForTeamIfMissing(Team.TeamA, flagBluePrefab, zones, 0);
-            SpawnFlagForTeamIfMissing(Team.TeamB, flagRedPrefab, zones, 1);
+            await SpawnFlagForTeamIfMissing(Team.TeamA, flagBluePrefab, zones, 0);
+            await SpawnFlagForTeamIfMissing(Team.TeamB, flagRedPrefab, zones, 1);
         }
 
-        private void SpawnFlagForTeamIfMissing(Team team, NetworkObject prefab, TeamBaseZone[] zones, int fallbackSpawnIndex)
+        private async Task SpawnFlagForTeamIfMissing(Team team, NetworkObject prefab, TeamBaseZone[] zones, int fallbackSpawnIndex)
         {
             if (prefab == null)
             {
@@ -138,10 +166,10 @@ namespace FlagBandits.Network
                 rot = spawnPoints[fallbackSpawnIndex].rotation;
             }
 
-            runner.Spawn(prefab, pos, rot, null);
+            await runner.SpawnAsync(prefab, pos, rot, null);
         }
 
-        private void EnsurePickupsSpawned()
+        private async Task EnsurePickupsSpawned()
         {
             var markers = FindObjectsByType<PickupSpawnPoint>(FindObjectsSortMode.None);
             if (markers == null || markers.Length == 0) return;
@@ -172,7 +200,7 @@ namespace FlagBandits.Network
                 if (alreadyExists) continue;
 
                 PickupType kind = marker.PickupType;
-                runner.Spawn(pickupPrefab, pos, marker.transform.rotation, null, (r, obj) =>
+                await runner.SpawnAsync(pickupPrefab, pos, marker.transform.rotation, null, (r, obj) =>
                 {
                     var pickup = obj.GetComponent<NetworkPickup>();
                     if (pickup != null)
@@ -183,7 +211,7 @@ namespace FlagBandits.Network
             }
         }
 
-        private void EnsureDoorsSpawned()
+        private async Task EnsureDoorsSpawned()
         {
             var markers = FindObjectsByType<DoorSpawnPoint>(FindObjectsSortMode.None);
             if (markers == null || markers.Length == 0) return;
@@ -214,7 +242,7 @@ namespace FlagBandits.Network
                 if (alreadyExists) continue;
 
                 string doorId = marker.DoorId;
-                runner.Spawn(doorPrefab, pos, marker.transform.rotation, null, (r, obj) =>
+                await runner.SpawnAsync(doorPrefab, pos, marker.transform.rotation, null, (r, obj) =>
                 {
                     var door = obj.GetComponent<NetworkDoor>();
                     if (door != null)
@@ -225,7 +253,7 @@ namespace FlagBandits.Network
             }
         }
 
-        private void EnsureMortarSpawned()
+        private async Task EnsureMortarSpawned()
         {
             var marker = FindAnyObjectByType<MortarSpawnPoint>();
             if (marker == null) return;
@@ -242,7 +270,7 @@ namespace FlagBandits.Network
             }
 
             Vector3 basePos = marker.GetMortarBasePosition();
-            runner.Spawn(mortarPrefab, basePos, marker.transform.rotation, null, (r, obj) =>
+            await runner.SpawnAsync(mortarPrefab, basePos, marker.transform.rotation, null, (r, obj) =>
             {
                 var mortar = obj.GetComponent<NetworkMortar>();
                 if (mortar != null)
@@ -275,7 +303,12 @@ namespace FlagBandits.Network
             }
 
             Team assignedTeam;
-            if (teamACount != teamBCount)
+            if (RoomLaunchContext.HasActiveSession &&
+                (RoomLaunchContext.LocalAssignedTeam == Team.TeamA || RoomLaunchContext.LocalAssignedTeam == Team.TeamB))
+            {
+                assignedTeam = RoomLaunchContext.LocalAssignedTeam;
+            }
+            else if (teamACount != teamBCount)
             {
                 assignedTeam = (teamACount < teamBCount) ? Team.TeamA : Team.TeamB;
             }
@@ -326,7 +359,7 @@ namespace FlagBandits.Network
                 }
             }
 
-            runner.Spawn(playerPrefab, pos, rot, runner.LocalPlayer, (r, obj) =>
+            await runner.SpawnAsync(playerPrefab, pos, rot, runner.LocalPlayer, (r, obj) =>
             {
                 var netPlayer = obj.GetComponent<NetworkPlayer>();
                 if (netPlayer != null)

@@ -1,0 +1,92 @@
+using UnityEngine;
+
+namespace FlagBandits.Network
+{
+    /// <summary>
+    /// Tunable defaults and bounds for Quick Play and Private Room lobbies.
+    /// Lives under Assets/_Project/Settings/RoomSettings.asset.
+    /// </summary>
+    [CreateAssetMenu(fileName = "RoomSettings", menuName = "Flag Bandits/Room Settings")]
+    public class RoomSettings : ScriptableObject
+    {
+        [Header("Region & Session")]
+        [Tooltip("Photon fixed region so all local dev instances share the same cluster.")]
+        public string fixedRegion = "asia";
+
+        [Tooltip("Session property value used to match Quick Play rooms.")]
+        public string quickPlayModeTag = "quick";
+
+        [Tooltip("Session property value used to mark Private Rooms.")]
+        public string privateModeTag = "private";
+
+        [Header("Private Room Code")]
+        [Tooltip("Number of characters in a private room code.")]
+        public int roomCodeLength = 5;
+
+        [Tooltip("Characters allowed in generated codes (I and O excluded to avoid confusion).")]
+        public string roomCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+        [Header("Maps")]
+        [Tooltip("Scene name of the lobby / main menu scene.")]
+        public string lobbySceneName = "Lobby";
+
+        [Tooltip("Selectable map scene names (must be added to Build Settings).")]
+        public string[] availableMapScenes = new[] { "Map_RuinedTown" };
+
+        [Tooltip("Human-readable labels matching availableMapScenes.")]
+        public string[] availableMapLabels = new[] { "Ruined Town" };
+
+        [Header("Match Defaults")]
+        public int defaultMatchTimeMinutes = 6;
+        public int defaultCapturesToWin = 3;
+        public int defaultTeamSize = 5;
+        public bool defaultBotsEnabled = true;
+
+        [Header("Host Setting Bounds")]
+        public int minMatchTimeMinutes = 2;
+        public int maxMatchTimeMinutes = 15;
+        public int minCapturesToWin = 1;
+        public int maxCapturesToWin = 10;
+        public int minTeamSize = 2;
+        public int maxTeamSize = 5;
+
+        [Header("Lobby Start Rules")]
+        [Tooltip("Minimum players required to start a private room match (spec: 3).")]
+        public int minPlayersToStartPrivate = 3;
+
+        [Tooltip("Minimum players required to start Quick Play (1 while bots are pending in Phase 7.2).")]
+        public int minPlayersToStartQuickPlay = 1;
+
+        [Tooltip("Countdown seconds in Quick Play lobby before loading the match.")]
+        public float quickPlayCountdownSeconds = 3.0f;
+
+        [Header("Player Profile")]
+        public string playerNamePrefsKey = "FlagBandits_PlayerName";
+        public int maxPlayerNameLength = 14;
+
+        public int ClampTimeMinutes(int value) => Mathf.Clamp(value, minMatchTimeMinutes, maxMatchTimeMinutes);
+        public int ClampCaptures(int value) => Mathf.Clamp(value, minCapturesToWin, maxCapturesToWin);
+        public int ClampTeamSize(int value) => Mathf.Clamp(value, minTeamSize, maxTeamSize);
+
+        public int ClampMapIndex(int index)
+        {
+            if (availableMapScenes == null || availableMapScenes.Length == 0) return 0;
+            return Mathf.Clamp(index, 0, availableMapScenes.Length - 1);
+        }
+
+        public string GetMapSceneName(int index)
+        {
+            if (availableMapScenes == null || availableMapScenes.Length == 0) return "Map_RuinedTown";
+            return availableMapScenes[ClampMapIndex(index)];
+        }
+
+        public string GetMapLabel(int index)
+        {
+            if (availableMapLabels != null && availableMapLabels.Length > 0)
+            {
+                return availableMapLabels[Mathf.Clamp(index, 0, availableMapLabels.Length - 1)];
+            }
+            return GetMapSceneName(index);
+        }
+    }
+}

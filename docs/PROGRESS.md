@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 6 (Center Mortar) COMPLETE — Verified working in Unity `6000.3.29f1` (`0` compile/console errors).
-- Done: Phases 0–6 complete: setup, offline player, Photon Fusion Shared Mode networking, CTF core, Ruined Town spec & blockout, weapons/grenades/pickups/lockable doors (Phase 5 verified in 2-player MPPM), and Clock Tower Center Mortar (`MortarSettings`, `MortarSpawnPoint`, Master-Client `NetworkMortar`, sky-down roof blocking, tactical overhead camera, range rings, arc/warning telegraph, VFX, `MortarSetup` builder).
-- Next up: Phase 7 (Rooms + Bots) — start with 7.1 Quick Play + private 5-letter room codes (`FAST`), then 7.2 Bot AI (`STRONG`).
+- Phase: 7.1 (Rooms & Lobby) COMPLETE — Verified in solo Quick Play + 2-player MPPM Private Room on Unity `6000.3.29f1` (`0` compile/console errors).
+- Done: Phases 0–6 + 7.1 complete: Quick Play auto-match + private 5-letter room codes (`RoomSettings`, `RoomModels`, `NetworkRoomState`, `RoomManager`, `LobbyDebugUI`, `LobbySetup`), host-editable match settings (`Map`, `Time`, `Captures`, `Team Size`, `Bots`), team swap, ready/start flow, `NetworkBootstrap` async spawn after scene load, `NetworkMatchManager` lobby config overrides, `Lobby.unity` added to Build Settings (`0`), `Map_RuinedTown.unity` (`1`).
+- Next up: Phase 7.2 — Bot AI (`STRONG` tier per AGENTS.md: Master-Client bots using baked NavMesh + `NavMeshLink`s to fill empty slots when `Bots` is enabled).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,8 +14,8 @@
 
 ## Next session
 
-- Task: Phase 7.1 — Quick Play + private 5-letter room codes (host sets time, captures, team size, map); then Phase 7.2 — Bot AI (STRONG)
-- Tool: Antigravity → Gemini Helium, Medium effort for 7.1 (FAST); switch to Claude Code → Opus, High effort for 7.2 Bot AI (STRONG per AGENTS.md)
+- Task: Phase 7.2 — Bot AI (Master-Client NavMesh bots filling empty slots in Quick Play / Private Rooms when Bots ON, shooting, carrying/capturing flags, defending)
+- Tool: Claude Code → Opus, High effort (STRONG per AGENTS.md)
 
 ## Open Questions
 
@@ -46,6 +46,17 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-19 | Phase 7.1 — Quick Play + Private 5-Letter Rooms | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (Medium/High)
+- Done:
+  1. Added `RoomSettings` (`Assets/_Project/Settings/RoomSettings.asset`) and `RoomModels` (`RoomMode`, `LobbyPlayerInfo`, `MatchConfig`, `RoomLaunchContext`) with `minPlayersToStartPrivate = 3`, `roomCodeLength = 5` (alphabet excludes `I`/`O`).
+  2. Implemented Master-Client authoritative `NetworkRoomState` (`RoomState.prefab`, `MasterClientObject` + Fusion prefab registration) syncing room code, host settings (`Map`, `Time`, `Captures`, `Team Size`, `Bots`), player list, team swaps, ready states, and `Runner.LoadScene(...)` transition.
+  3. Implemented persistent `DontDestroyOnLoad` `RoomManager` (Quick Play auto-match via `mode="quick"`, Private Room create/join with `EnableClientSessionCreation = false` on join, clipboard copy, clean leave/shutdown).
+  4. Added lightweight `LobbyDebugUI` test harness (full themed uGUI menus remain Phase 8b) and `LobbySetup` (`Flag Bandits -> Setup Lobby (Phase 7.1)`), generating `Lobby.unity` and registering `Lobby.unity` (`0`) + `Map_RuinedTown.unity` (`1`) in `EditorBuildSettings`.
+  5. Updated `NetworkBootstrap` to reuse the active Lobby `NetworkRunner`, honor `RoomLaunchContext.LocalAssignedTeam`, wait for `runner.SceneManager.IsBusy` to clear, and spawn all prefabs via `await runner.SpawnAsync(...)` (fixed `NetworkObjectSpawnException: Failed to load prefab synchronously (prefab: [Prefab 5])`). Updated `NetworkMatchManager` to apply `RoomLaunchContext.ActiveConfig` (`Time`, `Captures`).
+  6. Verified in Unity `6000.3.29f1` (`0` compile errors, `0` console errors): solo Quick Play countdown → `Map_RuinedTown` spawn, and 2-player MPPM Private Room Create/Join/Host Settings/Ready/Start Match/kill sync. Restored `minPlayersToStartPrivate` back to `3`.
+- Files changed: Assets/_Project/Scripts/Network/RoomSettings.cs, Assets/_Project/Scripts/Network/RoomModels.cs, Assets/_Project/Scripts/Network/NetworkRoomState.cs, Assets/_Project/Scripts/Network/RoomManager.cs, Assets/_Project/Scripts/Network/LobbyDebugUI.cs, Assets/_Project/Scripts/Network/NetworkBootstrap.cs, Assets/_Project/Scripts/Gameplay/NetworkMatchManager.cs, Assets/_Project/Scripts/Editor/LobbySetup.cs, Assets/_Project/Settings/RoomSettings.asset, Assets/_Project/Prefabs/RoomState.prefab, Assets/_Project/Scenes/Lobby.unity, ProjectSettings/EditorBuildSettings.asset, Assets/Photon/Fusion/Resources/NetworkProjectConfig.fusion, docs/PROGRESS.md
+- Bugs/Notes: `LobbyDebugUI` is a temporary OnGUI harness (clipped at Game View Scale `>1x`) — Phase 8b replaces it with responsive uGUI menus per `docs/design/UI_DESIGN.md`. MPPM shares `PlayerPrefs`, so both virtual players show the same default name on one PC. Remember to save `Map_RuinedTown`'s baked `NavMeshData` asset if needed before Phase 7.2 Bot AI.
 
 ### 2026-12-19 | Phase 6 — Center Mortar | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
 - Done:

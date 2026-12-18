@@ -1,0 +1,460 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Fusion;
+using FlagBandits.Gameplay;
+
+namespace FlagBandits.Network
+{
+    /// <summary>
+    /// Master-Client authoritative lobby state for Quick Play and Private Rooms.
+    /// Syncs room code, match settings, player list, team assignments, and ready flags.
+    /// </summary>
+    [RequireComponent(typeof(NetworkObject))]
+    public class NetworkRoomState : NetworkBehaviour
+    {
+        public static NetworkRoomState Instance { get; private set; }
+
+        [SerializeField] private RoomSettings settings;
+
+        [Networked] public NetworkString<_8> RoomCode { get; set; }
+        [Networked] public RoomMode Mode { get; set; }
+        [Networked] public NetworkBool MatchStarted { get; set; }
+        [Networked] public int MatchTimeMinutes { get; set; }
+        [Networked] public int CapturesToWin { get; set; }
+        [Networked] public int TeamSize { get; set; }
+        [Networked] public NetworkBool BotsEnabled { get; set; }
+        [Networked] public int MapIndex { get; set; }
+        [Networked] public TickTimer QuickPlayStartTimer { get; set; }
+
+        [Networked, Capacity(10)]
+        public NetworkDictionary<PlayerRef, LobbyPlayerInfo> Players => default;
+
+        public event Action OnLobbyChanged;
+
+        public RoomSettings Settings => settings;
+        private bool localRegistered = false;
+        private bool localLaunchPrepared = false;
+        private float lastHeartbeatCleanup = 0f;
+
+        public void SetSettings(RoomSettings roomSettings)
+        {
+            settings = roomSettings;
+        }
+
+        public void InitializeFromMaster(RoomMode mode, string roomCode)
+        {
+            if (!HasStateAuthority) return;
+            EnsureSettingsLoaded();
+
+            Mode = mode;
+            RoomCode = roomCode ?? string.Empty;
+            MatchStarted = false;
+            MatchTimeMinutes = settings != null ? settings.defaultMatchTimeMinutes : 6;
+            CapturesToWin = settings != null ? settings.defaultCapturesToWin : 3;
+            TeamSize = settings != null ? settings.defaultTeamSize : 5;
+            BotsEnabled = settings != null ? settings.defaultBotsEnabled : true;
+            MapIndex = 0;
+
+            if (mode == RoomMode.QuickPlay)
+            {
+                float delay = settings != null ? Mathf.Max(0.5f, settings.quickPlayCountdownSeconds) : 3f;
+                QuickPlayStartTimer = TickTimer.CreateFromSeconds(Runner, delay);
+            }
+            else
+            {
+                QuickPlayStartTimer = TickTimer.None;
+            }
+        }
+
+        public override void Spawned()
+        {
+            Instance = this;
+            EnsureSettingsLoaded();
+            gameObject.name = "NetworkRoomState";
+
+            // Register local player with the Master Client once spawned.
+            TryRegisterLocalPlayer();
+            OnLobbyChanged?.Invoke();
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!localRegistered && Runner != null && Runner.IsRunning)
+            {
+                TryRegisterLocalPlayer();
+            }
+
+            if (!HasStateAuthority) return;
+
+            // Prune disconnected players periodically.
+            if (Time.unscaledTime - lastHeartbeatCleanup > 0.5f)
+            {
+                lastHeartbeatCleanup = Time.unscaledTime;
+                PruneDisconnectedPlayers();
+                RefreshHostFlag();
+            }
+
+            if (!MatchStarted && Mode == RoomMode.QuickPlay && QuickPlayStartTimer.Expired(Runner))
+            {
+                int minPlayers = settings != null ? settings.minPlayersToStartQuickPlay : 1;
+                if (Players.Count >= minPlayers)
+                {
+                    StartMatchInternal();
+                }
+                else
+                {
+                    float delay = settings != null ? Mathf.Max(0.5f, settings.quickPlayCountdownSeconds) : 3f;
+                    QuickPlayStartTimer = TickTimer.CreateFromSeconds(Runner, delay);
+                }
+            }
+        }
+
+        public override void Render()
+        {
+            if (MatchStarted && !localLaunchPrepared)
+            {
+                PrepareLocalLaunchContext();
+            }
+        }
+
+        public MatchConfig BuildMatchConfig()
+        {
+            return new MatchConfig
+            {
+                MatchDurationSeconds = Mathf.Max(60, MatchTimeMinutes * 60),
+                ScoreToWin = Mathf.Max(1, CapturesToWin),
+                TeamSize = Mathf.Clamp(TeamSize, 2, 5),
+                BotsEnabled = BotsEnabled,
+                MapIndex = MapIndex,
+                RoomCode = RoomCode.ToString(),
+                Mode = Mode
+            };
+        }
+
+        public int GetPlayerCount()
+        {
+            if (Object == null || !Object.IsValid) return 0;
+            return Players.Count;
+        }
+
+        public void GetTeamCounts(out int teamA, out int teamB)
+        {
+            teamA = 0;
+            teamB = 0;
+            if (Object == null || !Object.IsValid) return;
+
+            foreach (var kvp in Players)
+            {
+                if (kvp.Value.AssignedTeam == Team.TeamA) teamA++;
+                else if (kvp.Value.AssignedTeam == Team.TeamB) teamB++;
+            }
+        }
+
+        public bool AreAllPlayersReady()
+        {
+            if (Object == null || !Object.IsValid || Players.Count == 0) return false;
+            foreach (var kvp in Players)
+            {
+                if (!kvp.Value.IsReady) return false;
+            }
+            return true;
+        }
+
+        public bool CanStartMatch(out string reason)
+        {
+            reason = string.Empty;
+            if (Object == null || !Object.IsValid)
+            {
+                reason = "Room not ready";
+                return false;
+            }
+            if (MatchStarted)
+            {
+                reason = "Starting...";
+                return false;
+            }
+            if (!Runner.IsSharedModeMasterClient)
+            {
+                reason = "Waiting for host";
+                return false;
+            }
+
+            if (Mode == RoomMode.PrivateRoom)
+            {
+                int minPlayers = settings != null ? settings.minPlayersToStartPrivate : 3;
+                if (Players.Count < minPlayers)
+                {
+                    reason = $"Need {minPlayers} players ({Players.Count}/{minPlayers})";
+                    return false;
+                }
+                if (!AreAllPlayersReady())
+                {
+                    reason = "All players must be Ready";
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public float GetQuickPlayRemainingSeconds()
+        {
+            if (Object == null || !Object.IsValid || Mode != RoomMode.QuickPlay || MatchStarted || Runner == null || !Runner.IsRunning)
+            {
+                return 0f;
+            }
+            return QuickPlayStartTimer.RemainingTime(Runner) ?? 0f;
+        }
+
+        public void TryRegisterLocalPlayer()
+        {
+            if (localRegistered || Object == null || !Object.IsValid || Runner == null || !Runner.IsRunning) return;
+            string name = RoomManager.Instance != null ? RoomManager.Instance.PlayerName : "Bandit";
+            RPC_RegisterPlayer(Runner.LocalPlayer, name);
+            localRegistered = true;
+        }
+
+        public void RequestSetReady(bool isReady)
+        {
+            if (Object == null || !Object.IsValid) return;
+            RPC_SetReady(Runner.LocalPlayer, isReady);
+        }
+
+        public void RequestSwapTeam()
+        {
+            if (Object == null || !Object.IsValid) return;
+            RPC_SwapTeam(Runner.LocalPlayer);
+        }
+
+        public void RequestUpdateSettings(int timeMinutes, int capturesToWin, int teamSize, bool botsEnabled, int mapIndex)
+        {
+            if (Object == null || !Object.IsValid) return;
+            RPC_UpdateSettings(timeMinutes, capturesToWin, teamSize, botsEnabled, mapIndex);
+        }
+
+        public void RequestStartMatch()
+        {
+            if (Object == null || !Object.IsValid) return;
+            RPC_StartMatch();
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        private void RPC_RegisterPlayer(PlayerRef player, NetworkString<_16> playerName)
+        {
+            if (!HasStateAuthority) return;
+            if (Players.ContainsKey(player)) return;
+
+            GetTeamCounts(out int teamA, out int teamB);
+            Team assignedTeam = (teamA <= teamB) ? Team.TeamA : Team.TeamB;
+
+            string safeName = playerName.ToString().Trim();
+            if (string.IsNullOrEmpty(safeName))
+            {
+                safeName = $"Bandit {player.PlayerId}";
+            }
+
+            Players.Set(player, new LobbyPlayerInfo
+            {
+                PlayerName = safeName,
+                AssignedTeam = assignedTeam,
+                IsReady = (Mode == RoomMode.QuickPlay),
+                IsHost = (player == Runner.LocalPlayer)
+            });
+
+            OnLobbyChanged?.Invoke();
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        private void RPC_SetReady(PlayerRef player, NetworkBool isReady)
+        {
+            if (!HasStateAuthority || MatchStarted) return;
+            if (!Players.TryGet(player, out var info)) return;
+            info.IsReady = isReady;
+            Players.Set(player, info);
+            OnLobbyChanged?.Invoke();
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        private void RPC_SwapTeam(PlayerRef player)
+        {
+            if (!HasStateAuthority || MatchStarted) return;
+            if (!Players.TryGet(player, out var info)) return;
+
+            Team targetTeam = (info.AssignedTeam == Team.TeamA) ? Team.TeamB : Team.TeamA;
+            GetTeamCounts(out int teamA, out int teamB);
+            int targetCount = (targetTeam == Team.TeamA) ? teamA : teamB;
+
+            // Enforce per-team max capacity.
+            if (targetCount >= TeamSize) return;
+
+            info.AssignedTeam = targetTeam;
+            Players.Set(player, info);
+            OnLobbyChanged?.Invoke();
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        private void RPC_UpdateSettings(int timeMinutes, int capturesToWin, int teamSize, NetworkBool botsEnabled, int mapIndex, RpcInfo rpcInfo = default)
+        {
+            if (!HasStateAuthority || MatchStarted) return;
+
+            // Only the current Master Client may edit room settings.
+            if (rpcInfo.Source != PlayerRef.None && rpcInfo.Source != Runner.LocalPlayer)
+            {
+                return;
+            }
+
+            EnsureSettingsLoaded();
+            if (settings != null)
+            {
+                MatchTimeMinutes = settings.ClampTimeMinutes(timeMinutes);
+                CapturesToWin = settings.ClampCaptures(capturesToWin);
+                TeamSize = settings.ClampTeamSize(teamSize);
+                MapIndex = settings.ClampMapIndex(mapIndex);
+            }
+            else
+            {
+                MatchTimeMinutes = Mathf.Clamp(timeMinutes, 2, 15);
+                CapturesToWin = Mathf.Clamp(capturesToWin, 1, 10);
+                TeamSize = Mathf.Clamp(teamSize, 2, 5);
+                MapIndex = Mathf.Max(0, mapIndex);
+            }
+
+            BotsEnabled = botsEnabled;
+            OnLobbyChanged?.Invoke();
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        private void RPC_StartMatch(RpcInfo rpcInfo = default)
+        {
+            if (!HasStateAuthority || MatchStarted) return;
+            if (rpcInfo.Source != PlayerRef.None && rpcInfo.Source != Runner.LocalPlayer)
+            {
+                return;
+            }
+
+            if (!CanStartMatch(out string reason))
+            {
+                Debug.Log($"[NetworkRoomState] StartMatch blocked: {reason}");
+                return;
+            }
+
+            StartMatchInternal();
+        }
+
+        private void StartMatchInternal()
+        {
+            if (!HasStateAuthority || MatchStarted) return;
+
+            MatchStarted = true;
+            QuickPlayStartTimer = TickTimer.None;
+            PrepareLocalLaunchContext();
+
+            // Close session so late random Quick Play players don't pile into an already-started private match.
+            if (Mode == RoomMode.PrivateRoom && Runner.SessionInfo.IsValid)
+            {
+                Runner.SessionInfo.IsOpen = false;
+            }
+
+            EnsureSettingsLoaded();
+            string sceneName = settings != null ? settings.GetMapSceneName(MapIndex) : "Map_RuinedTown";
+            int buildIndex = FindSceneBuildIndex(sceneName);
+            if (buildIndex < 0)
+            {
+                Debug.LogError($"[NetworkRoomState] Map scene '{sceneName}' is not in Build Settings! Add it via Flag Bandits -> Setup Lobby (Phase 7.1).");
+                return;
+            }
+
+            Debug.Log($"[NetworkRoomState] Starting match on '{sceneName}' (Mode: {Mode}, Code: {RoomCode}, Time: {MatchTimeMinutes}m, Captures: {CapturesToWin}, TeamSize: {TeamSize}, Bots: {BotsEnabled})");
+            Runner.LoadScene(SceneRef.FromIndex(buildIndex));
+        }
+
+        private void PrepareLocalLaunchContext()
+        {
+            if (localLaunchPrepared) return;
+            localLaunchPrepared = true;
+
+            Team myTeam = Team.None;
+            string myName = RoomManager.Instance != null ? RoomManager.Instance.PlayerName : "Bandit";
+            if (Runner != null && Players.TryGet(Runner.LocalPlayer, out var info))
+            {
+                myTeam = info.AssignedTeam;
+                myName = info.PlayerName.ToString();
+            }
+
+            RoomLaunchContext.SetActive(BuildMatchConfig(), myTeam, myName);
+        }
+
+        private void PruneDisconnectedPlayers()
+        {
+            var toRemove = new List<PlayerRef>();
+            foreach (var kvp in Players)
+            {
+                bool active = false;
+                foreach (var p in Runner.ActivePlayers)
+                {
+                    if (p == kvp.Key)
+                    {
+                        active = true;
+                        break;
+                    }
+                }
+                if (!active)
+                {
+                    toRemove.Add(kvp.Key);
+                }
+            }
+
+            for (int i = 0; i < toRemove.Count; i++)
+            {
+                Players.Remove(toRemove[i]);
+            }
+        }
+
+        private void RefreshHostFlag()
+        {
+            foreach (var kvp in Players)
+            {
+                bool shouldBeHost = (kvp.Key == Runner.LocalPlayer);
+                if (kvp.Value.IsHost != shouldBeHost)
+                {
+                    var updated = kvp.Value;
+                    updated.IsHost = shouldBeHost;
+                    Players.Set(kvp.Key, updated);
+                }
+            }
+        }
+
+        private void EnsureSettingsLoaded()
+        {
+            if (settings == null)
+            {
+                settings = Resources.Load<RoomSettings>("RoomSettings");
+            }
+        }
+
+        private static int FindSceneBuildIndex(string sceneName)
+        {
+            int count = SceneManager.sceneCountInBuildSettings;
+            for (int i = 0; i < count; i++)
+            {
+                string path = SceneUtility.GetScenePathByBuildIndex(i);
+                string file = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (string.Equals(file, sceneName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+    }
+}
