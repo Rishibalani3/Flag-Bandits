@@ -30,6 +30,7 @@ namespace FlagBandits.Editor
         private const string FlagRedPrefabPath = "Assets/_Project/Prefabs/Flag_Red.prefab";
         private const string PickupPrefabPath = "Assets/_Project/Prefabs/WeaponPickup.prefab";
         private const string DoorPrefabPath = "Assets/_Project/Prefabs/LockableDoor.prefab";
+        private const string MortarPrefabPath = "Assets/_Project/Prefabs/CenterMortar.prefab";
 
         private enum GroupId
         {
@@ -339,6 +340,14 @@ namespace FlagBandits.Editor
             CreatePickupMarker("PK_Rifle_E", new Vector3(13.5f, 5.55f, 8f), PickupType.Rifle, groups[GroupId.Pickups], materials[MatId.Interact]);
             CreatePickupMarker("PK_Grenades_W", new Vector3(-13.5f, 0.05f, -4.5f), PickupType.Grenades, groups[GroupId.Pickups], materials[MatId.Interact]);
             CreatePickupMarker("PK_Grenades_E", new Vector3(13.5f, 0.05f, -4.5f), PickupType.Grenades, groups[GroupId.Pickups], materials[MatId.Interact]);
+
+            // Attach MortarSpawnPoint to C_MortarMount so Phase 6 NetworkMortar spawns on top of the clock tower.
+            Transform mortarMount = groups[GroupId.Mortar].Find("C_MortarMount");
+            if (mortarMount != null && mortarMount.GetComponent<MortarSpawnPoint>() == null)
+            {
+                var mortarSp = mortarMount.gameObject.AddComponent<MortarSpawnPoint>();
+                mortarSp.Configure(0.6f);
+            }
 
             // Build TeamBaseZones + 5 spawns per team.
             Transform spawnA0 = CreateTeamBase("Base_TeamA", Team.TeamA, new Vector3(-34f, 0f, 0f), groups[GroupId.Bases]);
@@ -736,6 +745,12 @@ namespace FlagBandits.Editor
                 WeaponSetup.SetupDoors();
                 doorGo = AssetDatabase.LoadAssetAtPath<GameObject>(DoorPrefabPath);
             }
+            GameObject mortarGo = AssetDatabase.LoadAssetAtPath<GameObject>(MortarPrefabPath);
+            if (mortarGo == null)
+            {
+                MortarSetup.SetupMortarAssetsOnly();
+                mortarGo = AssetDatabase.LoadAssetAtPath<GameObject>(MortarPrefabPath);
+            }
 
             var so = new SerializedObject(bootstrap);
             if (playerPrefab != null) so.FindProperty("playerPrefab").objectReferenceValue = playerPrefab.GetComponent<NetworkObject>();
@@ -744,6 +759,7 @@ namespace FlagBandits.Editor
             if (flagRedGo != null) so.FindProperty("flagRedPrefab").objectReferenceValue = flagRedGo.GetComponent<NetworkObject>();
             if (pickupGo != null) so.FindProperty("pickupPrefab").objectReferenceValue = pickupGo.GetComponent<NetworkObject>();
             if (doorGo != null) so.FindProperty("doorPrefab").objectReferenceValue = doorGo.GetComponent<NetworkObject>();
+            if (mortarGo != null) so.FindProperty("mortarPrefab").objectReferenceValue = mortarGo.GetComponent<NetworkObject>();
 
             var spawnsProp = so.FindProperty("spawnPoints");
             if (spawnsProp != null)

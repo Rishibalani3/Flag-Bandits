@@ -19,6 +19,7 @@ namespace FlagBandits.Network
         [SerializeField] private NetworkObject flagRedPrefab;
         [SerializeField] private NetworkObject pickupPrefab;
         [SerializeField] private NetworkObject doorPrefab;
+        [SerializeField] private NetworkObject mortarPrefab;
         [SerializeField] private Transform[] spawnPoints;
         [SerializeField] private string sessionName = "dev-room";
         [SerializeField] private string fixedRegion = "asia";
@@ -77,6 +78,7 @@ namespace FlagBandits.Network
                 EnsureFlagsSpawned();
                 EnsurePickupsSpawned();
                 EnsureDoorsSpawned();
+                EnsureMortarSpawned();
             }
 
             await SpawnLocalPlayer();
@@ -221,6 +223,33 @@ namespace FlagBandits.Network
                     }
                 });
             }
+        }
+
+        private void EnsureMortarSpawned()
+        {
+            var marker = FindAnyObjectByType<MortarSpawnPoint>();
+            if (marker == null) return;
+
+            if (mortarPrefab == null)
+            {
+                Debug.LogWarning("[NetworkBootstrap] MortarSpawnPoint found in scene, but mortarPrefab is not assigned.");
+                return;
+            }
+
+            if (NetworkMortar.Instance != null && NetworkMortar.Instance.Object != null && NetworkMortar.Instance.Object.IsValid)
+            {
+                return;
+            }
+
+            Vector3 basePos = marker.GetMortarBasePosition();
+            runner.Spawn(mortarPrefab, basePos, marker.transform.rotation, null, (r, obj) =>
+            {
+                var mortar = obj.GetComponent<NetworkMortar>();
+                if (mortar != null)
+                {
+                    mortar.InitializeFromMaster(basePos);
+                }
+            });
         }
 
         private async Task SpawnLocalPlayer()

@@ -15,6 +15,21 @@ namespace FlagBandits.Player
 
         private bool isCursorLocked;
         private Camera cam;
+        private bool hasExternalViewOverride;
+        private Vector3 externalViewPos;
+        private Quaternion externalViewRot;
+
+        public void SetExternalViewOverride(Vector3 position, Quaternion rotation)
+        {
+            hasExternalViewOverride = true;
+            externalViewPos = position;
+            externalViewRot = rotation;
+        }
+
+        public void ClearExternalViewOverride()
+        {
+            hasExternalViewOverride = false;
+        }
 
         public Transform Target
         {
@@ -96,7 +111,10 @@ namespace FlagBandits.Player
         private void Update()
         {
             HandleCursorLock();
-            HandleMouseLook();
+            if (!hasExternalViewOverride)
+            {
+                HandleMouseLook();
+            }
         }
 
         private void HandleCursorLock()
@@ -153,6 +171,14 @@ namespace FlagBandits.Player
 
         private void LateUpdate()
         {
+            if (hasExternalViewOverride)
+            {
+                float t = 1f - Mathf.Exp(-10f * Time.deltaTime);
+                transform.position = Vector3.Lerp(transform.position, externalViewPos, t);
+                transform.rotation = Quaternion.Slerp(transform.rotation, externalViewRot, t);
+                return;
+            }
+
             if (target == null)
             {
                 ResolveTarget();
