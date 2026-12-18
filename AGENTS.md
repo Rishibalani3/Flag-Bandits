@@ -184,8 +184,9 @@ and a central super-weapon.
 
 ### Teams & Matches
 
-- Minimum 3 players TOTAL; uneven teams allowed (2v1). Max 5v5.
-- Quick Play: bots fill empty slots. First to 3 captures or 6 minutes.
+- Minimum 3 players TOTAL in Private Rooms; uneven teams allowed (2v1). Max 5v5.
+- Friendly fire is off for all weapons.
+- Quick Play: bots even out the teams (solo start = 1v1). First to 3 captures or 6 minutes.
 - Private room: 5-letter code. Host sets time, captures, team size,
   and map.
 

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Fusion;
 using Fusion.Photon.Realtime;
 using FlagBandits.Gameplay;
+using FlagBandits.Bots;
 
 namespace FlagBandits.Network
 {
@@ -20,6 +21,8 @@ namespace FlagBandits.Network
         [SerializeField] private NetworkObject pickupPrefab;
         [SerializeField] private NetworkObject doorPrefab;
         [SerializeField] private NetworkObject mortarPrefab;
+        [SerializeField] private NetworkObject botPrefab;
+        [SerializeField] private BotSettings botSettings;
         [SerializeField] private Transform[] spawnPoints;
         [SerializeField] private string sessionName = "dev-room";
         [SerializeField] private string fixedRegion = "asia";
@@ -110,6 +113,15 @@ namespace FlagBandits.Network
 
             if (runner == null || !runner.IsRunning) return;
             await SpawnLocalPlayer();
+            StartBotManager();
+        }
+
+        // Runs on every client so a new Master Client can keep the teams balanced.
+        private void StartBotManager()
+        {
+            if (this == null || runner == null || !runner.IsRunning) return;
+            if (botPrefab == null || botSettings == null) return;
+            gameObject.AddComponent<BotManager>().Initialize(runner, botPrefab, botSettings);
         }
 
         private async Task EnsureMatchManagerSpawned()
@@ -287,8 +299,8 @@ namespace FlagBandits.Network
             float waited = 0f;
             while (otherPlayersExpected > 0 && waited < 0.5f)
             {
-                var existing = FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None);
-                if (existing.Length >= otherPlayersExpected) break;
+                int existing = FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None).Count(p => !p.IsBot);
+                if (existing >= otherPlayersExpected) break;
                 await Task.Delay(50);
                 waited += 0.05f;
             }
@@ -297,7 +309,7 @@ namespace FlagBandits.Network
             int teamBCount = 0;
             foreach (var p in FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None))
             {
-                if (p == null || p.Object == null || !p.Object.IsValid) continue;
+                if (p == null || p.IsBot || p.Object == null || !p.Object.IsValid) continue;
                 if (p.PlayerTeam == Team.TeamA) teamACount++;
                 else if (p.PlayerTeam == Team.TeamB) teamBCount++;
             }

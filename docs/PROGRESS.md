@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 7.1 (Rooms & Lobby) COMPLETE — Verified in solo Quick Play + 2-player MPPM Private Room on Unity `6000.3.29f1` (`0` compile/console errors).
+- Phase: 7.2 (Bot AI) IN PROGRESS — steps 1 (spawn, navigate, run flags) and 2 (combat + friendly fire off) of 4 done on Unity `6000.3.29f1` (`0` compile/console errors). Step 1 tested by Rishi; step 2 only tested by automated 2-client MPPM traces, so Rishi still needs to play it and judge difficulty.
 - Done: Phases 0–6 + 7.1 complete: Quick Play auto-match + private 5-letter room codes (`RoomSettings`, `RoomModels`, `NetworkRoomState`, `RoomManager`, `LobbyDebugUI`, `LobbySetup`), host-editable match settings (`Map`, `Time`, `Captures`, `Team Size`, `Bots`), team swap, ready/start flow, `NetworkBootstrap` async spawn after scene load, `NetworkMatchManager` lobby config overrides, `Lobby.unity` added to Build Settings (`0`), `Map_RuinedTown.unity` (`1`).
-- Next up: Phase 7.2 — Bot AI (`STRONG` tier per AGENTS.md: Master-Client bots using baked NavMesh + `NavMeshLink`s to fill empty slots when `Bots` is enabled).
+- Next up: Phase 7.2 step 3 — bot roles (attacker/defender) + weapon pickups. Then step 4 — lobby bot controls (count + per-team) for Private Rooms.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,13 +14,12 @@
 
 ## Next session
 
-- Task: Phase 7.2 — Bot AI (Master-Client NavMesh bots filling empty slots in Quick Play / Private Rooms when Bots ON, shooting, carrying/capturing flags, defending)
+- Task: Phase 7.2 step 3 — Bot roles (attackers/defenders) + bots using weapon pickups. First: Rishi plays step 2 (solo Quick Play 1v1, teammate friendly-fire check) and reports difficulty.
 - Tool: Claude Code → Opus, High effort (STRONG per AGENTS.md)
 
 ## Open Questions
 
-- Character classes, or all players the same?
-- Quick Play: bot-fill to even teams, or full 5v5?
+- *(None currently)*
 
 ## Decisions
 
@@ -37,6 +36,10 @@
 - 2026-12-16: Ruined Town spec v2: mortar range 15–27 m, splash 3.5 m (flags/spawns unreachable); routes reclassified by measured length (street shortest, rooftops = high-ground/flank lane); ladders 3.5 m/s, carrier ×0.75, no shooting while climbing; doors lockable by either team, Master Client owned; 5 spawns per team.
 - 2026-12-15: Reverted Unity version & packages from 6000.6.10f1 back to 6000.3.29f1 (6.3 LTS) per AGENTS.md; added `FindObjectsSortMode.None` to `FindObjectsByType` calls for 6000.3 compatibility.
 - 2026-12-16: Phase 4b kept Ruined Town layout (Path A) for MVP; door lock/open state + visuals deferred to Phase 5 and final 3D meshes (ladders/buildings) to post-MVP art pass. `RuinedTownBlockoutBuilder` snaps `NavMeshLink` endpoints inward onto baked NavMesh polygons to account for `agentRadius = 0.5` margin.
+- 2026-12-19: No character classes — all players spawn with identical stats and basic pistol; only picked-up weapons differentiate loadouts.
+- 2026-12-19: Bots — Private Rooms let host toggle bots ON/OFF, choose bot count, and assign bots per team (Blue/Red). Quick Play fills to **even teams only** for now (full 5v5 auto-fill deferred; easy one-setting/function switch later).
+- 2026-12-19: Solo Quick Play starts as 1v1 (human vs 1 bot); `BotSettings.minPlayersPerTeam = 1`. Replaces the 3-player minimum for Quick Play only; Private Rooms still need 3.
+- 2026-12-19: Friendly fire is OFF for every weapon (guns, melee, grenades, mortar). Your own grenade/mortar still hurts you at 0.5×.
 
 ## Log (newest first)
 
@@ -46,6 +49,17 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-19 | Phase 7.2 (steps 1–2 of 4) — Bot AI: navigation, flags, combat | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
+- Done:
+  1. Added `Scripts/Bots/`: `BotSettings` (all tuning), `BotManager` (Master Client evens out teams; runs on every client so it survives the host leaving), `NetworkBot` (lifecycle, respawn, round reset), `BotBrain` (goal choice), `BotMotor` (NavMeshAgent plans, transform is written in `FixedUpdateNetwork`; ladders + ledge drops), `BotCombat` (spotting, aim lag/error, pistol fire, circling).
+  2. `Bot.prefab` is generated from `Player.prefab` by `Flag Bandits -> Setup Bots (Phase 7.2)` as a `MasterClientObject`. Re-run it after changing `Player.prefab`.
+  3. Flags now identify the carrier by `NetworkId` (`NetworkFlag.CarrierId`), not `PlayerRef`: bots share the Master Client's `PlayerRef`. `NetworkPlayer.TryGetPlayer(PlayerRef)` never returns a bot; use `IsBot` / the `NetworkId` overload.
+  4. Friendly fire off for all weapons: the shooter skips teammates (no hit marker) and the victim's owner rejects them (`RPC_ReceiveDamage` takes the attacker's team; `Team.None` = self-damage).
+  5. Baked NavMesh moved to `Scenes/Map_RuinedTown/NavMesh-Map_RuinedTown.asset`, so `Map_RuinedTown.unity` is text again instead of binary (one large diff). The map builder does this on every rebuild.
+  6. Verified with 2-client MPPM traces started from the map scene: ladder climb, ledge drop, flag grab/drop/return/capture, respawn, friendly fire, and host leaving (3/3 takeovers). Rishi confirmed step 1 works.
+- Files changed: Assets/_Project/Scripts/Bots/*, Assets/_Project/Scripts/Editor/BotSetup.cs, Assets/_Project/Scripts/Editor/RuinedTownBlockoutBuilder.cs, Assets/_Project/Scripts/Network/{NetworkPlayer,NetworkBootstrap,NetworkHealth,NetworkShooter}.cs, Assets/_Project/Scripts/Combat/{PlayerShooter,NetworkGrenade}.cs, Assets/_Project/Scripts/Gameplay/{NetworkFlag,NetworkMatchManager,NetworkMortar}.cs, Assets/_Project/Scripts/UI/CtfDebugHud.cs, Assets/_Project/Prefabs/Bot.prefab, Assets/_Project/Settings/BotSettings.asset, Assets/_Project/Scenes/Map_RuinedTown.unity, Assets/_Project/Scenes/Map_RuinedTown/*, AGENTS.md, docs/PROGRESS.md
+- Bugs/Notes: Bots have no roles yet, so nobody defends and midfield fights are common (one 3v3 trace: 1 capture in ~55s). Two humans in Quick Play = 1v1 with no bots; raise `minPlayersPerTeam` to test bots in MPPM. Bots do not steer around human players. Difficulty knobs: `reactionSeconds`, `aimErrorSettled`, `shotsPerSecond`. Not tested: WebGL build.
 
 ### 2026-12-19 | Phase 7.1 — Quick Play + Private 5-Letter Rooms | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (Medium/High)
 - Done:

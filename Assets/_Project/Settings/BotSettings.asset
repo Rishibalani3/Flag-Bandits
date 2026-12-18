@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69f55777e512a76448fe8ce535fc9948, type: 3}
+  m_Name: BotSettings
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Bots.BotSettings
+  minPlayersPerTeam: 1
+  spawnWithoutLobby: 1
+  balanceInterval: 0.3
+  humanLoadGraceSeconds: 10
+  hostTakeoverDelay: 1
+  moveSpeed: 6.5
+  carrierSpeedMultiplier: 0.75
+  climbSpeed: 3.5
+  dropGravity: 20
+  acceleration: 30
+  turnSpeed: 10
+  repathInterval: 0.35
+  repathDistance: 0.75
+  navSampleRadius: 4
+  stuckSeconds: 2.5
+  thinkInterval: 0.25
+  escortDistance: 3.5
+  sightRange: 32
+  fieldOfView: 150
+  hearingRange: 7
+  scanInterval: 0.2
+  targetMemorySeconds: 0.8
+  carrierPriorityBonus: 12
+  reactionSeconds: 0.45
+  shotsPerSecond: 2.5
+  aimTrackingSpeed: 12
+  aimErrorStart: 6
+  aimErrorSettled: 3
+  aimSettleSeconds: 1.5
+  strafeRange: 10
+  preferredFightDistance: 7
+  strafeArcDegrees: 35
+  strafeSwitchMinSeconds: 0.7
+  strafeSwitchMaxSeconds: 1.6
+  objectiveFocusDistance: 16

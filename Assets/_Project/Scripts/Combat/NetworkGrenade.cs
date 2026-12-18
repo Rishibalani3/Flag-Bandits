@@ -276,7 +276,7 @@ namespace FlagBandits.Combat
 
                 if (victimNetPlayer != null && victimNetPlayer.Object != null && victimNetPlayer.Object.IsValid)
                 {
-                    bool isSelf = victimNetPlayer.Object.StateAuthority == ThrowerPlayer;
+                    bool isSelf = !victimNetPlayer.IsBot && victimNetPlayer.Object.StateAuthority == ThrowerPlayer;
                     bool isTeammate = !isSelf && ThrowerTeam != Team.None && victimNetPlayer.PlayerTeam == ThrowerTeam;
 
                     if (isTeammate) continue;
@@ -294,7 +294,7 @@ namespace FlagBandits.Combat
 
                     if (victimNetHealth != null)
                     {
-                        victimNetHealth.RPC_ReceiveDamage(damage, center, radius + 1.5f);
+                        victimNetHealth.RPC_ReceiveDamage(damage, center, radius + 1.5f, isSelf ? Team.None : ThrowerTeam);
                     }
                 }
                 else

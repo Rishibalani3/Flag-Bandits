@@ -155,7 +155,7 @@ namespace FlagBandits.Gameplay
         /// <summary>
         /// Called by Master Client when a carrier delivers the enemy flag to their own pedestal.
         /// </summary>
-        public void RegisterCapture(Team scoringTeam, PlayerRef scorer)
+        public void RegisterCapture(Team scoringTeam, FlagBandits.Network.NetworkPlayer scorer)
         {
             if (!HasStateAuthority) return;
             if (State != MatchState.Playing) return;
@@ -164,7 +164,7 @@ namespace FlagBandits.Gameplay
             if (scoringTeam == Team.TeamA) TeamAScore++;
             else TeamBScore++;
 
-            Debug.Log($"[NetworkMatchManager] CAPTURE by {scoringTeam} (Player {scorer})! Score: Blue {TeamAScore} - Red {TeamBScore}");
+            Debug.Log($"[NetworkMatchManager] CAPTURE by {scoringTeam} ({(scorer != null ? scorer.name : "unknown")})! Score: Blue {TeamAScore} - Red {TeamBScore}");
 
             if (TeamAScore >= ScoreToWin || TeamBScore >= ScoreToWin)
             {

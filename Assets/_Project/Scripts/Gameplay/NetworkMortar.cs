@@ -712,7 +712,7 @@ namespace FlagBandits.Gameplay
 
                 if (victimNetPlayer != null && victimNetPlayer.Object != null && victimNetPlayer.Object.IsValid)
                 {
-                    bool isSelf = victimNetPlayer.Object.StateAuthority == firingPlayer;
+                    bool isSelf = !victimNetPlayer.IsBot && victimNetPlayer.Object.StateAuthority == firingPlayer;
                     bool isTeammate = !isSelf && firingTeam != Team.None && victimNetPlayer.PlayerTeam == firingTeam;
                     if (isTeammate) continue;
 
@@ -728,7 +728,7 @@ namespace FlagBandits.Gameplay
                     if (damage <= 0.1f) continue;
                     if (victimNetHealth != null)
                     {
-                        victimNetHealth.RPC_ReceiveDamage(damage, center, radius + 2.0f);
+                        victimNetHealth.RPC_ReceiveDamage(damage, center, radius + 2.0f, isSelf ? Team.None : firingTeam);
                     }
                 }
                 else

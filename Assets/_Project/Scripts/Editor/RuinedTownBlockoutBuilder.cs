@@ -358,6 +358,7 @@ namespace FlagBandits.Editor
 
             // Bake the NavMesh before attaching NavMeshLinks so endpoints snap inside baked polygons.
             surface.BuildNavMesh();
+            BotSetup.SaveNavMeshAsAsset(surface, ScenePath);
 
             // Build NavMeshLinks (Blue + Red mirrored).
             foreach (var linkSpec in NavLinkSpecs)
@@ -769,6 +770,7 @@ namespace FlagBandits.Editor
                 spawnsProp.GetArrayElementAtIndex(1).objectReferenceValue = spawnB0;
             }
             so.ApplyModifiedPropertiesWithoutUndo();
+            BotSetup.WireBootstrap(bootstrap);
 
             // CrosshairUI
             if (UnityEngine.Object.FindAnyObjectByType<CrosshairUI>() == null)

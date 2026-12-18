@@ -230,7 +230,7 @@ namespace FlagBandits.Combat
 
                 if (victimNetHealth != null && networkShooter != null)
                 {
-                    networkShooter.SendDamageToVictim(
+                    hitAnyDamageable |= networkShooter.SendDamageToVictim(
                         victimNetHealth,
                         totalDamage,
                         transform.position,
@@ -240,8 +240,8 @@ namespace FlagBandits.Combat
                 else
                 {
                     target.TakeDamage(totalDamage, sampleHit.point, sampleHit.normal);
+                    hitAnyDamageable = true;
                 }
-                hitAnyDamageable = true;
             }
 
             if (hitAnyDamageable)
@@ -320,9 +320,10 @@ namespace FlagBandits.Combat
                     ? bestHit.collider.GetComponentInParent<NetworkHealth>()
                     : (bestTarget as Component)?.GetComponentInParent<NetworkHealth>();
 
+                bool dealtDamage = true;
                 if (victimNetHealth != null && networkShooter != null)
                 {
-                    networkShooter.SendDamageToVictim(
+                    dealtDamage = networkShooter.SendDamageToVictim(
                         victimNetHealth,
                         weaponSettings.damage,
                         transform.position,
@@ -334,7 +335,7 @@ namespace FlagBandits.Combat
                     bestTarget.TakeDamage(weaponSettings.damage, bestHit.point, bestHit.normal);
                 }
 
-                CrosshairUI.TriggerHitMarker();
+                if (dealtDamage) CrosshairUI.TriggerHitMarker();
             }
 
             weaponVisuals?.PlayFireKick(WeaponType.Melee);
