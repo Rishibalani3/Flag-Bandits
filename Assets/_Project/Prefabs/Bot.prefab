@@ -20,7 +20,9 @@ GameObject:
   - component: {fileID: 6072145843862681202}
   - component: {fileID: 720580217514450402}
   - component: {fileID: 3019823979593325953}
+  - component: {fileID: 4348721525331354289}
   - component: {fileID: 7622558985095964052}
+  - component: {fileID: 4665465230756303399}
   - component: {fileID: 5719604463163387010}
   - component: {fileID: 2851283163369253448}
   m_Layer: 0
@@ -149,6 +151,7 @@ MonoBehaviour:
   - {fileID: 8821754484665769099}
   - {fileID: 3447235873220425556}
   - {fileID: 2549267398613140434}
+  - {fileID: 4665465230756303399}
   - {fileID: 2851283163369253448}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &3213917425515448580
@@ -289,6 +292,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d296d72c0e9ae7b46b59e958907865ee, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Bots.BotMotor
+--- !u!114 &4348721525331354289
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4403521564433614207}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 858f7291d0013fa4095f2f13bdbaef4a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Bots.BotPickupFinder
 --- !u!114 &7622558985095964052
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -301,6 +316,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3c1bcbc5f0d027344adb5fa49232ac40, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Bots.BotBrain
+--- !u!114 &4665465230756303399
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4403521564433614207}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cd72b56dd3b8c34eaeb3ead10eabac9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Bots.BotLoadout
+  pistol: {fileID: 11400000, guid: bc9a3c8dae4833e4783d2966b9e7779d, type: 2}
+  rifle: {fileID: 11400000, guid: fb6c9f9d77a64414ba4ce21456f57fdd, type: 2}
+  shotgun: {fileID: 11400000, guid: dba53459d68a7624fbfbe39ab370b520, type: 2}
+  _SpecialAmmo: 0
 --- !u!114 &5719604463163387010
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -313,7 +344,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 18e956a2919ff8a4882992880ce25922, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Bots.BotCombat
-  weapon: {fileID: 11400000, guid: bc9a3c8dae4833e4783d2966b9e7779d, type: 2}
 --- !u!114 &2851283163369253448
 MonoBehaviour:
   m_ObjectHideFlags: 0

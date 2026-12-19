@@ -214,24 +214,34 @@ namespace FlagBandits.Gameplay
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
         private void RPC_RequestPickup(PlayerRef requester)
         {
-            if (!HasStateAuthority) return;
-            if (!IsAvailable) return;
-            if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.State == MatchState.Ended) return;
-            if (!NetworkPlayer.TryGetPlayer(requester, out var player) || player == null || player.IsDead) return;
+            if (!NetworkPlayer.TryGetPlayer(requester, out var player)) return;
+            if (TryTake(player, PickupRadius + ServerRangeTolerance, MaxHeightDiff + 1.0f)) RPC_GrantPickup(requester, Kind);
+        }
+
+        /// <summary>
+        /// Bots run on the Master Client, which also owns pickups, so they take them without an RPC.
+        /// Returns true if the bot got it; the caller then adds it to the bot's loadout.
+        /// </summary>
+        public bool TryTakeForBot(NetworkPlayer bot)
+        {
+            return TryTake(bot, PickupRadius, MaxHeightDiff);
+        }
+
+        private bool TryTake(NetworkPlayer player, float maxDistance, float maxHeightDiff)
+        {
+            if (!HasStateAuthority || !IsAvailable) return false;
+            if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.State == MatchState.Ended) return false;
+            if (player == null || player.IsDead) return false;
 
             Vector3 anchor = AnchorPosition != Vector3.zero ? AnchorPosition : transform.position;
             Vector3 playerPos = player.transform.position;
             float horizDist = Vector2.Distance(new Vector2(playerPos.x, playerPos.z), new Vector2(anchor.x, anchor.z));
             float heightDiff = Mathf.Abs(playerPos.y - anchor.y);
-
-            if (horizDist > PickupRadius + ServerRangeTolerance || heightDiff > MaxHeightDiff + 1.0f)
-            {
-                return;
-            }
+            if (horizDist > maxDistance || heightDiff > maxHeightDiff) return false;
 
             IsAvailable = false;
             RespawnTimer = TickTimer.CreateFromSeconds(Runner, RespawnSeconds);
-            RPC_GrantPickup(requester, Kind);
+            return true;
         }
 
         [Rpc(RpcSources.StateAuthority, RpcTargets.All)]

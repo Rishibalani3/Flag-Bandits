@@ -64,6 +64,41 @@ namespace FlagBandits.Bots
         [Tooltip("Distance (m) an escorting bot keeps from its flag carrier")]
         public float escortDistance = 3.5f;
 
+        [Header("Roles: Defenders")]
+        [Tooltip("Share of each team (humans included) that bots defend with, rounded down. 0.4 = none in 1v1/2v2, one in 3v3/4v4, two in 5v5")]
+        [Range(0f, 1f)]
+        public float defenderShare = 0.4f;
+
+        [Tooltip("Defenders run at any enemy this close (m) to their flag's base")]
+        public float guardAlertRadius = 14f;
+
+        [Tooltip("Defenders wander within this radius (m) of their post")]
+        public float guardRadius = 5f;
+
+        [Tooltip("How far (m) the post is from the flag, towards the enemy base")]
+        public float guardForwardDistance = 4f;
+
+        [Tooltip("Seconds between guard positions")]
+        public float guardMoveMinSeconds = 2f;
+        public float guardMoveMaxSeconds = 5f;
+
+        [Tooltip("Standing defenders look around within this arc (degrees) facing the enemy base")]
+        public float guardWatchArcDegrees = 120f;
+
+        [Header("Weapon Pickups")]
+        [Tooltip("Extra walking distance (m) an attacker accepts to grab a rifle or shotgun")]
+        public float attackerMaxDetour = 18f;
+
+        [Tooltip("Extra walking distance (m), there and back, a defender accepts to grab a gun")]
+        public float defenderMaxDetour = 60f;
+
+        [Tooltip("Bots look for a new gun at or below this share of the gun's pickup ammo")]
+        [Range(0f, 1f)]
+        public float lowAmmoFraction = 0.2f;
+
+        [Tooltip("Seconds between searches for a pickup")]
+        public float pickupSearchInterval = 1f;
+
         [Header("Combat: Spotting Enemies")]
         [Tooltip("Max distance (m) at which a bot can see and shoot an enemy")]
         public float sightRange = 32f;
@@ -87,8 +122,9 @@ namespace FlagBandits.Bots
         [Tooltip("Seconds between spotting an enemy and the first shot")]
         public float reactionSeconds = 0.45f;
 
-        [Tooltip("Bot fire rate (the pistol allows up to 5 per second)")]
-        public float shotsPerSecond = 2.5f;
+        [Tooltip("Share of each gun's maximum fire rate that bots use (0.5 = 2.5 pistol shots per second)")]
+        [Range(0.05f, 1f)]
+        public float fireRateFraction = 0.5f;
 
         [Tooltip("How quickly aim follows a moving enemy. Lower = easier to dodge")]
         public float aimTrackingSpeed = 12f;
@@ -109,6 +145,12 @@ namespace FlagBandits.Bots
         [Tooltip("Distance (m) bots try to keep while circling")]
         public float preferredFightDistance = 7f;
 
+        [Tooltip("Distance (m) bots try to keep while circling with a shotgun")]
+        public float shotgunFightDistance = 4f;
+
+        [Tooltip("Beyond this range (m) bots use the pistol instead of the shotgun")]
+        public float shotgunMaxDistance = 12f;
+
         [Tooltip("How far around the enemy (degrees) each strafe move aims")]
         public float strafeArcDegrees = 35f;
 
@@ -116,6 +158,6 @@ namespace FlagBandits.Bots
         public float strafeSwitchMaxSeconds = 1.6f;
 
         [Tooltip("This close (m) to its objective, a bot ignores strafing and goes for it")]
-        public float objectiveFocusDistance = 16f;
+        public float objectiveFocusDistance = 5f;
     }
 }

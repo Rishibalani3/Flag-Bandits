@@ -15,6 +15,7 @@ namespace FlagBandits.Bots
     [RequireComponent(typeof(BotMotor))]
     [RequireComponent(typeof(BotBrain))]
     [RequireComponent(typeof(BotCombat))]
+    [RequireComponent(typeof(BotLoadout))]
     public class NetworkBot : NetworkBehaviour
     {
         // Move to spawn slightly before IsDead clears, so nobody sees the bot alive at its death spot.
@@ -33,10 +34,14 @@ namespace FlagBandits.Bots
         private BotMotor motor;
         private BotBrain brain;
         private BotCombat combat;
+        private BotLoadout loadout;
         private float nextThinkTime;
         private bool hasGoal;
-        private Vector3 goal;
+        private BotGoal goal;
         private bool warnedNoNavMesh;
+
+        /// <summary>Attack or defend. Only up to date on the Master Client.</summary>
+        public BotRole Role { get; private set; }
 
         private void Awake()
         {
@@ -46,6 +51,7 @@ namespace FlagBandits.Bots
             motor = GetComponent<BotMotor>();
             brain = GetComponent<BotBrain>();
             combat = GetComponent<BotCombat>();
+            loadout = GetComponent<BotLoadout>();
         }
 
         public override void Spawned()
@@ -101,21 +107,29 @@ namespace FlagBandits.Bots
 
             Think();
             bool isCarrying = NetworkFlag.IsPlayerCarryingAnyFlag(player);
-            combat.Tick(settings, Runner.DeltaTime, canFight: !motor.IsTraversingLink);
+            combat.Tick(settings, Runner.DeltaTime, canFight: !motor.IsTraversingLink, isCarrying);
 
             // Carriers shoot while running home; everyone else stops to fight.
             if (!isCarrying && combat.TryGetStrafeGoal(settings, goal, out Vector3 strafeGoal)) motor.SetGoal(strafeGoal);
-            else if (hasGoal) motor.SetGoal(goal);
+            else if (hasGoal) motor.SetGoal(goal.Position);
             else motor.Stop();
 
-            Vector3? faceDirection = combat.HasTarget ? combat.AimDirection : (Vector3?)null;
-            motor.Tick(Runner.DeltaTime, isCarrying, faceDirection);
+            motor.Tick(Runner.DeltaTime, isCarrying, GetFaceDirection());
+        }
+
+        // Null = face the way it runs.
+        private Vector3? GetFaceDirection()
+        {
+            if (combat.HasTarget) return combat.AimDirection;
+            if (hasGoal && !motor.IsMoving && goal.WatchDirection != Vector3.zero) return goal.WatchDirection;
+            return null;
         }
 
         private void StandDown()
         {
             motor.Stop();
             combat.ClearTarget();
+            brain.ResetPlans();
             hasGoal = false;
         }
 
@@ -128,7 +142,18 @@ namespace FlagBandits.Bots
         {
             if (Time.time < nextThinkTime) return;
             nextThinkTime = Time.time + settings.thinkInterval;
-            hasGoal = brain.TryChooseGoal(player, settings, out goal);
+            Role = BotRoles.GetRole(this, player.PlayerTeam, settings);
+            TakeNearbyPickups();
+            hasGoal = brain.TryChooseGoal(player, Role, loadout, settings, out goal);
+        }
+
+        private void TakeNearbyPickups()
+        {
+            foreach (var pickup in NetworkPickup.ActivePickups)
+            {
+                if (!loadout.NeedsWeapon(settings)) return;
+                if (BotPickupFinder.IsAvailable(pickup) && pickup.TryTakeForBot(player)) loadout.Grant(pickup.Kind);
+            }
         }
 
         private void TickDead()
@@ -165,6 +190,8 @@ namespace FlagBandits.Bots
             RespawnTimer = TickTimer.None;
             MovedToSpawn = false;
             nextThinkTime = 0f;
+            loadout.ResetLoadout();
+            brain.ResetPlans();
             health.Respawn();
         }
     }

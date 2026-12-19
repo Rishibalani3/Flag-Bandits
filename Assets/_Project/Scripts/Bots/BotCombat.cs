@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using FlagBandits.Combat;
 using FlagBandits.Gameplay;
@@ -6,10 +7,11 @@ using FlagBandits.Network;
 namespace FlagBandits.Bots
 {
     /// <summary>
-    /// Spots enemies, aims with human-like delay and error, and fires the pistol.
+    /// Spots enemies, aims with human-like delay and error, and fires the best gun the bot carries.
     /// Runs only on the client that owns the bot (the Master Client).
     /// </summary>
     [RequireComponent(typeof(NetworkShooter))]
+    [RequireComponent(typeof(BotLoadout))]
     public class BotCombat : MonoBehaviour
     {
         // Offsets from the body center (the transform origin).
@@ -17,11 +19,12 @@ namespace FlagBandits.Bots
         private static readonly Vector3 AimOffset = new Vector3(0f, 0.3f, 0f);
         private static readonly Vector3 MuzzleLocalOffset = new Vector3(0.42f, 0.25f, 0.8f);
 
-        [SerializeField] private WeaponSettings weapon;
-
         private NetworkPlayer self;
         private NetworkHealth health;
         private NetworkShooter shooter;
+        private BotLoadout loadout;
+        private WeaponSettings weapon;
+        private readonly Dictionary<NetworkHealth, float> damageByVictim = new Dictionary<NetworkHealth, float>();
         private readonly System.Random rng = new System.Random();
 
         private NetworkPlayer target;
@@ -47,6 +50,7 @@ namespace FlagBandits.Bots
             self = GetComponent<NetworkPlayer>();
             health = GetComponent<NetworkHealth>();
             shooter = GetComponent<NetworkShooter>();
+            loadout = GetComponent<BotLoadout>();
         }
 
         private void OnEnable() => health.OnHealthChanged += HandleHealthChanged;
@@ -59,8 +63,9 @@ namespace FlagBandits.Bots
         }
 
         /// <summary>Advances combat by one network tick.</summary>
-        public void Tick(BotSettings settings, float deltaTime, bool canFight)
+        public void Tick(BotSettings settings, float deltaTime, bool canFight, bool isCarryingFlag)
         {
+            SelectWeapon(settings, isCarryingFlag);
             if (!canFight || weapon == null)
             {
                 ClearTarget();
@@ -95,8 +100,9 @@ namespace FlagBandits.Bots
         /// Circles the target at a comfortable range instead of running straight past it.
         /// Returns false when the bot should keep heading for its objective.
         /// </summary>
-        public bool TryGetStrafeGoal(BotSettings settings, Vector3 objective, out Vector3 goal)
+        public bool TryGetStrafeGoal(BotSettings settings, BotGoal botGoal, out Vector3 goal)
         {
+            Vector3 objective = botGoal.Position;
             goal = objective;
             if (target == null) return false;
 
@@ -104,7 +110,7 @@ namespace FlagBandits.Bots
             if (fromTarget.magnitude > settings.strafeRange) return false;
             bool objectiveIsClose = (objective - transform.position).sqrMagnitude < settings.objectiveFocusDistance * settings.objectiveFocusDistance;
             bool objectiveIsTarget = (objective - target.transform.position).sqrMagnitude < 4f;
-            if (objectiveIsClose && !objectiveIsTarget) return false;
+            if (botGoal.IsUrgent && objectiveIsClose && !objectiveIsTarget) return false;
 
             if (Time.time >= nextStrafeSwitchTime)
             {
@@ -115,8 +121,17 @@ namespace FlagBandits.Bots
             fromTarget.y = 0f;
             if (fromTarget.sqrMagnitude < 0.01f) fromTarget = transform.right;
             Vector3 orbit = Quaternion.Euler(0f, strafeSide * settings.strafeArcDegrees, 0f) * fromTarget.normalized;
-            goal = target.transform.position + orbit * settings.preferredFightDistance;
+            bool hasShotgun = weapon != null && weapon.weaponType == WeaponType.Shotgun;
+            goal = target.transform.position + orbit * (hasShotgun ? settings.shotgunFightDistance : settings.preferredFightDistance);
             return true;
+        }
+
+        private void SelectWeapon(BotSettings settings, bool isCarryingFlag)
+        {
+            // With nobody to shoot, hold the special gun so others can see what the bot has.
+            float distance = target != null ? Vector3.Distance(transform.position, target.transform.position) : 0f;
+            weapon = loadout.ChooseWeapon(distance, isCarryingFlag, settings);
+            if (weapon != null && shooter.EquippedWeapon != weapon.weaponType) shooter.SetEquippedWeapon(weapon.weaponType);
         }
 
         private void Scan(BotSettings settings)
@@ -186,27 +201,42 @@ namespace FlagBandits.Bots
 
         private void Fire(BotSettings settings)
         {
-            float shotsPerSecond = Mathf.Clamp(settings.shotsPerSecond, 0.1f, weapon.fireRate);
+            float shotsPerSecond = Mathf.Max(0.1f, weapon.fireRate * settings.fireRateFraction);
             nextShotTime = Time.time + Random.Range(0.8f, 1.3f) / shotsPerSecond;
 
             float settle = Mathf.Clamp01((trackedTime - settings.reactionSeconds) / Mathf.Max(0.01f, settings.aimSettleSeconds));
             float errorDegrees = Mathf.Lerp(settings.aimErrorStart, settings.aimErrorSettled, settle);
 
             Vector3 eye = transform.position + EyeOffset;
-            Vector3 direction = PlayerShooter.ApplySpread((aimPoint - eye).normalized, errorDegrees, rng);
-            Vector3 hitPoint = eye + direction * weapon.maxRange;
+            Vector3 aimDirection = PlayerShooter.ApplySpread((aimPoint - eye).normalized, errorDegrees, rng);
 
-            if (Physics.Raycast(eye, direction, out RaycastHit hit, weapon.maxRange, weapon.hitLayers, QueryTriggerInteraction.Ignore))
+            // Other clients redraw the shotgun's pellets from this seed.
+            int pellets = Mathf.Max(1, weapon.pelletsPerShot);
+            int shotSeed = Random.Range(1, int.MaxValue);
+            var pelletRng = new System.Random(shotSeed);
+            Vector3 hitPoint = eye + aimDirection * weapon.maxRange;
+            damageByVictim.Clear();
+
+            for (int i = 0; i < pellets; i++)
             {
-                hitPoint = hit.point;
+                Vector3 direction = PlayerShooter.ApplySpread(aimDirection, weapon.spreadAngleDegrees, pelletRng);
+                bool didHit = Physics.Raycast(eye, direction, out RaycastHit hit, weapon.maxRange, weapon.hitLayers, QueryTriggerInteraction.Ignore);
+                if (pellets == 1) hitPoint = didHit ? hit.point : eye + direction * weapon.maxRange;
+                if (!didHit) continue;
+
                 var victim = hit.collider.GetComponentInParent<NetworkHealth>();
-                if (victim != null)
-                {
-                    shooter.SendDamageToVictim(victim, weapon.damage, transform.position, weapon.maxRange);
-                }
+                if (victim == null) continue;
+                damageByVictim.TryGetValue(victim, out float damage);
+                damageByVictim[victim] = damage + weapon.damage;
             }
 
-            shooter.OnLocalShot(transform.TransformPoint(MuzzleLocalOffset), hitPoint, weapon.weaponType);
+            foreach (var entry in damageByVictim)
+            {
+                shooter.SendDamageToVictim(entry.Key, entry.Value, transform.position, weapon.maxRange);
+            }
+
+            shooter.OnLocalShot(transform.TransformPoint(MuzzleLocalOffset), hitPoint, weapon.weaponType, shotSeed);
+            loadout.ConsumeShot(weapon);
         }
 
         private void HandleHealthChanged(float current, float max)

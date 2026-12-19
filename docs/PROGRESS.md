@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 7.2 (Bot AI) IN PROGRESS — steps 1 (spawn, navigate, run flags) and 2 (combat + friendly fire off) of 4 done on Unity `6000.3.29f1` (`0` compile/console errors). Step 1 tested by Rishi; step 2 only tested by automated 2-client MPPM traces, so Rishi still needs to play it and judge difficulty.
+- Phase: 7.2 (Bot AI) IN PROGRESS — steps 1 (spawn, navigate, run flags), 2 (combat + friendly fire off) and 3 (roles + gun pickups) of 4 done on Unity `6000.3.29f1` (`0` compile/console errors). Rishi play-tested: difficulty "just right" (team size not stated), ladder climbing looks good.
 - Done: Phases 0–6 + 7.1 complete: Quick Play auto-match + private 5-letter room codes (`RoomSettings`, `RoomModels`, `NetworkRoomState`, `RoomManager`, `LobbyDebugUI`, `LobbySetup`), host-editable match settings (`Map`, `Time`, `Captures`, `Team Size`, `Bots`), team swap, ready/start flow, `NetworkBootstrap` async spawn after scene load, `NetworkMatchManager` lobby config overrides, `Lobby.unity` added to Build Settings (`0`), `Map_RuinedTown.unity` (`1`).
-- Next up: Phase 7.2 step 3 — bot roles (attacker/defender) + weapon pickups. Then step 4 — lobby bot controls (count + per-team) for Private Rooms.
+- Next up: Phase 7.2 step 3b — flag carrier survival in 3v3+ (bots almost never capture). Then step 4 — lobby bot controls (count + per-team) for Private Rooms.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Task: Phase 7.2 step 3 — Bot roles (attackers/defenders) + bots using weapon pickups. First: Rishi plays step 2 (solo Quick Play 1v1, teammate friendly-fire check) and reports difficulty.
+- Task: Phase 7.2 step 3b — Flag carrier survival in 3v3 and bigger, BEFORE step 4. Plan: teammate bots escort the carrier instead of wandering off to fight; bots aim worse at a carrier who is running away (helps human carriers too). Keep 1v1 exactly as it is. Goal: bots score sometimes in a 4v4 (baseline: 5 grabs, 0 captures in 200 s). Then step 4: lobby bot controls.
 - Tool: Claude Code → Opus, High effort (STRONG per AGENTS.md)
 
 ## Open Questions
@@ -41,6 +41,8 @@
 - 2026-12-19: Solo Quick Play starts as 1v1 (human vs 1 bot); `BotSettings.minPlayersPerTeam = 1`. Replaces the 3-player minimum for Quick Play only; Private Rooms still need 3.
 - 2026-12-19: Friendly fire is OFF for every weapon (guns, melee, grenades, mortar). Your own grenade/mortar still hurts you at 0.5×.
 
+- 2026-12-19: Bot roles — bots defend with 40% of the team size, rounded down (`BotSettings.defenderShare`): none in 1v1/2v2, one in 3v3/4v4, two in 5v5. Bots use rifles and shotguns but not grenades for now.
+
 ## Log (newest first)
 
 <!-- Format:
@@ -49,6 +51,16 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-19 | Phase 7.2 (step 3 of 4) — Bot AI: roles, gun pickups, ladders | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
+- Done:
+  1. `BotRoles`: attacker/defender worked out from the live team list, so it stays right when players join/leave or the host changes. Defenders guard the flag, meet enemies near their base, and chase flag carriers.
+  2. `BotLoadout` (networked): pistol + one rifle/shotgun with ammo. Pistol only while carrying the flag. `BotPickupFinder` picks guns worth a detour; teammate bots never target the same one. `NetworkPickup.TryTakeForBot` shares its checks with the human pickup path.
+  3. `BotCombat` fires any gun (shotgun pellets match on other clients through the shot seed). Attackers now fight nearby enemies until 5 m from the flag (`objectiveFocusDistance` 16 → 5).
+  4. `BotMotor` ladders: turn to the ladder, climb centered on it, step off at running speed (same line as players).
+  5. Verified: 5v5/4v4/3v3 traces; 20 ladder climbs within 8 cm of center; 2-client MPPM host leave: 6/6 bots taken over with the same gun and ammo, remote gun visuals always matched.
+- Files changed: Assets/_Project/Scripts/Bots/{BotRoles,BotLoadout,BotPickupFinder,BotBrain,BotCombat,BotMotor,BotSettings,NetworkBot}.cs, Assets/_Project/Scripts/Gameplay/NetworkPickup.cs, Assets/_Project/Scripts/Editor/BotSetup.cs, Assets/_Project/Prefabs/Bot.prefab, Assets/_Project/Settings/BotSettings.asset, docs/PROGRESS.md
+- Bugs/Notes: Carriers die within seconds in 3v3+ (4v4: 5 grabs, 0 captures in 200 s) — fix next, before step 4. `shotsPerSecond` was replaced by `fireRateFraction` (share of each gun's max fire rate). Not tested: bots climbing DOWN ladders, WebGL build. MPPM tip: Player 2 can stay on its old scene; make sure it also has `Map_RuinedTown` open before playing from the map. Unity + Player 2 needs a lot of RAM on this PC (close Chrome/Visual Studio), and PC sleep drops the Photon connection.
 
 ### 2026-12-19 | Phase 7.2 (steps 1–2 of 4) — Bot AI: navigation, flags, combat | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
 - Done:
