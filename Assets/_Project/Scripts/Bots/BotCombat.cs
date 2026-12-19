@@ -29,6 +29,8 @@ namespace FlagBandits.Bots
 
         private NetworkPlayer target;
         private Vector3 aimPoint;
+        private Vector3 targetLastPosition;
+        private Vector3 targetVelocity;
         private float trackedTime;
         private float lastSeenTime;
         private float nextScanTime;
@@ -88,6 +90,7 @@ namespace FlagBandits.Bots
             Vector3 wanted = target.transform.position + AimOffset;
             aimPoint = Vector3.Lerp(aimPoint, wanted, 1f - Mathf.Exp(-settings.aimTrackingSpeed * deltaTime));
             trackedTime += deltaTime;
+            TrackTargetVelocity(deltaTime);
 
             if (trackedTime >= settings.reactionSeconds && Time.time >= nextShotTime)
             {
@@ -108,6 +111,11 @@ namespace FlagBandits.Bots
 
             Vector3 fromTarget = transform.position - target.transform.position;
             if (fromTarget.magnitude > settings.strafeRange) return false;
+
+            // Escorts let distant enemies go (they still shoot at them) and stay with the carrier.
+            NetworkPlayer carrier = botGoal.EscortedCarrier;
+            if (carrier != null && Vector3.Distance(carrier.transform.position, target.transform.position) > settings.escortFightRadius) return false;
+
             bool objectiveIsClose = (objective - transform.position).sqrMagnitude < settings.objectiveFocusDistance * settings.objectiveFocusDistance;
             bool objectiveIsTarget = (objective - target.transform.position).sqrMagnitude < 4f;
             if (botGoal.IsUrgent && objectiveIsClose && !objectiveIsTarget) return false;
@@ -123,6 +131,11 @@ namespace FlagBandits.Bots
             Vector3 orbit = Quaternion.Euler(0f, strafeSide * settings.strafeArcDegrees, 0f) * fromTarget.normalized;
             bool hasShotgun = weapon != null && weapon.weaponType == WeaponType.Shotgun;
             goal = target.transform.position + orbit * (hasShotgun ? settings.shotgunFightDistance : settings.preferredFightDistance);
+            if (carrier != null)
+            {
+                Vector3 carrierPosition = carrier.transform.position;
+                goal = carrierPosition + Vector3.ClampMagnitude(goal - carrierPosition, settings.escortLeash);
+            }
             return true;
         }
 
@@ -149,7 +162,7 @@ namespace FlagBandits.Bots
                 if (!IsValidEnemy(candidate) || !IsNoticeable(candidate, settings)) continue;
 
                 float score = Vector3.Distance(transform.position, candidate.transform.position);
-                if (candidate.IsCarryingFlag) score -= settings.carrierPriorityBonus;
+                if (candidate.IsCarryingFlag && !BotRoles.HasTeamwork(candidate.PlayerTeam, settings)) score -= settings.carrierPriorityBonus;
                 if (score >= bestScore || !CanSee(candidate, settings.sightRange)) continue;
 
                 best = candidate;
@@ -162,11 +175,29 @@ namespace FlagBandits.Bots
                 trackedTime = 0f;
                 lastSeenTime = Time.time;
                 aimPoint = best.transform.position + AimOffset;
+                targetLastPosition = best.transform.position;
+                targetVelocity = Vector3.zero;
             }
             else if (Time.time - lastSeenTime > settings.targetMemorySeconds)
             {
                 ClearTarget();
             }
+        }
+
+        // Measured from positions, because remote humans do not share their velocity.
+        private void TrackTargetVelocity(float deltaTime)
+        {
+            Vector3 position = target.transform.position;
+            Vector3 measured = (position - targetLastPosition) / Mathf.Max(0.001f, deltaTime);
+            targetVelocity = Vector3.Lerp(targetVelocity, measured, 1f - Mathf.Exp(-VelocitySmoothing * deltaTime));
+            targetLastPosition = position;
+        }
+
+        private bool IsTargetRunningWithFlag(BotSettings settings)
+        {
+            return target.IsCarryingFlag
+                && targetVelocity.magnitude >= settings.movingCarrierMinSpeed
+                && BotRoles.HasTeamwork(target.PlayerTeam, settings);
         }
 
         private bool IsValidEnemy(NetworkPlayer candidate)
@@ -206,6 +237,7 @@ namespace FlagBandits.Bots
 
             float settle = Mathf.Clamp01((trackedTime - settings.reactionSeconds) / Mathf.Max(0.01f, settings.aimSettleSeconds));
             float errorDegrees = Mathf.Lerp(settings.aimErrorStart, settings.aimErrorSettled, settle);
+            if (IsTargetRunningWithFlag(settings)) errorDegrees += settings.movingCarrierAimError;
 
             Vector3 eye = transform.position + EyeOffset;
             Vector3 aimDirection = PlayerShooter.ApplySpread((aimPoint - eye).normalized, errorDegrees, rng);
@@ -246,5 +278,6 @@ namespace FlagBandits.Bots
         }
 
         private const float AlertSeconds = 2f;
+        private const float VelocitySmoothing = 8f;
     }
 }

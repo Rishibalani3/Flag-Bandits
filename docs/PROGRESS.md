@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 7.2 (Bot AI) IN PROGRESS — steps 1 (spawn, navigate, run flags), 2 (combat + friendly fire off) and 3 (roles + gun pickups) of 4 done on Unity `6000.3.29f1` (`0` compile/console errors). Rishi play-tested: difficulty "just right" (team size not stated), ladder climbing looks good.
+- Phase: 7.2 (Bot AI) IN PROGRESS — steps 1 (spawn, navigate, run flags), 2 (combat + friendly fire off), 3 (roles + gun pickups) and 3b (flag carrier survival) done on Unity `6000.3.29f1` (`0` compile/console errors). Step 4 is left. Step 3b is measured with traces but NOT yet play-tested by Rishi.
 - Done: Phases 0–6 + 7.1 complete: Quick Play auto-match + private 5-letter room codes (`RoomSettings`, `RoomModels`, `NetworkRoomState`, `RoomManager`, `LobbyDebugUI`, `LobbySetup`), host-editable match settings (`Map`, `Time`, `Captures`, `Team Size`, `Bots`), team swap, ready/start flow, `NetworkBootstrap` async spawn after scene load, `NetworkMatchManager` lobby config overrides, `Lobby.unity` added to Build Settings (`0`), `Map_RuinedTown.unity` (`1`).
-- Next up: Phase 7.2 step 3b — flag carrier survival in 3v3+ (bots almost never capture). Then step 4 — lobby bot controls (count + per-team) for Private Rooms.
+- Next up: 4v4 playtest of step 3b, then Phase 7.2 step 4 — lobby bot controls (count + per-team) for Private Rooms.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,8 +14,8 @@
 
 ## Next session
 
-- Task: Phase 7.2 step 3b — Flag carrier survival in 3v3 and bigger, BEFORE step 4. Plan: teammate bots escort the carrier instead of wandering off to fight; bots aim worse at a carrier who is running away (helps human carriers too). Keep 1v1 exactly as it is. Goal: bots score sometimes in a 4v4 (baseline: 5 grabs, 0 captures in 200 s). Then step 4: lobby bot controls.
-- Tool: Claude Code → Opus, High effort (STRONG per AGENTS.md)
+- Task: (1) Rishi play-tests 4v4 (set `BotSettings.minPlayersPerTeam` to 4, play from `Map_RuinedTown`, set it back to 1): does carrying the flag, chasing a carrier, and the attackers' group-up wait feel right? Tune `movingCarrierAimError`, `rallyMaxSeconds`, `attackGroupSize` if not. (2) Phase 7.2 step 4 — lobby bot controls for Private Rooms: host picks the bot count and bots per team (Blue/Red), synced through `NetworkRoomState` / `MatchConfig` and used by `BotManager`. Quick Play keeps filling to even teams.
+- Tool: Antigravity → Flash, Medium effort (FAST per AGENTS.md). Use Claude Code → Opus, High if bot AI needs more work after the playtest.
 
 ## Open Questions
 
@@ -42,6 +42,7 @@
 - 2026-12-19: Friendly fire is OFF for every weapon (guns, melee, grenades, mortar). Your own grenade/mortar still hurts you at 0.5×.
 
 - 2026-12-19: Bot roles — bots defend with 40% of the team size, rounded down (`BotSettings.defenderShare`): none in 1v1/2v2, one in 3v3/4v4, two in 5v5. Bots use rifles and shotguns but not grenades for now.
+- 2026-12-19: Bot teamwork applies only to teams of 3+ (`BotSettings.teamworkMinTeamSize`); 1v1 and 2v2 keep the old behavior. Attackers group up before midfield, bots escort their carrier (human or bot), aim 4° worse at any carrier on the move, and no longer prefer the carrier over closer enemies.
 
 ## Log (newest first)
 
@@ -51,6 +52,15 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-19 | Phase 7.2 (step 3b) — Bot AI: flag carrier survival | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
+- Done (teams of 3+ only):
+  1. Group attacks (`BotBrain`, `BotRoles.IsAttackGroupReady`): attackers wait 42 m from the enemy flag until 3 (or all attacker bots) are together, max 8 s. A human that far forward counts, but bots never wait for one.
+  2. Escorts (`BotGoal.EscortedCarrier`): only circle enemies within 12 m of the carrier and stay within 6 m of it. Attackers leave a stolen flag to a living defender unless it is nearer than the carrier.
+  3. `BotCombat`: +4° aim error against a carrier on the move; no targeting bonus for carriers, so escorts can draw fire.
+  4. Traces (idle human on Blue). Before: 4v4 6 grabs, 0 captures in 300 s. After: 4v4 16 grabs, 3 captures in 600 s; 3v3 9 grabs, 4 captures in 300 s; 1v1 still works. 0 errors.
+- Files changed: Assets/_Project/Scripts/Bots/{BotBrain,BotCombat,BotRoles,BotSettings}.cs, Assets/_Project/Settings/BotSettings.asset, docs/PROGRESS.md
+- Bugs/Notes: Red made every capture because the idle human left Blue one fighter short, so expect fewer captures in real matches. Escorts + aim penalty alone gave 0 captures: bots reached the flag alone with 4–48 HP, so grouping up was needed. Not tested: playtest by Rishi, 5v5, two real players, WebGL build. Play Mode can take over 60 s to start when RAM is low; stopping while it connects logs a harmless-looking Photon `StartGame` error.
 
 ### 2026-12-19 | Phase 7.2 (step 3 of 4) — Bot AI: roles, gun pickups, ladders | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
 - Done:

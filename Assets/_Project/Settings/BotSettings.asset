@@ -29,6 +29,15 @@ MonoBehaviour:
   stuckSeconds: 2.5
   thinkInterval: 0.25
   escortDistance: 3.5
+  teamworkMinTeamSize: 3
+  attackGroupSize: 3
+  rallyDistance: 42
+  rallySlack: 6
+  rallyMaxSeconds: 8
+  escortFightRadius: 12
+  escortLeash: 6
+  movingCarrierAimError: 4
+  movingCarrierMinSpeed: 2
   defenderShare: 0.4
   guardAlertRadius: 14
   guardRadius: 5

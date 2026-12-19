@@ -14,6 +14,9 @@ namespace FlagBandits.Bots
 
         /// <summary>Direction to watch while standing at the goal. Zero = keep facing the same way.</summary>
         public Vector3 WatchDirection;
+
+        /// <summary>Teammate with the flag to stay close to, or null when not escorting.</summary>
+        public NetworkPlayer EscortedCarrier;
     }
 
     /// <summary>
@@ -27,6 +30,10 @@ namespace FlagBandits.Bots
         private Vector3 guardPoint;
         private Vector3 guardWatchDirection;
         private float nextGuardMoveTime;
+        private bool isRallying;
+        private bool hasRallied;
+        private Vector3 rallyPoint;
+        private float rallyEndTime;
 
         private void Awake()
         {
@@ -37,6 +44,13 @@ namespace FlagBandits.Bots
         {
             pickupFinder.Clear();
             nextGuardMoveTime = 0f;
+            ResetRally();
+        }
+
+        private void ResetRally()
+        {
+            isRallying = false;
+            hasRallied = false;
         }
 
         /// <summary>Returns false when the bot has nothing to do and should stand still.</summary>
@@ -48,6 +62,7 @@ namespace FlagBandits.Bots
             NetworkFlag ownFlag = NetworkFlag.FindFlag(self.PlayerTeam);
             NetworkFlag enemyFlag = NetworkFlag.FindFlag(enemyTeam);
             if (ownFlag == null || enemyFlag == null) return false;
+            if (enemyFlag.State != FlagState.AtBase) ResetRally();
 
             // 1. Carrying: run it home.
             if (NetworkFlag.IsPlayerCarryingAnyFlag(self))
@@ -57,7 +72,7 @@ namespace FlagBandits.Bots
             }
 
             // 2. Our flag is away: touch it to return it, or chase whoever has it.
-            if (ownFlag.State != FlagState.AtBase && ShouldRecoverFlag(self, role, ownFlag, enemyFlag))
+            if (ownFlag.State != FlagState.AtBase && ShouldRecoverFlag(self, role, ownFlag, enemyFlag, settings))
             {
                 SetUrgent(ref goal, GetFlagPosition(ownFlag));
                 return true;
@@ -87,6 +102,11 @@ namespace FlagBandits.Bots
             if (enemyFlag.State == FlagState.Carried)
             {
                 SetUrgent(ref goal, GetFlagPosition(enemyFlag));
+                if (BotRoles.HasTeamwork(self.PlayerTeam, settings)
+                    && NetworkPlayer.TryGetPlayer(enemyFlag.CarrierId, out var carrier))
+                {
+                    goal.EscortedCarrier = carrier;
+                }
                 return (goal.Position - self.transform.position).sqrMagnitude > settings.escortDistance * settings.escortDistance;
             }
 
@@ -99,8 +119,37 @@ namespace FlagBandits.Bots
                 return true;
             }
 
+            // 6. Wait for the other attackers before entering the enemy base.
+            if (enemyFlag.State == FlagState.AtBase && ShouldWaitForGroup(self, flagPosition, settings))
+            {
+                goal.Position = rallyPoint;
+                goal.WatchDirection = flagPosition - self.transform.position;
+                return true;
+            }
+
             SetUrgent(ref goal, flagPosition);
             return true;
+        }
+
+        // Waits once per attack: after going in, a bot does not stop again until it dies or the flag moves.
+        private bool ShouldWaitForGroup(NetworkPlayer self, Vector3 enemyFlag, BotSettings settings)
+        {
+            if (hasRallied || !BotRoles.HasTeamwork(self.PlayerTeam, settings)) return false;
+
+            if (!isRallying)
+            {
+                if (Vector3.Distance(self.transform.position, enemyFlag) > settings.rallyDistance) return false;
+                isRallying = true;
+                rallyPoint = self.transform.position;
+                rallyEndTime = Time.time + settings.rallyMaxSeconds;
+            }
+
+            float arrivedDistance = settings.rallyDistance + settings.rallySlack;
+            if (Time.time < rallyEndTime && !BotRoles.IsAttackGroupReady(self.PlayerTeam, enemyFlag, arrivedDistance, settings)) return true;
+
+            isRallying = false;
+            hasRallied = true;
+            return false;
         }
 
         // Flag business comes first, so leave any claimed pickup to teammates.
@@ -111,12 +160,13 @@ namespace FlagBandits.Bots
             goal.IsUrgent = true;
         }
 
-        // Defenders always chase. Attackers help when nobody else will, when our flag is needed back
-        // to score, or when it is the nearer of the two flags.
-        private static bool ShouldRecoverFlag(NetworkPlayer self, BotRole role, NetworkFlag ownFlag, NetworkFlag enemyFlag)
+        // Defenders always chase. Attackers help when nobody else will or when our flag is the nearer
+        // of the two. Small teams also drop everything once they need our flag back to score; bigger
+        // teams leave that to the defenders, so the carrier keeps its escort.
+        private static bool ShouldRecoverFlag(NetworkPlayer self, BotRole role, NetworkFlag ownFlag, NetworkFlag enemyFlag, BotSettings settings)
         {
             if (role == BotRole.Defender) return true;
-            if (enemyFlag.State == FlagState.Carried) return true;
+            if (enemyFlag.State == FlagState.Carried && !BotRoles.HasTeamwork(self.PlayerTeam, settings)) return true;
             if (!BotRoles.HasLivingDefender(self.PlayerTeam)) return true;
 
             Vector3 position = self.transform.position;

@@ -64,6 +64,34 @@ namespace FlagBandits.Bots
         [Tooltip("Distance (m) an escorting bot keeps from its flag carrier")]
         public float escortDistance = 3.5f;
 
+        [Header("Teamwork")]
+        [Tooltip("Team size (humans included) from which bots group up, guard their flag carrier, and aim worse at moving ones. 3 = 1v1 and 2v2 are not affected")]
+        public int teamworkMinTeamSize = 3;
+
+        [Tooltip("Attackers wait for each other until this many are together (or all of them, if the team has fewer). 1 = never wait")]
+        public int attackGroupSize = 3;
+
+        [Tooltip("Attackers wait at this distance (m) from the enemy flag. The bases are about 67 m apart")]
+        public float rallyDistance = 42f;
+
+        [Tooltip("Attackers up to this much farther (m) from the enemy flag already count as arrived")]
+        public float rallySlack = 6f;
+
+        [Tooltip("Max seconds an attacker waits before going in anyway")]
+        public float rallyMaxSeconds = 8f;
+
+        [Tooltip("Escorts only leave the carrier's side to fight enemies this close (m) to the carrier")]
+        public float escortFightRadius = 12f;
+
+        [Tooltip("Max distance (m) from the carrier while an escort circles an enemy")]
+        public float escortLeash = 6f;
+
+        [Tooltip("Extra aim error in degrees when shooting at a flag carrier who is on the move")]
+        public float movingCarrierAimError = 4f;
+
+        [Tooltip("Minimum speed (m/s) for a carrier to count as on the move")]
+        public float movingCarrierMinSpeed = 2f;
+
         [Header("Roles: Defenders")]
         [Tooltip("Share of each team (humans included) that bots defend with, rounded down. 0.4 = none in 1v1/2v2, one in 3v3/4v4, two in 5v5")]
         [Range(0f, 1f)]
@@ -115,7 +143,7 @@ namespace FlagBandits.Bots
         [Tooltip("Seconds a bot keeps aiming at an enemy it can no longer see")]
         public float targetMemorySeconds = 0.8f;
 
-        [Tooltip("Flag carriers are targeted as if they were this much closer (m)")]
+        [Tooltip("Flag carriers are targeted as if they were this much closer (m). Only below teamworkMinTeamSize; in bigger teams escorts can draw fire")]
         public float carrierPriorityBonus = 12f;
 
         [Header("Combat: Aim (difficulty)")]
