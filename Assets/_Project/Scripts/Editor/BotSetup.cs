@@ -19,6 +19,8 @@ namespace FlagBandits.Editor
     {
         private const string SettingsPath = "Assets/_Project/Settings/BotSettings.asset";
         private const string PistolPath = "Assets/_Project/Settings/WeaponSettings_Pistol.asset";
+        private const string RiflePath = "Assets/_Project/Settings/WeaponSettings_Rifle.asset";
+        private const string ShotgunPath = "Assets/_Project/Settings/WeaponSettings_Shotgun.asset";
         private const string PlayerPrefabPath = "Assets/_Project/Prefabs/Player.prefab";
         private const string BotPrefabPath = "Assets/_Project/Prefabs/Bot.prefab";
         private const string RuinedTownScenePath = "Assets/_Project/Scenes/Map_RuinedTown.unity";
@@ -126,10 +128,16 @@ namespace FlagBandits.Editor
                 agent.enabled = false;
 
                 root.AddComponent<BotMotor>();
+                root.AddComponent<BotPickupFinder>();
                 root.AddComponent<BotBrain>();
-                var combat = new SerializedObject(root.AddComponent<BotCombat>());
-                combat.FindProperty("weapon").objectReferenceValue = AssetDatabase.LoadAssetAtPath<WeaponSettings>(PistolPath);
-                combat.ApplyModifiedPropertiesWithoutUndo();
+
+                var loadout = new SerializedObject(root.AddComponent<BotLoadout>());
+                loadout.FindProperty("pistol").objectReferenceValue = AssetDatabase.LoadAssetAtPath<WeaponSettings>(PistolPath);
+                loadout.FindProperty("rifle").objectReferenceValue = AssetDatabase.LoadAssetAtPath<WeaponSettings>(RiflePath);
+                loadout.FindProperty("shotgun").objectReferenceValue = AssetDatabase.LoadAssetAtPath<WeaponSettings>(ShotgunPath);
+                loadout.ApplyModifiedPropertiesWithoutUndo();
+
+                root.AddComponent<BotCombat>();
 
                 var so = new SerializedObject(root.AddComponent<NetworkBot>());
                 so.FindProperty("settings").objectReferenceValue = settings;

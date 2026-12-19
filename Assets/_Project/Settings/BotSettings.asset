@@ -29,6 +29,17 @@ MonoBehaviour:
   stuckSeconds: 2.5
   thinkInterval: 0.25
   escortDistance: 3.5
+  defenderShare: 0.4
+  guardAlertRadius: 14
+  guardRadius: 5
+  guardForwardDistance: 4
+  guardMoveMinSeconds: 2
+  guardMoveMaxSeconds: 5
+  guardWatchArcDegrees: 120
+  attackerMaxDetour: 18
+  defenderMaxDetour: 60
+  lowAmmoFraction: 0.2
+  pickupSearchInterval: 1
   sightRange: 32
   fieldOfView: 150
   hearingRange: 7
@@ -36,14 +47,16 @@ MonoBehaviour:
   targetMemorySeconds: 0.8
   carrierPriorityBonus: 12
   reactionSeconds: 0.45
-  shotsPerSecond: 2.5
+  fireRateFraction: 0.5
   aimTrackingSpeed: 12
   aimErrorStart: 6
   aimErrorSettled: 3
   aimSettleSeconds: 1.5
   strafeRange: 10
   preferredFightDistance: 7
+  shotgunFightDistance: 4
+  shotgunMaxDistance: 12
   strafeArcDegrees: 35
   strafeSwitchMinSeconds: 0.7
   strafeSwitchMaxSeconds: 1.6
-  objectiveFocusDistance: 16
+  objectiveFocusDistance: 5

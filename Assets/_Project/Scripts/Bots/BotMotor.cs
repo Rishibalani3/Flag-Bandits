@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 using Unity.AI.Navigation;
+using FlagBandits.Gameplay;
 
 namespace FlagBandits.Bots
 {
@@ -15,6 +16,8 @@ namespace FlagBandits.Bots
     {
         private const string LadderAreaName = "Ladder";
         private const float StuckMoveThreshold = 0.6f;
+        private const float LadderFacingTolerance = 35f; // degrees
+        private const int LadderClimbLeg = 1;
 
         private NavMeshAgent agent;
         private BotSettings settings;
@@ -34,8 +37,15 @@ namespace FlagBandits.Bots
         private Vector3 linkTo;
         private float linkProgress;
 
+        // Ladder route: walk to the ladder, climb, step off. One target point per leg.
+        private readonly Vector3[] ladderRoute = new Vector3[3];
+        private int ladderLeg;
+        private Vector3 ladderFeet;
+        private Vector3 ladderFacing;
+
         public bool IsActive { get; private set; }
         public bool IsTraversingLink => traversingLink;
+        public bool IsMoving => traversingLink || (IsActive && agent.velocity.sqrMagnitude > 0.25f);
         public Vector3 FeetPosition => transform.position + Vector3.down * bodyHeight;
 
         private void Awake()
@@ -144,18 +154,60 @@ namespace FlagBandits.Bots
             linkIsLadder = link != null && link.area == ladderArea;
             linkProgress = 0f;
             traversingLink = true;
+            if (linkIsLadder) PlanLadder();
+        }
+
+        // Uses the same line as players: centered on the ladder and facing it, both up and down.
+        private void PlanLadder()
+        {
+            bool goingUp = linkTo.y > linkFrom.y;
+            Vector3 bottom = goingUp ? linkFrom : linkTo;
+            Vector3 top = goingUp ? linkTo : linkFrom;
+
+            Vector3 rail = bottom;
+            ladderFacing = new Vector3(top.x - bottom.x, 0f, top.z - bottom.z).normalized;
+            LadderZone ladder = FindNearestLadder(bottom);
+            if (ladder != null)
+            {
+                rail = ladder.transform.position;
+                ladderFacing = ladder.ClimbDirection;
+            }
+
+            ladderRoute[0] = new Vector3(rail.x, linkFrom.y, rail.z);
+            ladderRoute[LadderClimbLeg] = new Vector3(rail.x, linkTo.y, rail.z);
+            ladderRoute[2] = linkTo;
+            ladderLeg = 0;
+            ladderFeet = linkFrom;
+        }
+
+        private static LadderZone FindNearestLadder(Vector3 bottom)
+        {
+            LadderZone nearest = null;
+            float best = float.MaxValue;
+            foreach (var ladder in FindObjectsByType<LadderZone>(FindObjectsSortMode.None))
+            {
+                Vector3 offset = ladder.transform.position - bottom;
+                offset.y = 0f;
+                if (offset.sqrMagnitude >= best) continue;
+                best = offset.sqrMagnitude;
+                nearest = ladder;
+            }
+            return nearest;
         }
 
         private void TickLink(float deltaTime, float speedMultiplier)
         {
-            Vector3 flat = new Vector3(linkTo.x - linkFrom.x, 0f, linkTo.z - linkFrom.z);
-            float rise = linkTo.y - linkFrom.y;
-            bool finished = linkIsLadder
-                ? TickLadder(flat, rise, settings.climbSpeed * speedMultiplier * deltaTime)
-                : TickDrop(flat, rise, deltaTime, speedMultiplier);
-
-            // Face the wall on ladders (both ways), and the landing spot on drops.
-            TurnTowards(linkIsLadder && rise < 0f ? -flat : flat, deltaTime);
+            bool finished;
+            if (linkIsLadder)
+            {
+                finished = TickLadder(deltaTime, speedMultiplier);
+            }
+            else
+            {
+                Vector3 flat = new Vector3(linkTo.x - linkFrom.x, 0f, linkTo.z - linkFrom.z);
+                finished = TickDrop(flat, linkTo.y - linkFrom.y, deltaTime, speedMultiplier);
+                TurnTowards(flat, deltaTime);
+            }
 
             if (!finished) return;
 
@@ -164,21 +216,23 @@ namespace FlagBandits.Bots
             ResetNavigationState();
         }
 
-        private bool TickLadder(Vector3 flat, float rise, float step)
+        private bool TickLadder(float deltaTime, float speedMultiplier)
         {
-            float flatLength = flat.magnitude;
-            float climbLength = Mathf.Abs(rise);
-            linkProgress += step;
+            // Turn to the ladder before getting on it.
+            TurnTowards(ladderFacing, deltaTime);
+            bool isFacingLadder = Vector3.Angle(transform.forward, ladderFacing) <= LadderFacingTolerance;
+            if (ladderLeg == 0 && !isFacingLadder)
+            {
+                PlaceFeetAt(ladderFeet);
+                return false;
+            }
 
-            // Up: climb, then step onto the roof. Down: step off the roof, then climb down.
-            float climbed = rise > 0f ? linkProgress : linkProgress - flatLength;
-            float stepped = rise > 0f ? linkProgress - climbLength : linkProgress;
+            float speed = ladderLeg == LadderClimbLeg ? settings.climbSpeed : settings.moveSpeed;
+            ladderFeet = Vector3.MoveTowards(ladderFeet, ladderRoute[ladderLeg], speed * speedMultiplier * deltaTime);
+            PlaceFeetAt(ladderFeet);
 
-            float climbT = climbLength > 0.01f ? Mathf.Clamp01(climbed / climbLength) : 1f;
-            float flatT = flatLength > 0.01f ? Mathf.Clamp01(stepped / flatLength) : 1f;
-            PlaceFeetAt(linkFrom + flat * flatT + Vector3.up * (rise * climbT));
-
-            return linkProgress >= flatLength + climbLength;
+            if (ladderFeet == ladderRoute[ladderLeg]) ladderLeg++;
+            return ladderLeg >= ladderRoute.Length;
         }
 
         private bool TickDrop(Vector3 flat, float rise, float deltaTime, float speedMultiplier)
