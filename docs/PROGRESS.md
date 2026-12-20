@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 7.2 (Bot AI) IN PROGRESS — steps 1 (spawn, navigate, run flags), 2 (combat + friendly fire off), 3 (roles + gun pickups) and 3b (flag carrier survival) done on Unity `6000.3.29f1` (`0` compile/console errors). Step 4 is left. Step 3b is measured with traces but NOT yet play-tested by Rishi.
-- Done: Phases 0–6 + 7.1 complete: Quick Play auto-match + private 5-letter room codes (`RoomSettings`, `RoomModels`, `NetworkRoomState`, `RoomManager`, `LobbyDebugUI`, `LobbySetup`), host-editable match settings (`Map`, `Time`, `Captures`, `Team Size`, `Bots`), team swap, ready/start flow, `NetworkBootstrap` async spawn after scene load, `NetworkMatchManager` lobby config overrides, `Lobby.unity` added to Build Settings (`0`), `Map_RuinedTown.unity` (`1`).
-- Next up: 4v4 playtest of step 3b, then Phase 7.2 step 4 — lobby bot controls (count + per-team) for Private Rooms.
+- Phase: 7.2 (Bot AI) CODE COMPLETE — steps 1–4 implemented (`0` C# compile errors across all 57 scripts). Pending: 4v4 playtest of step 3b + Private Room lobby bot controls check in Unity `6000.3.29f1`, then Phase 8b (UI Build).
+- Done: Phases 0–6, 7.1 (Quick Play + Private Rooms), and 7.2 steps 1–4 (`BotManager`, `BotBrain`, `BotRoles`, `BotCombat`, `BotMotor`, `BotLoadout`, `BotPickupFinder`, `NetworkBot`, plus Private Room host bot toggle, total bot count, and per-team Blue/Red bot assignment synced via `NetworkRoomState` / `MatchConfig`).
+- Next up: Playtest 4v4 step 3b + verify Private Room lobby bot controls in `Lobby.unity` → `Map_RuinedTown.unity` on Unity `6000.3.29f1`, then Phase 8b (UI Build).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,8 +14,8 @@
 
 ## Next session
 
-- Task: (1) Rishi play-tests 4v4 (set `BotSettings.minPlayersPerTeam` to 4, play from `Map_RuinedTown`, set it back to 1): does carrying the flag, chasing a carrier, and the attackers' group-up wait feel right? Tune `movingCarrierAimError`, `rallyMaxSeconds`, `attackGroupSize` if not. (2) Phase 7.2 step 4 — lobby bot controls for Private Rooms: host picks the bot count and bots per team (Blue/Red), synced through `NetworkRoomState` / `MatchConfig` and used by `BotManager`. Quick Play keeps filling to even teams.
-- Tool: Antigravity → Flash, Medium effort (FAST per AGENTS.md). Use Claude Code → Opus, High if bot AI needs more work after the playtest.
+- Task: (1) Playtest 4v4 step 3b (`BotSettings.minPlayersPerTeam = 4` from `Map_RuinedTown`, then reset to `1`) and test Private Room lobby bot controls from `Lobby.unity` (`Bots ON/OFF`, total & per-team counts, 3+ players start). (2) Start Phase 8b — Build uGUI + TextMeshPro menus, lobby, HUD, and results screens from `docs/design/UI_DESIGN.md`.
+- Tool: Antigravity → Flash, Medium effort (FAST per AGENTS.md).
 
 ## Open Questions
 
@@ -52,6 +52,16 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-20 | Phase 7.2 (step 4 of 4) — Lobby Bot Controls for Private Rooms | Author: Akshay | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
+- Done:
+  1. Extended `MatchConfig` (`RoomModels.cs`) with `BotsTeamA`, `BotsTeamB`, and `TotalBots`; added `RoomSettings.defaultPrivateBotsPerTeam` (`1`).
+  2. Added `[Networked] BotsTeamA` / `BotsTeamB` to `NetworkRoomState.cs`, synced via `RequestUpdateSettings`/`RPC_UpdateSettings`, passed into `BuildMatchConfig()`, and automatically clamped (`ClampBotCounts()`) within `TeamSize - humans` whenever settings change, players join/leave, or teams swap.
+  3. Updated `LobbyDebugUI.cs` for Private Rooms with `Total Bots`, `Blue Bots`, and `Red Bots` steppers, smart default initialization when toggling Bots ON, scrollable lobby view, and live `[BOT]` roster entries inside Blue/Orange team columns.
+  4. Updated `BotManager.cs`: Private Rooms use the host's explicit per-team bot counts (`BotsTeamA`, `BotsTeamB`, capped by free slots); Quick Play and direct-map runs preserve auto-even-teams balancing.
+  5. Verified scratch Roslyn compile across all `57` project scripts (`0 Error(s)`).
+- Files changed: Assets/_Project/Scripts/Network/RoomModels.cs, Assets/_Project/Scripts/Network/RoomSettings.cs, Assets/_Project/Scripts/Network/NetworkRoomState.cs, Assets/_Project/Scripts/Network/LobbyDebugUI.cs, Assets/_Project/Scripts/Bots/BotManager.cs, docs/PROGRESS.md
+- Bugs/Notes: Remember to recompile in Unity (`6000.3.29f1` / Editor Focus) so Photon Fusion's ILWeaver weaves the new `[Networked]` `BotsTeamA`/`BotsTeamB` fields on `NetworkRoomState`. Test Private Room bot controls + 4v4 carrier survival in Play Mode before moving to Phase 8b (UI Build).
 
 ### 2026-12-19 | Phase 7.2 (step 3b) — Bot AI: flag carrier survival | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
 - Done (teams of 3+ only):
