@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 7.2 (Bot AI) CODE COMPLETE — steps 1–4 implemented (`0` C# compile errors across all 57 scripts). Pending: 4v4 playtest of step 3b + Private Room lobby bot controls check in Unity `6000.3.29f1`, then Phase 8b (UI Build).
-- Done: Phases 0–6, 7.1 (Quick Play + Private Rooms), and 7.2 steps 1–4 (`BotManager`, `BotBrain`, `BotRoles`, `BotCombat`, `BotMotor`, `BotLoadout`, `BotPickupFinder`, `NetworkBot`, plus Private Room host bot toggle, total bot count, and per-team Blue/Red bot assignment synced via `NetworkRoomState` / `MatchConfig`).
-- Next up: Playtest 4v4 step 3b + verify Private Room lobby bot controls in `Lobby.unity` → `Map_RuinedTown.unity` on Unity `6000.3.29f1`, then Phase 8b (UI Build).
+- Phase: 8b (UI Build — Step 1 of 6: UITheme, Fonts & Core Prefabs) CODE COMPLETE (`0` C# compile errors via Roslyn check; Phase 7.2 verified by Akshay and `BotSettings.minPlayersPerTeam` restored to `1`). Pending: run Unity menu `Flag Bandits -> Setup UI Foundation (Phase 8b Step 1)` in Unity `6000.3.29f1` to generate TMP fonts, sprites, `UIStrings.asset`, and the 16 `Prefabs/UI/*.prefab` components, then preview & move to Step 2 (In-Game HUD).
+- Done: Phases 0–7.2 verified; `docs/ASSETS.md` + OFL fonts (`Lilita One`, `Nunito Bold/ExtraBold`), expanded `UITheme.cs`, `UIStrings.cs`, `UITween.cs`, `UIButtonFeedback.cs`, `SafeAreaFitter.cs`, 13 core widget scripts, and `UIArtGenerator.cs` / `UISetup.cs`.
+- Next up: Run `Flag Bandits -> Setup UI Foundation (Phase 8b Step 1)` + `Preview Core UI Prefabs (Temp Scene)` in Unity `6000.3.29f1`, then Phase 8b Step 2 (In-Game HUD).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Task: (1) Playtest 4v4 step 3b (`BotSettings.minPlayersPerTeam = 4` from `Map_RuinedTown`, then reset to `1`) and test Private Room lobby bot controls from `Lobby.unity` (`Bots ON/OFF`, total & per-team counts, 3+ players start). (2) Start Phase 8b — Build uGUI + TextMeshPro menus, lobby, HUD, and results screens from `docs/design/UI_DESIGN.md`.
+- Task: Run `Flag Bandits -> Setup UI Foundation (Phase 8b Step 1)` in Unity `6000.3.29f1` (imports TMP Essentials if needed, builds TMP Font Assets, UI sprites, `UIStrings.asset`, and 16 `Prefabs/UI/` assets), verify visually via `Preview Core UI Prefabs (Temp Scene)`, then implement Phase 8b Step 2 (In-Game HUD).
 - Tool: Antigravity → Flash, Medium effort (FAST per AGENTS.md).
 
 ## Open Questions
@@ -52,6 +52,17 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-20 | Phase 8b (step 1 of 6) — UITheme, OFL Fonts, Tweens & Core Prefab Generator (+ 7.2 Verified) | Author: Akshay | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
+- Done:
+  1. Marked Phase 7.2 verified by Akshay; restored `BotSettings.minPlayersPerTeam` back to `1` in `Assets/_Project/Settings/BotSettings.asset`.
+  2. Downloaded OFL fonts (`LilitaOne-Regular.ttf`, `Nunito-Bold.ttf`, `Nunito-ExtraBold.ttf` + `OFL.txt` licenses) into `Assets/_Project/Fonts/` and created `docs/ASSETS.md`.
+  3. Expanded `UITheme.cs` (`Assets/_Project/Settings/UITheme.asset`) with TMP font/outline references, `1920×1080` layout/touch sizes (`minTouchTarget = 120×120`, `mainButtonSize = 520×160`, `standardButtonSize = 360×120`, `cornerRadius = 28`), motion timings, and team color/shape helpers; created centralized `UIStrings.cs`.
+  4. Added `UITween.cs` (press scale `0.92` / `0.08s`, panel pop-in `0.8→1` / `0.2s` overshoot, banner slide + `2s` hold), `UIButtonFeedback.cs`, `SafeAreaFitter.cs`, and 13 reusable widget scripts under `Assets/_Project/Scripts/UI/Components/`.
+  5. Created `UIArtGenerator.cs` and `UISetup.cs` (`Flag Bandits -> Setup UI Foundation (Phase 8b Step 1)` + `Preview Core UI Prefabs (Temp Scene)`) to auto-import TMP Essentials if missing, build 9-sliced `28px` rounded sprites + team ◆/▲/icon PNGs, generate TMP SDF font assets + `0.2` outline materials, populate `UITheme`/`UIStrings`, and build all 16 core `Prefabs/UI/*.prefab` components.
+  6. Verified clean Roslyn build across runtime + Editor assemblies (`0 Warning(s)`, `0 Error(s)`).
+- Files changed: Assets/_Project/Settings/BotSettings.asset, Assets/_Project/Fonts/*, docs/ASSETS.md, Assets/_Project/Scripts/UI/{UITheme,UIStrings,UITween,UIButtonFeedback,SafeAreaFitter}.cs, Assets/_Project/Scripts/UI/Components/*.cs, Assets/_Project/Scripts/Editor/{UIArtGenerator,UISetup}.cs, docs/PROGRESS.md
+- Bugs/Notes: Unity Editor (`6000.3.29f1`) was running interactively, so `UISetup` prefab/asset generation still needs to be triggered inside Unity via `Flag Bandits -> Setup UI Foundation (Phase 8b Step 1)`. Once generated, check Step 1 visually using `Flag Bandits -> Preview Core UI Prefabs (Temp Scene)` before starting Step 2 (In-Game HUD). Note: confirm whether Team B's 3D player/flag materials should also change from Red to Orange (`#FF8A1F`) to match `docs/design/UI_DESIGN.md`.
 
 ### 2026-12-20 | Phase 7.2 (step 4 of 4) — Lobby Bot Controls for Private Rooms | Author: Akshay | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
 - Done:

@@ -1,0 +1,126 @@
+using UnityEngine;
+using FlagBandits.Gameplay;
+
+namespace FlagBandits.UI
+{
+    /// <summary>
+    /// Single centralized source for all user-facing UI strings (localization ready).
+    /// Stored at Assets/_Project/Settings/UIStrings.asset.
+    /// </summary>
+    [CreateAssetMenu(fileName = "UIStrings", menuName = "Flag Bandits/UI Strings")]
+    public class UIStrings : ScriptableObject
+    {
+        [Header("Brand")]
+        public string gameTitle = "FLAG BANDITS";
+        public string versionLabel = "v0.1";
+        public string comingSoon = "Coming soon";
+        public string loadingLabel = "Loading...";
+
+        [Header("Main Menu & Flow Buttons")]
+        public string playButton = "PLAY";
+        public string privateRoomButton = "PRIVATE ROOM";
+        public string createRoomButton = "CREATE ROOM";
+        public string joinRoomButton = "JOIN ROOM";
+        public string joinButton = "JOIN";
+        public string readyButton = "READY";
+        public string unreadyButton = "UNREADY";
+        public string startButton = "START";
+        public string leaveButton = "LEAVE";
+        public string cancelButton = "CANCEL";
+        public string playAgainButton = "PLAY AGAIN";
+        public string menuButton = "MENU";
+        public string settingsButton = "Settings";
+        public string swapButton = "Swap";
+        public string copyButton = "Copy";
+        public string shareButton = "Share";
+        public string exitButton = "EXIT";
+        public string confirmButton = "CONFIRM";
+        public string shopLocked = "Shop";
+        public string passLocked = "Pass";
+        public string profileLocked = "Profile";
+
+        [Header("Teams")]
+        public string teamBlueName = "BLUE";
+        public string teamOrangeName = "ORANGE";
+        public string emptySlot = "(empty)";
+        public string botBadge = "BOT";
+
+        [Header("Matchmaking & Private Lobby")]
+        public string findingPlayersFormat = "Finding players... {0}";
+        public string roomCodePrefix = "Room code:";
+        public string codeCopiedToast = "Code copied";
+        public string enterCodePrompt = "Enter 5-letter room code";
+        public string mapLabel = "Map";
+        public string mapRuinedTown = "Ruined Town";
+        public string timeLabel = "Time";
+        public string minutesSuffix = " min";
+        public string capturesLabel = "Captures";
+        public string teamSizeLabel = "Team size";
+        public string botsLabel = "Bots";
+        public string totalBotsLabel = "Total bots";
+        public string blueBotsLabel = "Blue bots";
+        public string orangeBotsLabel = "Orange bots";
+        public string needThreePlayers = "Need at least 3 players to start";
+
+        [Header("HUD & CTF")]
+        public string flagAtBase = "At base";
+        public string flagTaken = "Taken";
+        public string flagDropped = "Dropped";
+        public string carrierBanner = "YOU HAVE THE FLAG — GET HOME!";
+        public string teamCapturedFormat = "{0} CAPTURED!";
+        public string teamTookFlagFormat = "{0} TOOK THE FLAG!";
+        public string flagDroppedBanner = "FLAG DROPPED!";
+        public string flagReturnedBanner = "FLAG RETURNED!";
+        public string baseRespawnLabel = "Base";
+        public string nearMidFormat = "{0} — near mid";
+        public string killedByFormat = "Killed by {0} ({1})";
+
+        [Header("Results & Settings")]
+        public string victoryTitle = "VICTORY";
+        public string defeatTitle = "DEFEAT";
+        public string drawTitle = "DRAW";
+        public string mvpLabel = "MVP";
+        public string doubleCoinsAd = "2x COINS — Watch Ad";
+        public string controlsTab = "Controls";
+        public string audioTab = "Audio";
+        public string graphicsTab = "Graphics";
+        public string accountTab = "Account";
+
+        [Header("Loading Tips")]
+        public string[] loadingTips = new[]
+        {
+            "Flag carriers are slow — escort them!",
+            "You can only use your pistol while carrying the enemy flag.",
+            "Dropped flags return to base after 10 seconds.",
+            "Lock side-lane doors to stall escaping flag carriers!",
+            "Watch the 15m minimum range ring when aiming the Clock Tower mortar."
+        };
+
+        public string GetTeamName(Team team)
+        {
+            switch (team)
+            {
+                case Team.TeamA: return teamBlueName;
+                case Team.TeamB: return teamOrangeName;
+                default: return string.Empty;
+            }
+        }
+
+        public string GetFlagStateLabel(FlagState state)
+        {
+            switch (state)
+            {
+                case FlagState.AtBase: return flagAtBase;
+                case FlagState.Carried: return flagTaken;
+                case FlagState.Dropped: return flagDropped;
+                default: return string.Empty;
+            }
+        }
+
+        public string GetRandomTip()
+        {
+            if (loadingTips == null || loadingTips.Length == 0) return string.Empty;
+            return loadingTips[Random.Range(0, loadingTips.Length)];
+        }
+    }
+}
