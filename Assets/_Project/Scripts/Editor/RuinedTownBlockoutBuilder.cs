@@ -778,6 +778,9 @@ namespace FlagBandits.Editor
                 new GameObject("CrosshairUI").AddComponent<CrosshairUI>();
             }
 
+            // In-Game HUD
+            GameHudSetup.EnsureGameHudInCurrentScene();
+
             // ThirdPersonCamera on Main Camera
             Camera mainCam = Camera.main;
             if (mainCam != null)

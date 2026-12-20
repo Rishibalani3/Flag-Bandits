@@ -389,7 +389,7 @@ namespace FlagBandits.Network
 
         private void OnGUI()
         {
-            if (!showDebugUI || runner == null) return;
+            if (FlagBandits.UI.HudEvents.IsGameHudActive || !showDebugUI || runner == null) return;
 
             var richStyle = new GUIStyle(GUI.skin.label) { richText = true };
             string regionStr = runner.SessionInfo.IsValid ? runner.SessionInfo.Region : fixedRegion;

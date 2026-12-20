@@ -115,7 +115,8 @@ namespace FlagBandits.Network
             Team team = networkPlayer != null ? networkPlayer.PlayerTeam : Team.None;
             if (victimHealth.IsFriendlyFire(team)) return false;
 
-            victimHealth.RPC_ReceiveDamage(damage, shooterPos, maxRange, team);
+            NetworkId attackerId = Object != null && Object.IsValid ? Object.Id : default;
+            victimHealth.RPC_ReceiveAttributedDamage(damage, shooterPos, maxRange, team, attackerId, EquippedWeapon.ToString());
             return true;
         }
 

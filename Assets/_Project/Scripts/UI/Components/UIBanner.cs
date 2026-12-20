@@ -15,8 +15,8 @@ namespace FlagBandits.UI
         [SerializeField] private Image background;
         [SerializeField] private Image shapeIcon;
         [SerializeField] private TMP_Text bannerText;
-        [SerializeField] private float shownOffsetY = -88f;
-        [SerializeField] private float hiddenOffsetY = 220f;
+        [SerializeField] private float shownOffsetY = -20f;
+        [SerializeField] private float hiddenOffsetY = 240f;
 
         private Coroutine activeTween;
 

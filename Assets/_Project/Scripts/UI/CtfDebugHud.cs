@@ -13,7 +13,7 @@ namespace FlagBandits.UI
 
         private void OnGUI()
         {
-            if (!showHud) return;
+            if (HudEvents.IsGameHudActive || !showHud) return;
 
             var match = NetworkMatchManager.Instance;
             bool hasMatch = match != null && match.Object != null && match.Object.IsValid;

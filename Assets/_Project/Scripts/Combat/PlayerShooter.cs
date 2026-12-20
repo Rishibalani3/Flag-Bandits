@@ -251,6 +251,7 @@ namespace FlagBandits.Combat
 
             SpawnMuzzleFlash(startPos, baseDirection);
             weaponVisuals?.PlayFireKick(weaponSettings.weaponType);
+            FlagBandits.UI.CrosshairUI.TriggerFireBloom(weaponSettings.weaponType == WeaponType.Shotgun ? 11f : 6f);
 
             if (networkShooter != null)
             {
@@ -339,6 +340,7 @@ namespace FlagBandits.Combat
             }
 
             weaponVisuals?.PlayFireKick(WeaponType.Melee);
+            FlagBandits.UI.CrosshairUI.TriggerFireBloom(8f);
             SpawnMeleeSlashEffect(swingOrigin, aimDir);
 
             if (networkShooter != null)

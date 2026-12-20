@@ -1,0 +1,350 @@
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+using FlagBandits.Gameplay;
+using FlagBandits.Network;
+using FlagBandits.Player;
+
+namespace FlagBandits.UI
+{
+    /// <summary>
+    /// Top-level In-Game HUD controller (Phase 8b Step 2) built from Prefabs/UI/.
+    /// Drives top scoreboard, countdown timer, flag status icons, off-screen flag arrows,
+    /// banners + confetti, contextual action prompts, and child health/killfeed/feedback views.
+    /// </summary>
+    public class GameHudUI : MonoBehaviour
+    {
+        [Header("Theme & Strings")]
+        [SerializeField] private UITheme theme;
+        [SerializeField] private UIStrings strings;
+
+        [Header("Top Scoreboard & Flags")]
+        [SerializeField] private TMP_Text blueScoreText;
+        [SerializeField] private TMP_Text orangeScoreText;
+        [SerializeField] private TMP_Text matchTimerText;
+        [SerializeField] private TMP_Text scoreTargetText;
+        [SerializeField] private UIFlagStatusIcon blueFlagStatus;
+        [SerializeField] private UIFlagStatusIcon orangeFlagStatus;
+        [SerializeField] private UIButtonWidget pauseButton;
+
+        [Header("World & Edge Indicators")]
+        [SerializeField] private RectTransform safeAreaRect;
+        [SerializeField] private UIOffscreenArrow blueOffscreenArrow;
+        [SerializeField] private UIOffscreenArrow orangeOffscreenArrow;
+
+        [Header("Announcements & Prompts")]
+        [SerializeField] private UIBanner eventBanner;
+        [SerializeField] private UIConfettiBurst captureConfetti;
+        [SerializeField] private UIToast hudToast;
+        [SerializeField] private GameObject contextPromptRoot;
+        [SerializeField] private TMP_Text contextPromptText;
+
+        [Header("Child Controllers")]
+        [SerializeField] private HudHealthWeaponBar healthWeaponBar;
+        [SerializeField] private HudFeedbackOverlay feedbackOverlay;
+
+        private NetworkMatchManager boundMatch;
+        private NetworkFlag boundBlueFlag;
+        private NetworkFlag boundOrangeFlag;
+        private int lastBlueScore;
+        private int lastOrangeScore;
+        private int lastShownSeconds = -1;
+        private int lastScoreToWin = -1;
+        private Coroutine bluePopTween;
+        private Coroutine orangePopTween;
+
+        private void OnEnable()
+        {
+            if (theme == null) theme = UITheme.LoadFallback();
+            HudEvents.SetGameHudActive(true);
+            HudEvents.OnToastRequested += HandleToastRequested;
+            if (pauseButton != null) pauseButton.BindClick(HandlePauseClicked);
+        }
+
+        private void OnDisable()
+        {
+            HudEvents.SetGameHudActive(false);
+            HudEvents.OnToastRequested -= HandleToastRequested;
+            UnbindMatch();
+            UnbindFlags();
+        }
+
+        private void Update()
+        {
+            BindMatchIfNeeded();
+            BindFlagsIfNeeded();
+
+            NetworkPlayer localPlayer = NetworkPlayer.LocalHumanPlayer;
+            UpdateScoreAndTimer();
+            UpdateFlagStatuses();
+            UpdateOffscreenArrows(localPlayer);
+            UpdateContextPrompt();
+
+            if (healthWeaponBar != null) healthWeaponBar.Refresh(localPlayer);
+            if (feedbackOverlay != null) feedbackOverlay.Refresh(localPlayer, boundBlueFlag, boundOrangeFlag);
+        }
+
+        private void BindMatchIfNeeded()
+        {
+            var current = NetworkMatchManager.Instance;
+            if (current == boundMatch) return;
+
+            UnbindMatch();
+            if (current != null && current.Object != null && current.Object.IsValid)
+            {
+                boundMatch = current;
+                lastBlueScore = current.TeamAScore;
+                lastOrangeScore = current.TeamBScore;
+                boundMatch.OnScoreChanged += HandleScoreChanged;
+                boundMatch.OnMatchEnded += HandleMatchEnded;
+                boundMatch.OnMatchRestarted += HandleMatchRestarted;
+                RefreshScoreTexts(lastBlueScore, lastOrangeScore);
+            }
+        }
+
+        private void UnbindMatch()
+        {
+            if (boundMatch == null) return;
+            boundMatch.OnScoreChanged -= HandleScoreChanged;
+            boundMatch.OnMatchEnded -= HandleMatchEnded;
+            boundMatch.OnMatchRestarted -= HandleMatchRestarted;
+            boundMatch = null;
+        }
+
+        private void BindFlagsIfNeeded()
+        {
+            if (boundBlueFlag == null || boundBlueFlag.Object == null || !boundBlueFlag.Object.IsValid)
+            {
+                var found = NetworkFlag.FindFlag(Team.TeamA);
+                if (found != boundBlueFlag)
+                {
+                    if (boundBlueFlag != null) boundBlueFlag.OnFlagStateChanged -= HandleFlagStateChanged;
+                    boundBlueFlag = found;
+                    if (boundBlueFlag != null) boundBlueFlag.OnFlagStateChanged += HandleFlagStateChanged;
+                }
+            }
+
+            if (boundOrangeFlag == null || boundOrangeFlag.Object == null || !boundOrangeFlag.Object.IsValid)
+            {
+                var found = NetworkFlag.FindFlag(Team.TeamB);
+                if (found != boundOrangeFlag)
+                {
+                    if (boundOrangeFlag != null) boundOrangeFlag.OnFlagStateChanged -= HandleFlagStateChanged;
+                    boundOrangeFlag = found;
+                    if (boundOrangeFlag != null) boundOrangeFlag.OnFlagStateChanged += HandleFlagStateChanged;
+                }
+            }
+        }
+
+        private void UnbindFlags()
+        {
+            if (boundBlueFlag != null) boundBlueFlag.OnFlagStateChanged -= HandleFlagStateChanged;
+            if (boundOrangeFlag != null) boundOrangeFlag.OnFlagStateChanged -= HandleFlagStateChanged;
+            boundBlueFlag = null;
+            boundOrangeFlag = null;
+        }
+
+        private void UpdateScoreAndTimer()
+        {
+            if (boundMatch == null || boundMatch.Object == null || !boundMatch.Object.IsValid) return;
+
+            if (matchTimerText != null)
+            {
+                if (boundMatch.State == MatchState.Playing)
+                {
+                    int secs = Mathf.Max(0, Mathf.CeilToInt(boundMatch.GetRemainingMatchTime()));
+                    if (secs != lastShownSeconds)
+                    {
+                        lastShownSeconds = secs;
+                        matchTimerText.text = $"{secs / 60:0}:{secs % 60:00}";
+                    }
+                }
+                else if (lastShownSeconds != -2)
+                {
+                    lastShownSeconds = -2;
+                    matchTimerText.text = "0:00";
+                }
+            }
+
+            if (scoreTargetText != null && boundMatch.ScoreToWin != lastScoreToWin)
+            {
+                lastScoreToWin = boundMatch.ScoreToWin;
+                scoreTargetText.text = $"First to {lastScoreToWin}";
+            }
+        }
+
+        private void UpdateFlagStatuses()
+        {
+            UpdateSingleFlagStatus(blueFlagStatus, Team.TeamA, boundBlueFlag);
+            UpdateSingleFlagStatus(orangeFlagStatus, Team.TeamB, boundOrangeFlag);
+        }
+
+        private void UpdateSingleFlagStatus(UIFlagStatusIcon widget, Team team, NetworkFlag flag)
+        {
+            if (widget == null) return;
+            if (flag == null || flag.Object == null || !flag.Object.IsValid)
+            {
+                widget.SetStatus(team, FlagState.AtBase, string.Empty, 0f, strings);
+                return;
+            }
+
+            string carrierName = string.Empty;
+            if (flag.State == FlagState.Carried && NetworkPlayer.TryGetPlayer(flag.CarrierId, out var carrier))
+            {
+                carrierName = carrier.DisplayName;
+            }
+
+            float dropDelay = flag.Settings != null && flag.Settings.flagDroppedReturnDelay > 0f
+                ? flag.Settings.flagDroppedReturnDelay
+                : 10f;
+            float progress = flag.State == FlagState.Dropped
+                ? Mathf.Clamp01(flag.GetRemainingReturnTime() / dropDelay)
+                : 0f;
+
+            widget.SetStatus(team, flag.State, carrierName, progress, strings);
+        }
+
+        private void UpdateOffscreenArrows(NetworkPlayer localPlayer)
+        {
+            Camera cam = Camera.main;
+            bool hideAll = localPlayer == null || localPlayer.IsDead || cam == null;
+            if (boundMatch != null && boundMatch.State == MatchState.Ended) hideAll = true;
+
+            if (blueOffscreenArrow != null)
+            {
+                if (hideAll || boundBlueFlag == null) blueOffscreenArrow.gameObject.SetActive(false);
+                else blueOffscreenArrow.UpdateIndicator(boundBlueFlag.transform.position + Vector3.up * 1.2f, cam, safeAreaRect, Team.TeamA);
+            }
+
+            if (orangeOffscreenArrow != null)
+            {
+                if (hideAll || boundOrangeFlag == null) orangeOffscreenArrow.gameObject.SetActive(false);
+                else orangeOffscreenArrow.UpdateIndicator(boundOrangeFlag.transform.position + Vector3.up * 1.2f, cam, safeAreaRect, Team.TeamB);
+            }
+        }
+
+        private void UpdateContextPrompt()
+        {
+            if (contextPromptRoot == null) return;
+            string prompt = HudEvents.GetTopPrompt();
+            bool visible = !string.IsNullOrEmpty(prompt);
+            if (contextPromptRoot.activeSelf != visible) contextPromptRoot.SetActive(visible);
+            if (visible && contextPromptText != null && contextPromptText.text != prompt)
+            {
+                contextPromptText.text = prompt;
+            }
+        }
+
+        private void HandleScoreChanged(int teamAScore, int teamBScore)
+        {
+            RefreshScoreTexts(teamAScore, teamBScore);
+
+            Team? scorerTeam = null;
+            if (teamAScore > lastBlueScore) scorerTeam = Team.TeamA;
+            else if (teamBScore > lastOrangeScore) scorerTeam = Team.TeamB;
+
+            lastBlueScore = teamAScore;
+            lastOrangeScore = teamBScore;
+
+            if (scorerTeam.HasValue)
+            {
+                Team team = scorerTeam.Value;
+                if (team == Team.TeamA && blueScoreText != null)
+                    UITween.ScaleTo(this, ref bluePopTween, blueScoreText.rectTransform, Vector3.one * 1.45f, Vector3.one, 0.35f, overshoot: true);
+                else if (team == Team.TeamB && orangeScoreText != null)
+                    UITween.ScaleTo(this, ref orangePopTween, orangeScoreText.rectTransform, Vector3.one * 1.45f, Vector3.one, 0.35f, overshoot: true);
+
+                Color col = theme != null ? theme.GetTeamColor(team) : Color.white;
+                Sprite shape = theme != null ? theme.GetTeamShapeSprite(team) : null;
+                string teamName = strings != null ? strings.GetTeamName(team) : team.ToString();
+                string msg = strings != null ? string.Format(strings.teamCapturedFormat, teamName) : $"{teamName} CAPTURED!";
+
+                if (eventBanner != null) eventBanner.Show(msg, col, shape);
+                if (captureConfetti != null) captureConfetti.Play(col);
+                UISoundEffects.PlayCapture();
+            }
+        }
+
+        private void HandleFlagStateChanged(NetworkFlag flag, FlagState prev, FlagState next)
+        {
+            if (flag == null || theme == null || boundMatch != null && boundMatch.State == MatchState.Ended) return;
+
+            if (next == FlagState.Carried && prev != FlagState.Carried)
+            {
+                Team stealingTeam = flag.Team == Team.TeamA ? Team.TeamB : Team.TeamA;
+                string stealingName = strings != null ? strings.GetTeamName(stealingTeam) : stealingTeam.ToString();
+                string msg = strings != null ? string.Format(strings.teamTookFlagFormat, stealingName) : $"{stealingName} TOOK THE FLAG!";
+                if (eventBanner != null) eventBanner.Show(msg, theme.GetTeamColor(stealingTeam), theme.GetTeamShapeSprite(stealingTeam));
+                UISoundEffects.PlayFlagAlert();
+            }
+            else if (prev == FlagState.Carried && next == FlagState.Dropped)
+            {
+                string msg = strings != null ? strings.flagDroppedBanner : "FLAG DROPPED!";
+                if (eventBanner != null) eventBanner.Show(msg, theme.GetTeamColor(flag.Team), theme.GetTeamShapeSprite(flag.Team));
+                UISoundEffects.PlayFlagAlert();
+            }
+            else if (prev == FlagState.Dropped && next == FlagState.AtBase)
+            {
+                string msg = strings != null ? strings.flagReturnedBanner : "FLAG RETURNED!";
+                if (eventBanner != null) eventBanner.Show(msg, theme.GetTeamColor(flag.Team), theme.GetTeamShapeSprite(flag.Team));
+                UISoundEffects.PlayFlagAlert();
+            }
+        }
+
+        private void HandleMatchEnded(Team winningTeam)
+        {
+            if (eventBanner == null || theme == null) return;
+
+            NetworkPlayer local = NetworkPlayer.LocalHumanPlayer;
+            Team myTeam = local != null ? local.PlayerTeam : Team.None;
+
+            string title;
+            Color bg;
+            if (winningTeam == Team.None)
+            {
+                title = strings != null ? strings.drawTitle : "DRAW";
+                bg = theme.panelLight;
+            }
+            else if (myTeam == winningTeam)
+            {
+                title = strings != null ? strings.victoryTitle : "VICTORY";
+                bg = theme.success;
+            }
+            else
+            {
+                title = strings != null ? strings.defeatTitle : "DEFEAT";
+                bg = theme.danger;
+            }
+
+            eventBanner.Show(title, bg, winningTeam != Team.None ? theme.GetTeamShapeSprite(winningTeam) : null);
+        }
+
+        private void HandleMatchRestarted(int round)
+        {
+            lastBlueScore = 0;
+            lastOrangeScore = 0;
+            RefreshScoreTexts(0, 0);
+        }
+
+        private void RefreshScoreTexts(int teamA, int teamB)
+        {
+            if (blueScoreText != null) blueScoreText.text = teamA.ToString();
+            if (orangeScoreText != null) orangeScoreText.text = teamB.ToString();
+        }
+
+        private void HandleToastRequested(string message)
+        {
+            if (hudToast != null) hudToast.Show(message);
+        }
+
+        private static void HandlePauseClicked()
+        {
+            var cam = FindAnyObjectByType<ThirdPersonCamera>();
+            if (cam != null)
+            {
+                Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
+            }
+        }
+    }
+}

@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 8b (UI Build — Step 1 of 6 COMPLETE; next: Step 2 In-Game HUD). Generated TMP Essential Resources, 3 TMP SDF font assets + 0.2 outline materials, 15 UI sprites, `UITheme.asset`, `UIStrings.asset`, and all 16 `Prefabs/UI/*.prefab` components cleanly in Unity `6000.3.29f1` and verified via preview scene (`0` errors).
-- Done: Phases 0–7.2 verified; Phase 8b Step 1 (UITheme, UIStrings, UITween, SafeAreaFitter, 13 widgets, 16 UI prefabs, fonts, sprites, `docs/ASSETS.md`).
-- Next up: Phase 8b Step 2 — Build the In-Game HUD (score, timer, flag status icons, off-screen arrows, health bar, weapon/ammo, kill feed, capture banners, carrier glow, hit/kill markers) per `docs/design/UI_DESIGN.md`.
+- Phase: 8b (UI Build — Step 2 of 6: In-Game HUD) CODE COMPLETE (`0` C# errors across `84` project scripts via Roslyn check). Pending: run `Flag Bandits -> Setup In-Game HUD (Phase 8b Step 2)` in Unity `6000.3.29f1` to build `GameHUD.prefab` and install it in `Map_RuinedTown.unity`, then test in Play Mode before moving to Step 3 (Mobile Controls).
+- Done: Phases 0–7.2 verified; Phase 8b Step 1 (16 core UI prefabs + TMP fonts + sprites); Phase 8b Step 2 code (`HudEvents`, `GameHudUI`, `HudHealthWeaponBar`, `HudFeedbackOverlay`, `HudKillFeed`, `UIConfettiBurst`, `UISoundEffects`, `CrosshairUI` kill marker + ding, attributed damage/kill RPCs, context prompt routing, `GameHudSetup`).
+- Next up: Run `Flag Bandits -> Setup In-Game HUD (Phase 8b Step 2)` in Unity `6000.3.29f1` and Play Mode test `Map_RuinedTown.unity`, then Phase 8b Step 3 (Mobile Controls).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Task: Implement Phase 8b Step 2 — In-Game HUD (replacing temporary `CtfDebugHud` and placeholder `OnGUI` health/weapon bars) from `docs/design/UI_DESIGN.md` using `Prefabs/UI/` and `UITheme.asset`.
+- Task: Run `Flag Bandits -> Setup In-Game HUD (Phase 8b Step 2)` in Unity `6000.3.29f1`, verify live HUD in Play Mode (`Map_RuinedTown.unity`), then start Phase 8b Step 3 (Mobile Touch Controls).
 - Tool: Antigravity → Flash, Medium effort (FAST per AGENTS.md).
 
 ## Open Questions
@@ -52,6 +52,18 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-20 | Phase 8b (step 2 of 6) — In-Game HUD & Combat Feedback | Author: Akshay | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
+- Done:
+  1. Added `HudEvents.cs`, `UISoundEffects.cs`, `UIConfettiBurst.cs`, plus screen-edge sprites (`Vignette`, `DamageArc`, `Confetti`) in `UITheme.cs` / `UIArtGenerator.cs`.
+  2. Added `GameHudUI.cs` (score, timer, `UIFlagStatusIcon` pair, offscreen flag arrows, top capture/flag `UIBanner` + confetti + audio, context prompt, `UIToast`, pause button), `HudHealthWeaponBar.cs` (danger red `< 30%`, weapon/ammo/grenade display, desktop slot hints dimmed when carrying), `HudFeedbackOverlay.cs` (enemy-team carrier border glow + home banner + base arrow, low-health vignette pulse, red directional damage arc), and `HudKillFeed.cs` (pooled `UIKillFeedItem` list).
+  3. Extended `CrosshairUI.cs` with red `X` kill marker + `"ding"` audio and safe shared-canvas ownership (`ownsCanvas`).
+  4. Added networked `PlayerName` (`NetworkPlayer` / `NetworkBot`), `RPC_ReceiveAttributedDamage` + `RPC_BroadcastKill` (`NetworkHealth` / `NetworkShooter` / `NetworkGrenade` / `NetworkMortar`), prompt reporting (`NetworkDoor` / `NetworkPickup` / `NetworkMortar` / `PlayerMovement`), toast routing (`WeaponLoadout`), and automatic `OnGUI` suppression on legacy debug overlays while `HudEvents.IsGameHudActive` is true.
+  5. Created `GameHudSetup.cs` (`Flag Bandits -> Setup In-Game HUD (Phase 8b Step 2)`) and wired `RuinedTownBlockoutBuilder.cs` to preserve `GameHUD.prefab` in `Map_RuinedTown.unity`.
+  6. Verified scratch Roslyn build across all `84` project scripts (`0 Error(s)`).
+  7. Visual polish pass after screenshot check: enclosed bottom health + weapon/nades in a stylized Brawl Stars / Overwatch-inspired layout with real `game-icons.net` CC BY 3.0 weapon silhouettes (`Icon_Pistol`, `Icon_Rifle`, `Icon_Shotgun`, `Icon_Melee`, `Icon_Grenade` credited in `docs/ASSETS.md`), interactive `UIWeaponSlotCard` dock (`1.12x` active gold pop + flag padlock overlay), white damage-trail ghost health bar, heart throb `< 30%`, impact shake, segmented ticks + gloss sheen, arcade score wings with comic outlines/drop shadows, `PauseBars` icon, elliptical `Vignette.png`, and `CrosshairUI.TriggerFireBloom()`.
+- Files changed: Assets/_Project/Scripts/UI/{HudEvents,UISoundEffects,UITheme,CrosshairUI,CtfDebugHud}.cs, Assets/_Project/Scripts/UI/Components/{UIBanner,UIConfettiBurst}.cs, Assets/_Project/Scripts/UI/HUD/*.cs, Assets/_Project/Scripts/Network/{NetworkPlayer,NetworkHealth,NetworkShooter,NetworkBootstrap}.cs, Assets/_Project/Scripts/Bots/NetworkBot.cs, Assets/_Project/Scripts/Combat/{WeaponLoadout,NetworkGrenade}.cs, Assets/_Project/Scripts/Gameplay/{NetworkDoor,NetworkPickup,NetworkMortar}.cs, Assets/_Project/Scripts/Player/PlayerMovement.cs, Assets/_Project/Scripts/Editor/{UIArtGenerator,UISetup,GameHudSetup,RuinedTownBlockoutBuilder}.cs, docs/PROGRESS.md
+- Bugs/Notes: Run `Flag Bandits -> Setup In-Game HUD (Phase 8b Step 2)` in Unity `6000.3.29f1` (let Unity recompile first so Fusion's ILWeaver weaves `NetworkPlayer.PlayerName` and the new `NetworkHealth` RPCs), then press Play in `Map_RuinedTown.unity` to verify live HUD, kill feed, hit/kill markers, carrier glow, and capture confetti. 3D Team B capsules/flags remain Red until confirmed to switch to Orange (`#FF8A1F`).
 
 ### 2026-12-20 | Phase 8b (step 1 of 6) — UITheme, OFL Fonts, Tweens & Core Prefab Generator (+ 7.2 Verified) | Author: Akshay | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
 - Done:

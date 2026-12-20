@@ -18,7 +18,11 @@ namespace FlagBandits.UI
         [SerializeField] private Image[] hitMarkerBars;
 
         private GameObject canvasObj;
+        private bool ownsCanvas;
         private Coroutine hitMarkerCoroutine;
+        private float currentBloom;
+
+        private const float BaseReticleOffset = 11f;
 
         private void Awake()
         {
@@ -31,7 +35,7 @@ namespace FlagBandits.UI
 
             if (theme == null)
             {
-                theme = Resources.Load<UITheme>("UITheme");
+                theme = UITheme.LoadFallback();
             }
 
             EnsureCrosshairHierarchy();
@@ -42,6 +46,7 @@ namespace FlagBandits.UI
             Canvas canvas = Object.FindAnyObjectByType<Canvas>();
             if (canvas == null)
             {
+                ownsCanvas = true;
                 canvasObj = new GameObject("HUDCanvas");
                 canvas = canvasObj.AddComponent<Canvas>();
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -49,13 +54,14 @@ namespace FlagBandits.UI
 
                 CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
                 scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                scaler.referenceResolution = new Vector2(1920, 1080);
-                scaler.matchWidthOrHeight = 0.5f;
+                scaler.referenceResolution = theme != null ? theme.referenceResolution : new Vector2(1920, 1080);
+                scaler.matchWidthOrHeight = theme != null ? theme.canvasMatchWidthOrHeight : 0.5f;
 
                 canvasObj.AddComponent<GraphicRaycaster>();
             }
             else
             {
+                ownsCanvas = false;
                 canvasObj = canvas.gameObject;
             }
 
@@ -75,16 +81,22 @@ namespace FlagBandits.UI
                 // Center dot
                 centerDot = CreateImage(crosshairRoot, "CenterDot", new Vector2(4f, 4f), Vector2.zero, crosshairCol);
 
-                // 4 Reticle bars (+)
+                // 4 Reticle bars (+) with crisp dark outline shadow
                 reticleBars = new Image[4];
                 float barLength = 10f;
-                float barThickness = 2.5f;
+                float barThickness = 3f;
                 float gap = 6f;
 
                 reticleBars[0] = CreateImage(crosshairRoot, "TopBar", new Vector2(barThickness, barLength), new Vector2(0f, gap + barLength * 0.5f), crosshairCol);
                 reticleBars[1] = CreateImage(crosshairRoot, "BottomBar", new Vector2(barThickness, barLength), new Vector2(0f, -(gap + barLength * 0.5f)), crosshairCol);
                 reticleBars[2] = CreateImage(crosshairRoot, "LeftBar", new Vector2(barLength, barThickness), new Vector2(-(gap + barLength * 0.5f), 0f), crosshairCol);
                 reticleBars[3] = CreateImage(crosshairRoot, "RightBar", new Vector2(barLength, barThickness), new Vector2(gap + barLength * 0.5f, 0f), crosshairCol);
+                for (int i = 0; i < reticleBars.Length; i++)
+                {
+                    var outline = reticleBars[i].gameObject.AddComponent<Outline>();
+                    outline.effectColor = new Color(0f, 0f, 0f, 0.75f);
+                    outline.effectDistance = new Vector2(1.2f, -1.2f);
+                }
 
                 // 4 Hit marker diagonal bars (X)
                 hitMarkerBars = new Image[4];
@@ -125,49 +137,86 @@ namespace FlagBandits.UI
             return img;
         }
 
+        private void Update()
+        {
+            if (currentBloom <= 0.01f || reticleBars == null || reticleBars.Length < 4) return;
+            currentBloom = Mathf.MoveTowards(currentBloom, 0f, Time.unscaledDeltaTime * 38f);
+            float d = BaseReticleOffset + currentBloom;
+            if (reticleBars[0] != null) reticleBars[0].rectTransform.anchoredPosition = new Vector2(0f, d);
+            if (reticleBars[1] != null) reticleBars[1].rectTransform.anchoredPosition = new Vector2(0f, -d);
+            if (reticleBars[2] != null) reticleBars[2].rectTransform.anchoredPosition = new Vector2(-d, 0f);
+            if (reticleBars[3] != null) reticleBars[3].rectTransform.anchoredPosition = new Vector2(d, 0f);
+        }
+
+        public static void TriggerFireBloom(float kick = 7f)
+        {
+            if (Instance != null)
+            {
+                Instance.currentBloom = Mathf.Min(18f, Instance.currentBloom + kick);
+            }
+        }
+
         public static void TriggerHitMarker()
         {
             if (Instance != null)
             {
-                Instance.ShowHitMarker();
+                Instance.ShowMarker(isKill: false);
             }
         }
 
-        public void ShowHitMarker()
+        public static void TriggerKillMarker()
+        {
+            UISoundEffects.PlayKillDing();
+            if (Instance != null)
+            {
+                Instance.ShowMarker(isKill: true);
+            }
+        }
+
+        public void ShowHitMarker() => ShowMarker(isKill: false);
+
+        public void ShowMarker(bool isKill)
         {
             if (hitMarkerCoroutine != null)
             {
                 StopCoroutine(hitMarkerCoroutine);
             }
-            hitMarkerCoroutine = StartCoroutine(HitMarkerRoutine());
+            hitMarkerCoroutine = StartCoroutine(HitMarkerRoutine(isKill));
         }
 
-        private IEnumerator HitMarkerRoutine()
+        private IEnumerator HitMarkerRoutine(bool isKill)
         {
-            SetHitMarkerVisible(true);
-            yield return new WaitForSeconds(0.12f);
-            SetHitMarkerVisible(false);
+            SetHitMarkerVisual(true, isKill);
+            if (crosshairRoot != null) crosshairRoot.localScale = isKill ? Vector3.one * 1.25f : Vector3.one;
+            yield return new WaitForSeconds(isKill ? 0.22f : 0.12f);
+            SetHitMarkerVisual(false, false);
+            if (crosshairRoot != null) crosshairRoot.localScale = Vector3.one;
             hitMarkerCoroutine = null;
         }
 
-        private void SetHitMarkerVisible(bool visible)
+        private void SetHitMarkerVisible(bool visible) => SetHitMarkerVisual(visible, false);
+
+        private void SetHitMarkerVisual(bool visible, bool isKill)
         {
             if (hitMarkerBars == null) return;
-            Color markerColor = theme != null ? theme.hitMarkerColor : Color.white;
-            markerColor.a = visible ? 1f : 0f;
+            Color baseColor = isKill
+                ? (theme != null ? theme.killMarkerColor : new Color(1f, 0.3f, 0.37f, 1f))
+                : (theme != null ? theme.hitMarkerColor : Color.white);
+            baseColor.a = visible ? 1f : 0f;
 
             for (int i = 0; i < hitMarkerBars.Length; i++)
             {
                 if (hitMarkerBars[i] != null)
                 {
-                    hitMarkerBars[i].color = markerColor;
+                    hitMarkerBars[i].color = baseColor;
                 }
             }
         }
 
         private void OnDestroy()
         {
-            if (canvasObj != null)
+            if (Instance == this) Instance = null;
+            if (ownsCanvas && canvasObj != null)
             {
                 Destroy(canvasObj);
             }

@@ -54,6 +54,8 @@ MonoBehaviour:
   toastHoldSeconds: 2
   roundedPanelSprite: {fileID: 21300000, guid: d1549884e1881f44abd824605a655442, type: 3}
   roundedOutlineSprite: {fileID: 21300000, guid: e3fe5ca69782ac1449863f4bf907b9ec, type: 3}
+  pillSprite: {fileID: 21300000, guid: fcda446bfa5555c47a1d6f6e8195fe6a, type: 3}
+  pillOutlineSprite: {fileID: 21300000, guid: 97e6062756bfcc54d9e9b91a48abdb37, type: 3}
   circleSprite: {fileID: 21300000, guid: 50f6721b3b50c4149bad91a76d051048, type: 3}
   ringSprite: {fileID: 21300000, guid: a2650cd038c70a94c9a97f31874e2763, type: 3}
   diamondSprite: {fileID: 21300000, guid: 6bab45dbd059b3d4f9cf2f54e4184cd2, type: 3}
@@ -67,3 +69,14 @@ MonoBehaviour:
   copySprite: {fileID: 21300000, guid: a39de1e91011e0a488bff426043b0f34, type: 3}
   crownSprite: {fileID: 21300000, guid: 5fc7a88845cf6dd43a20e6d1df2efa66, type: 3}
   dropdownArrowSprite: {fileID: 21300000, guid: e7aa4b378b1f43347b9c261f9b43151a, type: 3}
+  vignetteSprite: {fileID: 21300000, guid: 3bc47105ff40d3e4cb2a61e1f11250a8, type: 3}
+  damageArcSprite: {fileID: 21300000, guid: 99fb6b1441760a340aa5eca723850f56, type: 3}
+  confettiSprite: {fileID: 21300000, guid: a5e025b630c31f44e9aed468ac41e3f3, type: 3}
+  heartSprite: {fileID: 21300000, guid: 416c3ea88d4444741af566b9889ddec2, type: 3}
+  pauseSprite: {fileID: 21300000, guid: 93a3e5dac44ac9849a9db0d85690bf35, type: 3}
+  glossStripSprite: {fileID: 21300000, guid: a96fc9643d90a6a41a3a6d581cd3dc6d, type: 3}
+  pistolSprite: {fileID: 21300000, guid: e55c3dc6b4f7bd641b9a5750cd548e0b, type: 3}
+  rifleSprite: {fileID: 21300000, guid: 20807880e22305d4c9bff4c8cb45029d, type: 3}
+  shotgunSprite: {fileID: 21300000, guid: c2ee43c0586139c488c018839bc2ec66, type: 3}
+  meleeSprite: {fileID: 21300000, guid: 37c20b402b2d6914c8ea5740f827289c, type: 3}
+  grenadeSprite: {fileID: 21300000, guid: 377cb40452ef5794583d2684a37906d2, type: 3}

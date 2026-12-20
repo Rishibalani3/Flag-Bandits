@@ -232,8 +232,8 @@ MonoBehaviour:
   background: {fileID: 6292871579982085236}
   shapeIcon: {fileID: 1782861091028189366}
   bannerText: {fileID: 2408951728097805201}
-  shownOffsetY: -88
-  hiddenOffsetY: 220
+  shownOffsetY: -20
+  hiddenOffsetY: 240
 --- !u!1 &7899070070721031099
 GameObject:
   m_ObjectHideFlags: 0

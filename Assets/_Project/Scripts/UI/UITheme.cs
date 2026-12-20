@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using FlagBandits.Combat;
 using FlagBandits.Gameplay;
 
 namespace FlagBandits.UI
@@ -75,6 +76,8 @@ namespace FlagBandits.UI
         [Header("Shared UI Sprites")]
         public Sprite roundedPanelSprite;
         public Sprite roundedOutlineSprite;
+        public Sprite pillSprite;
+        public Sprite pillOutlineSprite;
         public Sprite circleSprite;
         public Sprite ringSprite;
         public Sprite diamondSprite;
@@ -88,6 +91,19 @@ namespace FlagBandits.UI
         public Sprite copySprite;
         public Sprite crownSprite;
         public Sprite dropdownArrowSprite;
+        public Sprite vignetteSprite;
+        public Sprite damageArcSprite;
+        public Sprite confettiSprite;
+        public Sprite heartSprite;
+        public Sprite pauseSprite;
+        public Sprite glossStripSprite;
+
+        [Header("Weapon Silhouettes (game-icons.net CC BY 3.0)")]
+        public Sprite pistolSprite;
+        public Sprite rifleSprite;
+        public Sprite shotgunSprite;
+        public Sprite meleeSprite;
+        public Sprite grenadeSprite;
 
         /// <summary>
         /// Fallback lookup when a component is created dynamically without a serialized UITheme reference.
@@ -118,6 +134,17 @@ namespace FlagBandits.UI
                 case Team.TeamA: return diamondSprite;
                 case Team.TeamB: return triangleSprite;
                 default: return circleSprite;
+            }
+        }
+
+        public Sprite GetWeaponSprite(WeaponType type)
+        {
+            switch (type)
+            {
+                case WeaponType.Rifle: return rifleSprite;
+                case WeaponType.Shotgun: return shotgunSprite;
+                case WeaponType.Melee: return meleeSprite;
+                default: return pistolSprite;
             }
         }
 

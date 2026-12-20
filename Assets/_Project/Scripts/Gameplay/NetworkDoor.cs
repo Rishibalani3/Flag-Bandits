@@ -169,6 +169,7 @@ namespace FlagBandits.Gameplay
 
             ApplyDoorPhysicsAndVisual(immediate: false);
             HandleLocalInteractionAndPrompt();
+            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 15);
         }
 
         public float GetRemainingStateTime()
@@ -429,8 +430,14 @@ namespace FlagBandits.Gameplay
             StateTimer = TickTimer.CreateFromSeconds(Runner, LockDuration);
         }
 
+        private void OnDisable()
+        {
+            FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
+        }
+
         private void OnGUI()
         {
+            if (FlagBandits.UI.HudEvents.IsGameHudActive) return;
             if (!isLocalPromptActive || string.IsNullOrEmpty(localPromptText)) return;
 
             var style = new GUIStyle(GUI.skin.box)

@@ -21,9 +21,13 @@ namespace FlagBandits.Network
         public event System.Action<float, float> OnHealthChanged;   // current, max
         public event System.Action<Vector3> OnDeath;                // death position
         public event System.Action OnRespawned;
+        public event System.Action<Vector3, float> OnLocalDamagedFrom;
 
         public float MaxHealth => settings != null ? settings.maxHealth : 100f;
         public float RespawnDelay => settings != null ? settings.respawnDelay : 3f;
+        public string LastAttackerName { get; private set; }
+        public string LastAttackerWeapon { get; private set; }
+        public Gameplay.Team LastAttackerTeam { get; private set; }
 
         private NetworkPlayer networkPlayer;
 
@@ -91,25 +95,63 @@ namespace FlagBandits.Network
         /// Called by the VICTIM'S client to apply validated damage.
         /// Only the State Authority (owner) can modify [Networked] state.
         /// </summary>
-        public void ApplyDamage(float amount)
+        public void ApplyDamage(
+            float amount,
+            Vector3 shooterPos = default,
+            Gameplay.Team attackerTeam = Gameplay.Team.None,
+            NetworkId attackerId = default,
+            string weaponLabel = null)
         {
             if (!HasStateAuthority) return;
             if (IsDead) return;
             if (settings != null && settings.isInvulnerable) return;
+
+            string killerName = ResolveAttackerName(attackerId, attackerTeam);
+            string weaponName = string.IsNullOrEmpty(weaponLabel) ? "Weapon" : weaponLabel;
+            LastAttackerTeam = attackerTeam;
+            LastAttackerName = killerName;
+            LastAttackerWeapon = weaponName;
+
+            if (shooterPos != default)
+            {
+                OnLocalDamagedFrom?.Invoke(shooterPos, amount);
+            }
 
             CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
 
             if (CurrentHealth <= 0f)
             {
                 IsDead = true;
+                if (Object != null && Object.IsValid && Runner != null && Runner.IsRunning)
+                {
+                    Gameplay.Team victimTeam = networkPlayer != null ? networkPlayer.PlayerTeam : Gameplay.Team.None;
+                    string victimName = networkPlayer != null ? networkPlayer.DisplayName : gameObject.name;
+                    RPC_BroadcastKill(attackerId, attackerTeam, killerName, weaponName, Object.Id, victimTeam, victimName);
+                }
             }
+        }
+
+        private string ResolveAttackerName(NetworkId attackerId, Gameplay.Team attackerTeam)
+        {
+            if (attackerId.IsValid && NetworkPlayer.TryGetPlayer(attackerId, out var attacker) && attacker != null)
+            {
+                return attacker.DisplayName;
+            }
+            if (attackerTeam == Gameplay.Team.None) return "Self";
+            return attackerTeam == Gameplay.Team.TeamA ? "Blue" : "Orange";
         }
 
         /// <summary>
         /// Called on the victim's client when receiving a damage RPC from a shooter.
         /// Validates the hit before applying damage.
         /// </summary>
-        public void ValidateAndApplyDamage(float damage, Vector3 shooterPos, float maxRange)
+        public void ValidateAndApplyDamage(
+            float damage,
+            Vector3 shooterPos,
+            float maxRange,
+            Gameplay.Team attackerTeam = Gameplay.Team.None,
+            NetworkId attackerId = default,
+            string weaponLabel = null)
         {
             if (!HasStateAuthority) return;
             if (IsDead) return;
@@ -130,7 +172,7 @@ namespace FlagBandits.Network
                 // For MVP, just apply the damage. Stricter validation in Phase 9.
             }
 
-            ApplyDamage(damage);
+            ApplyDamage(damage, shooterPos, attackerTeam, attackerId, weaponLabel);
         }
 
         /// <summary>
@@ -140,6 +182,9 @@ namespace FlagBandits.Network
         {
             if (!HasStateAuthority) return;
 
+            LastAttackerName = null;
+            LastAttackerWeapon = null;
+            LastAttackerTeam = Gameplay.Team.None;
             CurrentHealth = MaxHealth;
             IsDead = false;
         }
@@ -159,7 +204,53 @@ namespace FlagBandits.Network
         public void RPC_ReceiveDamage(float damage, Vector3 shooterPos, float maxRange, Gameplay.Team attackerTeam)
         {
             if (IsFriendlyFire(attackerTeam)) return;
-            ValidateAndApplyDamage(damage, shooterPos, maxRange);
+            ValidateAndApplyDamage(damage, shooterPos, maxRange, attackerTeam);
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        public void RPC_ReceiveAttributedDamage(
+            float damage,
+            Vector3 shooterPos,
+            float maxRange,
+            Gameplay.Team attackerTeam,
+            NetworkId attackerId,
+            NetworkString<_16> weaponLabel)
+        {
+            if (IsFriendlyFire(attackerTeam)) return;
+            ValidateAndApplyDamage(damage, shooterPos, maxRange, attackerTeam, attackerId, weaponLabel.ToString());
+        }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+        private void RPC_BroadcastKill(
+            NetworkId killerId,
+            Gameplay.Team killerTeam,
+            NetworkString<_16> killerName,
+            NetworkString<_16> weaponName,
+            NetworkId victimId,
+            Gameplay.Team victimTeam,
+            NetworkString<_16> victimName)
+        {
+            FlagBandits.UI.HudEvents.NotifyKill(new FlagBandits.UI.KillEventInfo
+            {
+                KillerRawId = (int)killerId.Raw,
+                KillerTeam = killerTeam,
+                KillerName = killerName.ToString(),
+                WeaponName = weaponName.ToString(),
+                VictimRawId = (int)victimId.Raw,
+                VictimTeam = victimTeam,
+                VictimName = victimName.ToString()
+            });
+
+            NetworkPlayer local = NetworkPlayer.LocalHumanPlayer;
+            if (killerId.IsValid
+                && local != null
+                && local.Object != null
+                && local.Object.IsValid
+                && local.Object.Id == killerId
+                && victimId != killerId)
+            {
+                FlagBandits.UI.CrosshairUI.TriggerKillMarker();
+            }
         }
     }
 }

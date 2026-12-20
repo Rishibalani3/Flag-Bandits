@@ -144,6 +144,7 @@ namespace FlagBandits.Gameplay
 
             UpdateVisualState();
             CheckLocalPlayerProximity();
+            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 10);
         }
 
         public float GetRemainingRespawnTime()
@@ -423,8 +424,14 @@ namespace FlagBandits.Gameplay
             sphere.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
+        private void OnDisable()
+        {
+            FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
+        }
+
         private void OnGUI()
         {
+            if (FlagBandits.UI.HudEvents.IsGameHudActive) return;
             if (!isLocalPromptActive || string.IsNullOrEmpty(localPromptText)) return;
 
             var style = new GUIStyle(GUI.skin.box)

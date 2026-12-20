@@ -184,6 +184,7 @@ namespace FlagBandits.Combat
             if (isCarryingFlag && slotIndex != SlotPistol)
             {
                 flagLockWarningTimer = 1.25f;
+                FlagBandits.UI.HudEvents.ShowToast("CARRYING FLAG: PISTOL ONLY");
                 if (activeSlot != SlotPistol)
                 {
                     activeSlot = SlotPistol;
@@ -215,6 +216,7 @@ namespace FlagBandits.Combat
             if (isCarryingFlag)
             {
                 flagLockWarningTimer = 1.25f;
+                FlagBandits.UI.HudEvents.ShowToast("CARRYING FLAG: PISTOL ONLY");
                 return;
             }
 
@@ -311,6 +313,7 @@ namespace FlagBandits.Combat
         {
             pickupToastText = message;
             pickupToastTimer = 1.6f;
+            FlagBandits.UI.HudEvents.ShowToast(message);
         }
 
         public bool AddGrenades(int amount)
@@ -327,6 +330,7 @@ namespace FlagBandits.Combat
             if (isCarryingFlag)
             {
                 flagLockWarningTimer = 1.25f;
+                FlagBandits.UI.HudEvents.ShowToast("CARRYING FLAG: PISTOL ONLY");
                 return;
             }
 
@@ -468,7 +472,7 @@ namespace FlagBandits.Combat
 
         private void OnGUI()
         {
-            if (!showWeaponHud) return;
+            if (FlagBandits.UI.HudEvents.IsGameHudActive || !showWeaponHud) return;
             if (networkShooter != null && networkShooter.Object != null && networkShooter.Object.IsValid && !networkShooter.HasStateAuthority) return;
             if (networkHealth != null && networkHealth.IsDead) return;
 
