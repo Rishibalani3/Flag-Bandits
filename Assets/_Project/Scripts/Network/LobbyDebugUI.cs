@@ -14,6 +14,7 @@ namespace FlagBandits.Network
         private string nameInput = string.Empty;
         private string codeInput = string.Empty;
         private bool initializedName = false;
+        private Vector2 lobbyScroll;
 
         private void OnGUI()
         {
@@ -35,8 +36,8 @@ namespace FlagBandits.Network
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = Color.white;
 
-            float panelW = Mathf.Min(760f, Screen.width - 40f);
-            float panelH = Mathf.Min(560f, Screen.height - 40f);
+            float panelW = Mathf.Min(780f, Screen.width - 32f);
+            float panelH = Mathf.Min(650f, Screen.height - 24f);
             var rect = new Rect((Screen.width - panelW) * 0.5f, (Screen.height - panelH) * 0.5f, panelW, panelH);
 
             GUILayout.BeginArea(rect, GUI.skin.box);
@@ -172,6 +173,9 @@ namespace FlagBandits.Network
 
             GUILayout.Space(8);
 
+            // Scrollable lobby body so private settings and Start Match stay accessible on small viewports.
+            lobbyScroll = GUILayout.BeginScrollView(lobbyScroll);
+
             // Team Columns
             GUILayout.BeginHorizontal();
             DrawTeamColumn(room, Team.TeamA, "BLUE ◆", "#2D8CFF");
@@ -193,6 +197,8 @@ namespace FlagBandits.Network
                 GUILayout.Space(12);
                 DrawPrivateActions(room, runner, isHost, rich);
             }
+
+            GUILayout.EndScrollView();
         }
 
         private void DrawTeamColumn(NetworkRoomState room, Team team, string header, string hexColor)
@@ -211,6 +217,23 @@ namespace FlagBandits.Network
                 GUILayout.Label($"{readyTag} {kvp.Value.PlayerName}{hostTag}", rich);
             }
 
+            if (room.BotsEnabled)
+            {
+                if (room.Mode == RoomMode.PrivateRoom)
+                {
+                    int botCount = (team == Team.TeamA) ? room.BotsTeamA : room.BotsTeamB;
+                    for (int i = 0; i < botCount; i++)
+                    {
+                        count++;
+                        GUILayout.Label($"<color=#3DDC84>✓</color> <color=#b8c0e0>[BOT] Bot {i + 1}</color>", rich);
+                    }
+                }
+                else
+                {
+                    GUILayout.Label("<color=#b8c0e0><i>+ Bot auto-fill (even teams)</i></color>", rich);
+                }
+            }
+
             if (count == 0)
             {
                 GUILayout.Label("<color=#b8c0e0>(empty)</color>", rich);
@@ -227,6 +250,8 @@ namespace FlagBandits.Network
             int caps = room.CapturesToWin;
             int teamSize = room.TeamSize;
             bool bots = room.BotsEnabled;
+            int botsA = room.BotsTeamA;
+            int botsB = room.BotsTeamB;
             int mapIdx = room.MapIndex;
             string mapName = room.Settings != null ? room.Settings.GetMapLabel(mapIdx) : "Ruined Town";
 
@@ -245,32 +270,88 @@ namespace FlagBandits.Network
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"Time: {timeMin} min", GUILayout.Width(120));
-            if (isHost && GUILayout.Button("-", GUILayout.Width(32))) { timeMin--; changed = true; }
-            if (isHost && GUILayout.Button("+", GUILayout.Width(32))) { timeMin++; changed = true; }
-
+            DrawIntStepper($"Time: {timeMin} min", ref timeMin, isHost, ref changed, 120);
             GUILayout.Space(20);
-            GUILayout.Label($"Captures: {caps}", GUILayout.Width(100));
-            if (isHost && GUILayout.Button("-", GUILayout.Width(32))) { caps--; changed = true; }
-            if (isHost && GUILayout.Button("+", GUILayout.Width(32))) { caps++; changed = true; }
+            DrawIntStepper($"Captures: {caps}", ref caps, isHost, ref changed, 100);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"Team Size: {teamSize}", GUILayout.Width(120));
-            if (isHost && GUILayout.Button("-", GUILayout.Width(32))) { teamSize--; changed = true; }
-            if (isHost && GUILayout.Button("+", GUILayout.Width(32))) { teamSize++; changed = true; }
-
+            DrawIntStepper($"Team Size: {teamSize}", ref teamSize, isHost, ref changed, 120);
             GUILayout.Space(20);
             GUILayout.Label($"Bots: {(bots ? "ON" : "OFF")}", GUILayout.Width(80));
-            if (isHost && GUILayout.Button("Toggle", GUILayout.Width(70))) { bots = !bots; changed = true; }
+            if (isHost && GUILayout.Button("Toggle", GUILayout.Width(70)))
+            {
+                bots = !bots;
+                if (bots && botsA == 0 && botsB == 0)
+                {
+                    int perTeam = room.Settings != null ? Mathf.Max(0, room.Settings.defaultPrivateBotsPerTeam) : 1;
+                    botsA = Mathf.Min(perTeam, room.GetMaxBotsForTeam(Team.TeamA));
+                    botsB = Mathf.Min(perTeam, room.GetMaxBotsForTeam(Team.TeamB));
+                }
+                changed = true;
+            }
             GUILayout.EndHorizontal();
+
+            if (bots)
+            {
+                int maxA = room.GetMaxBotsForTeam(Team.TeamA);
+                int maxB = room.GetMaxBotsForTeam(Team.TeamB);
+                int totalBots = botsA + botsB;
+                int maxTotal = maxA + maxB;
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"Total Bots: {totalBots}/{maxTotal}", GUILayout.Width(120));
+                if (isHost)
+                {
+                    GUI.enabled = totalBots > 0;
+                    if (GUILayout.Button("-", GUILayout.Width(32)))
+                    {
+                        if (botsB >= botsA && botsB > 0) botsB--;
+                        else if (botsA > 0) botsA--;
+                        changed = true;
+                    }
+                    GUI.enabled = totalBots < maxTotal;
+                    if (GUILayout.Button("+", GUILayout.Width(32)))
+                    {
+                        bool canA = botsA < maxA;
+                        bool canB = botsB < maxB;
+                        if (canA && (!canB || botsA <= botsB)) botsA++;
+                        else if (canB) botsB++;
+                        changed = true;
+                    }
+                    GUI.enabled = true;
+                }
+                GUILayout.EndHorizontal();
+
+                GUILayout.BeginHorizontal();
+                DrawIntStepper($"Blue Bots: {botsA}/{maxA}", ref botsA, isHost, ref changed, 130, 0, maxA);
+                GUILayout.Space(12);
+                DrawIntStepper($"Red Bots: {botsB}/{maxB}", ref botsB, isHost, ref changed, 130, 0, maxB);
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                GUILayout.Label("<color=#b8c0e0>Bots disabled (humans only)</color>", rich);
+            }
 
             if (changed && isHost)
             {
-                room.RequestUpdateSettings(timeMin, caps, teamSize, bots, mapIdx);
+                room.RequestUpdateSettings(timeMin, caps, teamSize, bots, botsA, botsB, mapIdx);
             }
 
             GUILayout.EndVertical();
+        }
+
+        private static void DrawIntStepper(string label, ref int value, bool editable, ref bool changed, int labelWidth, int? min = null, int? max = null)
+        {
+            GUILayout.Label(label, GUILayout.Width(labelWidth));
+            if (!editable) return;
+            bool prevEnabled = GUI.enabled;
+            GUI.enabled = prevEnabled && (!min.HasValue || value > min.Value);
+            if (GUILayout.Button("-", GUILayout.Width(32))) { value--; changed = true; }
+            GUI.enabled = prevEnabled && (!max.HasValue || value < max.Value);
+            if (GUILayout.Button("+", GUILayout.Width(32))) { value++; changed = true; }
+            GUI.enabled = prevEnabled;
         }
 
         private void DrawPrivateActions(NetworkRoomState room, NetworkRunner runner, bool isHost, GUIStyle rich)

@@ -24,11 +24,14 @@ namespace FlagBandits.Network
         public int ScoreToWin;
         public int TeamSize;
         public bool BotsEnabled;
+        public int BotsTeamA;
+        public int BotsTeamB;
         public int MapIndex;
         public string RoomCode;
         public RoomMode Mode;
 
         public int MaxPlayers => TeamSize * 2;
+        public int TotalBots => BotsEnabled ? (BotsTeamA + BotsTeamB) : 0;
     }
 
     /// <summary>

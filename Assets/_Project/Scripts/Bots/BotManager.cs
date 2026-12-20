@@ -33,6 +33,9 @@ namespace FlagBandits.Bots
             ? RoomLaunchContext.ActiveConfig.TeamSize
             : DefaultMaxTeamSize;
 
+        private bool UseExplicitPrivateBotCounts => RoomLaunchContext.HasActiveSession
+            && RoomLaunchContext.ActiveConfig.Mode == RoomMode.PrivateRoom;
+
         public void Initialize(NetworkRunner activeRunner, NetworkObject prefab, BotSettings botSettings)
         {
             runner = activeRunner;
@@ -85,9 +88,26 @@ namespace FlagBandits.Bots
                 humanWaitTime = 0f;
             }
 
+            GetWantedBotCounts(humansA, humansB, out int wantedA, out int wantedB);
+            if (BalanceTeam(Team.TeamA, wantedA, botsA)) return;
+            BalanceTeam(Team.TeamB, wantedB, botsB);
+        }
+
+        private void GetWantedBotCounts(int humansA, int humansB, out int wantedA, out int wantedB)
+        {
+            if (UseExplicitPrivateBotCounts)
+            {
+                // Private Rooms respect the host's per-team bot settings, capped by available team slots.
+                var cfg = RoomLaunchContext.ActiveConfig;
+                wantedA = Mathf.Clamp(cfg.BotsTeamA, 0, Mathf.Max(0, MaxTeamSize - humansA));
+                wantedB = Mathf.Clamp(cfg.BotsTeamB, 0, Mathf.Max(0, MaxTeamSize - humansB));
+                return;
+            }
+
+            // Quick Play (and playing the map directly) evens out both teams.
             int teamSize = Mathf.Min(MaxTeamSize, Mathf.Max(humansA, humansB, settings.minPlayersPerTeam));
-            if (BalanceTeam(Team.TeamA, Mathf.Max(0, teamSize - humansA), botsA)) return;
-            BalanceTeam(Team.TeamB, Mathf.Max(0, teamSize - humansB), botsB);
+            wantedA = Mathf.Max(0, teamSize - humansA);
+            wantedB = Mathf.Max(0, teamSize - humansB);
         }
 
         private bool BalanceTeam(Team team, int wanted, int current)

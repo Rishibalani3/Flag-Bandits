@@ -25,6 +25,8 @@ namespace FlagBandits.Network
         [Networked] public int CapturesToWin { get; set; }
         [Networked] public int TeamSize { get; set; }
         [Networked] public NetworkBool BotsEnabled { get; set; }
+        [Networked] public int BotsTeamA { get; set; }
+        [Networked] public int BotsTeamB { get; set; }
         [Networked] public int MapIndex { get; set; }
         [Networked] public TickTimer QuickPlayStartTimer { get; set; }
 
@@ -55,6 +57,17 @@ namespace FlagBandits.Network
             CapturesToWin = settings != null ? settings.defaultCapturesToWin : 3;
             TeamSize = settings != null ? settings.defaultTeamSize : 5;
             BotsEnabled = settings != null ? settings.defaultBotsEnabled : true;
+            if (mode == RoomMode.PrivateRoom)
+            {
+                int perTeam = settings != null ? Mathf.Max(0, settings.defaultPrivateBotsPerTeam) : 1;
+                BotsTeamA = Mathf.Min(perTeam, TeamSize);
+                BotsTeamB = Mathf.Min(perTeam, TeamSize);
+            }
+            else
+            {
+                BotsTeamA = 0;
+                BotsTeamB = 0;
+            }
             MapIndex = 0;
 
             if (mode == RoomMode.QuickPlay)
@@ -129,16 +142,27 @@ namespace FlagBandits.Network
 
         public MatchConfig BuildMatchConfig()
         {
+            bool useExplicitBots = Mode == RoomMode.PrivateRoom && BotsEnabled;
             return new MatchConfig
             {
                 MatchDurationSeconds = Mathf.Max(60, MatchTimeMinutes * 60),
                 ScoreToWin = Mathf.Max(1, CapturesToWin),
                 TeamSize = Mathf.Clamp(TeamSize, 2, 5),
                 BotsEnabled = BotsEnabled,
+                BotsTeamA = useExplicitBots ? Mathf.Max(0, BotsTeamA) : 0,
+                BotsTeamB = useExplicitBots ? Mathf.Max(0, BotsTeamB) : 0,
                 MapIndex = MapIndex,
                 RoomCode = RoomCode.ToString(),
                 Mode = Mode
             };
+        }
+
+        public int GetMaxBotsForTeam(Team team)
+        {
+            if (Object == null || !Object.IsValid) return 0;
+            GetTeamCounts(out int teamA, out int teamB);
+            int humans = (team == Team.TeamA) ? teamA : teamB;
+            return Mathf.Max(0, TeamSize - humans);
         }
 
         public int GetPlayerCount()
@@ -236,10 +260,10 @@ namespace FlagBandits.Network
             RPC_SwapTeam(Runner.LocalPlayer);
         }
 
-        public void RequestUpdateSettings(int timeMinutes, int capturesToWin, int teamSize, bool botsEnabled, int mapIndex)
+        public void RequestUpdateSettings(int timeMinutes, int capturesToWin, int teamSize, bool botsEnabled, int botsTeamA, int botsTeamB, int mapIndex)
         {
             if (Object == null || !Object.IsValid) return;
-            RPC_UpdateSettings(timeMinutes, capturesToWin, teamSize, botsEnabled, mapIndex);
+            RPC_UpdateSettings(timeMinutes, capturesToWin, teamSize, botsEnabled, botsTeamA, botsTeamB, mapIndex);
         }
 
         public void RequestStartMatch()
@@ -271,6 +295,7 @@ namespace FlagBandits.Network
                 IsHost = (player == Runner.LocalPlayer)
             });
 
+            ClampBotCounts();
             OnLobbyChanged?.Invoke();
         }
 
@@ -299,11 +324,12 @@ namespace FlagBandits.Network
 
             info.AssignedTeam = targetTeam;
             Players.Set(player, info);
+            ClampBotCounts();
             OnLobbyChanged?.Invoke();
         }
 
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
-        private void RPC_UpdateSettings(int timeMinutes, int capturesToWin, int teamSize, NetworkBool botsEnabled, int mapIndex, RpcInfo rpcInfo = default)
+        private void RPC_UpdateSettings(int timeMinutes, int capturesToWin, int teamSize, NetworkBool botsEnabled, int botsTeamA, int botsTeamB, int mapIndex, RpcInfo rpcInfo = default)
         {
             if (!HasStateAuthority || MatchStarted) return;
 
@@ -330,6 +356,9 @@ namespace FlagBandits.Network
             }
 
             BotsEnabled = botsEnabled;
+            BotsTeamA = botsTeamA;
+            BotsTeamB = botsTeamB;
+            ClampBotCounts();
             OnLobbyChanged?.Invoke();
         }
 
@@ -374,7 +403,7 @@ namespace FlagBandits.Network
                 return;
             }
 
-            Debug.Log($"[NetworkRoomState] Starting match on '{sceneName}' (Mode: {Mode}, Code: {RoomCode}, Time: {MatchTimeMinutes}m, Captures: {CapturesToWin}, TeamSize: {TeamSize}, Bots: {BotsEnabled})");
+            Debug.Log($"[NetworkRoomState] Starting match on '{sceneName}' (Mode: {Mode}, Code: {RoomCode}, Time: {MatchTimeMinutes}m, Captures: {CapturesToWin}, TeamSize: {TeamSize}, Bots: {BotsEnabled} [{BotsTeamA}v{BotsTeamB}])");
             Runner.LoadScene(SceneRef.FromIndex(buildIndex));
         }
 
@@ -418,6 +447,22 @@ namespace FlagBandits.Network
             {
                 Players.Remove(toRemove[i]);
             }
+
+            if (toRemove.Count > 0)
+            {
+                ClampBotCounts();
+            }
+        }
+
+        private void ClampBotCounts()
+        {
+            if (!HasStateAuthority || Mode != RoomMode.PrivateRoom) return;
+
+            GetTeamCounts(out int humansA, out int humansB);
+            int maxA = Mathf.Max(0, TeamSize - humansA);
+            int maxB = Mathf.Max(0, TeamSize - humansB);
+            BotsTeamA = Mathf.Clamp(BotsTeamA, 0, maxA);
+            BotsTeamB = Mathf.Clamp(BotsTeamB, 0, maxB);
         }
 
         private void RefreshHostFlag()

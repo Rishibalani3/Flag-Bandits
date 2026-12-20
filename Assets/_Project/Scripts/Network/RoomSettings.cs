@@ -42,6 +42,9 @@ namespace FlagBandits.Network
         public int defaultTeamSize = 5;
         public bool defaultBotsEnabled = true;
 
+        [Tooltip("Default bot count per team when creating a Private Room with bots enabled.")]
+        public int defaultPrivateBotsPerTeam = 1;
+
         [Header("Host Setting Bounds")]
         public int minMatchTimeMinutes = 2;
         public int maxMatchTimeMinutes = 15;
