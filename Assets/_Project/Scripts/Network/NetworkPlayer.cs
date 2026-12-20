@@ -20,12 +20,38 @@ namespace FlagBandits.Network
     {
         private static readonly List<NetworkPlayer> activePlayers = new List<NetworkPlayer>();
         public static IReadOnlyList<NetworkPlayer> ActivePlayers => activePlayers;
+        public static NetworkPlayer LocalHumanPlayer { get; private set; }
 
         [Networked] public Team PlayerTeam { get; set; }
+        [Networked] public NetworkString<_16> PlayerName { get; set; }
 
         public bool IsDead => networkHealth != null && (bool)networkHealth.IsDead;
         public bool IsCarryingFlag { get; private set; }
         public bool IsBot { get; private set; }
+        public float RespawnRemainingSeconds => respawnPending ? Mathf.Max(0f, respawnTimer) : 0f;
+
+        public string DisplayName
+        {
+            get
+            {
+                string net = PlayerName.ToString();
+                if (!string.IsNullOrEmpty(net)) return net;
+                if (IsBot)
+                {
+                    var bot = GetComponent<NetworkBot>();
+                    return bot != null ? $"Bot {bot.BotIndex + 1}" : "Bot";
+                }
+                return Object != null ? $"Player {Object.StateAuthority.PlayerId}" : "Player";
+            }
+        }
+
+        public void SetPlayerName(string displayName)
+        {
+            if (Object != null && Object.IsValid && HasStateAuthority && !string.IsNullOrEmpty(displayName))
+            {
+                PlayerName = displayName;
+            }
+        }
 
         /// <summary>Finds the human player owned by a client. Never returns a bot.</summary>
         public static bool TryGetPlayer(PlayerRef playerRef, out NetworkPlayer result)
@@ -154,6 +180,14 @@ namespace FlagBandits.Network
             }
 
             if (IsBot) return;
+
+            if (isLocal && HasStateAuthority && string.IsNullOrEmpty(PlayerName.ToString()))
+            {
+                string localName = !string.IsNullOrEmpty(RoomLaunchContext.LocalPlayerName)
+                    ? RoomLaunchContext.LocalPlayerName
+                    : $"Player {Runner.LocalPlayer.PlayerId}";
+                SetPlayerName(localName);
+            }
 
             if (isLocal)
             {
@@ -292,6 +326,7 @@ namespace FlagBandits.Network
 
         private void EnableLocalPlayer()
         {
+            LocalHumanPlayer = this;
             if (playerInput == null) playerInput = GetComponent<PlayerInput>();
             if (playerMovement == null) playerMovement = GetComponent<PlayerMovement>();
             if (playerShooter == null) playerShooter = GetComponent<PlayerShooter>();
@@ -342,6 +377,7 @@ namespace FlagBandits.Network
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            if (LocalHumanPlayer == this) LocalHumanPlayer = null;
             activePlayers.Remove(this);
             IsCarryingFlag = false;
             if (playerMovement != null) playerMovement.SetCarryingFlag(false);
@@ -532,7 +568,7 @@ namespace FlagBandits.Network
 
         private void OnGUI()
         {
-            if (IsBot || !HasStateAuthority) return;
+            if (IsBot || !HasStateAuthority || FlagBandits.UI.HudEvents.IsGameHudActive) return;
 
             float hp = networkHealth != null ? networkHealth.CurrentHealth : 100f;
             float maxHp = networkHealth != null ? networkHealth.MaxHealth : 100f;

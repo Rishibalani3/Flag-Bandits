@@ -672,13 +672,26 @@ namespace FlagBandits.Editor
 
         private static void BuildFlagStatusIconPrefab(UITheme theme, UIStrings strings)
         {
-            var root = new GameObject("FlagStatusIcon", typeof(RectTransform), typeof(UIFlagStatusIcon));
+            var root = new GameObject("FlagStatusIcon", typeof(RectTransform), typeof(Image), typeof(UIFlagStatusIcon));
             try
             {
                 var rt = root.GetComponent<RectTransform>();
-                rt.sizeDelta = new Vector2(280f, 100f);
+                rt.sizeDelta = new Vector2(264f, 56f);
 
-                var ringRt = CreateRect("CountdownRing", rt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(46f, 0f), new Vector2(78f, 78f));
+                var bg = root.GetComponent<Image>();
+                bg.sprite = theme.pillSprite;
+                bg.type = Image.Type.Sliced;
+                bg.color = new Color(theme.bg.r, theme.bg.g, theme.bg.b, 0.78f);
+                bg.raycastTarget = false;
+
+                var outlineRt = CreateRect("Outline", rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                var outline = outlineRt.gameObject.AddComponent<Image>();
+                outline.sprite = theme.pillOutlineSprite;
+                outline.type = Image.Type.Sliced;
+                outline.color = new Color(theme.panelLight.r, theme.panelLight.g, theme.panelLight.b, 0.85f);
+                outline.raycastTarget = false;
+
+                var ringRt = CreateRect("CountdownRing", rt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(32f, 0f), new Vector2(44f, 44f));
                 var ringImg = ringRt.gameObject.AddComponent<Image>();
                 ringImg.sprite = theme.ringSprite;
                 ringImg.type = Image.Type.Filled;
@@ -688,23 +701,26 @@ namespace FlagBandits.Editor
                 ringImg.raycastTarget = false;
                 ringRt.gameObject.SetActive(false);
 
-                var flagRt = CreateRect("FlagIcon", rt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(46f, 0f), new Vector2(48f, 48f));
+                var flagRt = CreateRect("FlagIcon", rt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(32f, 0f), new Vector2(32f, 32f));
                 var flagImg = flagRt.gameObject.AddComponent<Image>();
                 flagImg.sprite = theme.flagSprite;
                 flagImg.color = theme.teamBlue;
                 flagImg.raycastTarget = false;
 
-                var shapeRt = CreateRect("ShapeBadge", rt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(72f, -20f), new Vector2(28f, 28f));
+                var shapeRt = CreateRect("ShapeBadge", rt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(48f, -12f), new Vector2(20f, 20f));
                 var shapeImg = shapeRt.gameObject.AddComponent<Image>();
                 shapeImg.sprite = theme.diamondSprite;
                 shapeImg.color = theme.teamBlue;
                 shapeImg.raycastTarget = false;
 
                 var statusTxt = CreateTmpText("StatusText", rt, theme.bodyExtraBoldFont, theme.minFontSize, theme.text, TextAlignmentOptions.MidlineLeft, strings.flagAtBase, theme.bodyExtraBoldOutlineMaterial);
+                statusTxt.enableAutoSizing = true;
+                statusTxt.fontSizeMin = 24f;
+                statusTxt.fontSizeMax = theme.minFontSize;
                 statusTxt.rectTransform.anchorMin = Vector2.zero;
                 statusTxt.rectTransform.anchorMax = Vector2.one;
-                statusTxt.rectTransform.offsetMin = new Vector2(98f, 0f);
-                statusTxt.rectTransform.offsetMax = Vector2.zero;
+                statusTxt.rectTransform.offsetMin = new Vector2(68f, 0f);
+                statusTxt.rectTransform.offsetMax = new Vector2(-12f, 0f);
 
                 WireFields(root.GetComponent<UIFlagStatusIcon>(),
                     ("theme", theme), ("shapeBadge", shapeImg), ("flagIcon", flagImg),
@@ -724,7 +740,7 @@ namespace FlagBandits.Editor
                 rt.sizeDelta = new Vector2(560f, 56f);
 
                 var bg = root.GetComponent<Image>();
-                bg.sprite = theme.roundedPanelSprite;
+                bg.sprite = theme.pillSprite;
                 bg.type = Image.Type.Sliced;
                 bg.color = new Color(theme.bg.r, theme.bg.g, theme.bg.b, 0.72f);
 
@@ -761,21 +777,24 @@ namespace FlagBandits.Editor
             try
             {
                 var rt = root.GetComponent<RectTransform>();
-                rt.sizeDelta = new Vector2(110f, 110f);
+                rt.sizeDelta = new Vector2(116f, 116f);
 
-                var pivotRt = CreateRect("ArrowPivot", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(96f, 96f));
-                var arrowRt = CreateRect("ArrowImage", pivotRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 34f), new Vector2(36f, 36f));
+                var backingImg = CreateHudIcon("BackingCircle", rt, theme.circleSprite, new Color(theme.bg.r, theme.bg.g, theme.bg.b, 0.84f), 62f);
+                backingImg.rectTransform.anchoredPosition = new Vector2(0f, 6f);
+
+                var pivotRt = CreateRect("ArrowPivot", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 6f), new Vector2(104f, 104f));
+                var arrowRt = CreateRect("ArrowImage", pivotRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 44f), new Vector2(32f, 32f));
                 var arrowImg = arrowRt.gameObject.AddComponent<Image>();
                 arrowImg.sprite = theme.arrowSprite;
                 arrowImg.color = theme.teamBlue;
                 arrowImg.raycastTarget = false;
 
-                var shapeImg = CreateHudIcon("TeamShape", rt, theme.diamondSprite, theme.teamBlue, 40f);
-                shapeImg.rectTransform.anchoredPosition = new Vector2(0f, 4f);
+                var shapeImg = CreateHudIcon("TeamShape", rt, theme.diamondSprite, theme.teamBlue, 34f);
+                shapeImg.rectTransform.anchoredPosition = new Vector2(0f, 6f);
 
                 var distTxt = CreateTmpText("DistanceText", rt, theme.bodyExtraBoldFont, theme.minFontSize, theme.text, TextAlignmentOptions.Center, "24m", theme.bodyExtraBoldOutlineMaterial);
-                distTxt.rectTransform.anchoredPosition = new Vector2(0f, -34f);
-                distTxt.rectTransform.sizeDelta = new Vector2(110f, 40f);
+                distTxt.rectTransform.anchoredPosition = new Vector2(0f, -44f);
+                distTxt.rectTransform.sizeDelta = new Vector2(110f, 38f);
 
                 WireFields(root.GetComponent<UIOffscreenArrow>(),
                     ("theme", theme), ("arrowPivot", pivotRt), ("arrowImage", arrowImg),
@@ -824,7 +843,7 @@ namespace FlagBandits.Editor
         // Small Shared Helpers
         // ------------------------------------------------------------------
 
-        private static RectTransform CreateRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2 sizeDelta)
+        internal static RectTransform CreateRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2 sizeDelta)
         {
             var go = new GameObject(name, typeof(RectTransform));
             var rt = go.GetComponent<RectTransform>();
@@ -836,7 +855,7 @@ namespace FlagBandits.Editor
             return rt;
         }
 
-        private static void StretchFull(RectTransform rt, float padding)
+        internal static void StretchFull(RectTransform rt, float padding)
         {
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
@@ -844,7 +863,7 @@ namespace FlagBandits.Editor
             rt.offsetMax = new Vector2(-padding, -padding);
         }
 
-        private static void SetTopBox(RectTransform rt, float topInset, float height, float sidePadding)
+        internal static void SetTopBox(RectTransform rt, float topInset, float height, float sidePadding)
         {
             rt.anchorMin = new Vector2(0f, 1f);
             rt.anchorMax = new Vector2(1f, 1f);
@@ -853,7 +872,7 @@ namespace FlagBandits.Editor
             rt.offsetMax = new Vector2(-sidePadding, -topInset);
         }
 
-        private static TMP_Text CreateTmpText(string name, Transform parent, TMP_FontAsset font, float size, Color color, TextAlignmentOptions align, string text, Material materialOverride = null)
+        internal static TMP_Text CreateTmpText(string name, Transform parent, TMP_FontAsset font, float size, Color color, TextAlignmentOptions align, string text, Material materialOverride = null)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             var rt = go.GetComponent<RectTransform>();
@@ -870,7 +889,7 @@ namespace FlagBandits.Editor
             return tmp;
         }
 
-        private static Image CreateHudIcon(string name, Transform parent, Sprite sprite, Color color, float size)
+        internal static Image CreateHudIcon(string name, Transform parent, Sprite sprite, Color color, float size)
         {
             var rt = CreateRect(name, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size));
             var img = rt.gameObject.AddComponent<Image>();
@@ -880,7 +899,7 @@ namespace FlagBandits.Editor
             return img;
         }
 
-        private static T InstantiateChildWidget<T>(string prefabName, Transform parent, string overrideName) where T : Component
+        internal static T InstantiateChildWidget<T>(string prefabName, Transform parent, string overrideName) where T : Component
         {
             var src = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabFolder}/{prefabName}.prefab");
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(src, parent);
@@ -888,7 +907,7 @@ namespace FlagBandits.Editor
             return inst.GetComponent<T>();
         }
 
-        private static void WireFields(UnityEngine.Object target, params (string field, UnityEngine.Object value)[] bindings)
+        internal static void WireFields(UnityEngine.Object target, params (string field, UnityEngine.Object value)[] bindings)
         {
             var so = new SerializedObject(target);
             foreach (var (field, value) in bindings)
@@ -899,11 +918,12 @@ namespace FlagBandits.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void SavePrefab(GameObject root, string prefabName)
+        internal static GameObject SavePrefab(GameObject root, string prefabName)
         {
             string path = $"{PrefabFolder}/{prefabName}.prefab";
             var saved = PrefabUtility.SaveAsPrefabAsset(root, path);
             EditorUtility.SetDirty(saved);
+            return saved;
         }
     }
 }

@@ -30,6 +30,14 @@ namespace FlagBandits.Editor
             theme.roundedOutlineSprite = CreateSprite("RoundedOutline28", 128, 128, roundBorder,
                 (x, y, w, h) => AlphaRoundedOutline(x - w * 0.5f, y - h * 0.5f, w * 0.5f - 2f, h * 0.5f - 2f, radius, 6f));
 
+            const float pillRadius = 14f;
+            Vector4 pillBorder = new Vector4(16f, 16f, 16f, 16f);
+            theme.pillSprite = CreateSprite("PillRect14", 64, 64, pillBorder,
+                (x, y, w, h) => AlphaRoundedBox(x - w * 0.5f, y - h * 0.5f, w * 0.5f - 1f, h * 0.5f - 1f, pillRadius));
+
+            theme.pillOutlineSprite = CreateSprite("PillOutline14", 64, 64, pillBorder,
+                (x, y, w, h) => AlphaRoundedOutline(x - w * 0.5f, y - h * 0.5f, w * 0.5f - 1f, h * 0.5f - 1f, pillRadius, 3f));
+
             theme.circleSprite = CreateSprite("Circle", 128, 128, Vector4.zero,
                 (x, y, w, h) => AlphaAA(60f - new Vector2(x - w * 0.5f, y - h * 0.5f).magnitude));
 
@@ -132,6 +140,98 @@ namespace FlagBandits.Editor
                     float hole = AlphaAA(r - 14f);
                     return Mathf.Min(outer, hole);
                 });
+
+            theme.vignetteSprite = CreateSprite("Vignette", 256, 256, new Vector4(64f, 64f, 64f, 64f),
+                (x, y, w, h) =>
+                {
+                    float nx = (x / w) * 2f - 1f;
+                    float ny = (y / h) * 2f - 1f;
+                    float edge = Mathf.Sqrt(nx * nx * 0.72f + ny * ny * 0.85f);
+                    return Mathf.Pow(Mathf.InverseLerp(0.62f, 1.08f, edge), 1.8f);
+                });
+
+            theme.damageArcSprite = CreateSprite("DamageArc", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float r = p.magnitude;
+                    float ring = Mathf.Min(AlphaAA(60f - r), AlphaAA(r - 36f));
+                    float angle = Mathf.Abs(Mathf.Atan2(p.x, p.y) * Mathf.Rad2Deg);
+                    float cone = AlphaAA(34f - angle) / 4f;
+                    return Mathf.Min(ring, cone);
+                });
+
+            theme.confettiSprite = CreateSprite("Confetti", 32, 32, Vector4.zero,
+                (x, y, w, h) => AlphaRoundedBox(x - w * 0.5f, y - h * 0.5f, 12f, 7f, 2f));
+
+            theme.heartSprite = CreateSprite("Heart", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    // Stylized symmetric cartoony heart SDF
+                    float px = Mathf.Abs((x - w * 0.5f) / 42f);
+                    float py = (y - h * 0.5f + 16f) / 42f;
+                    float sdf;
+                    if (py + px > 1f)
+                    {
+                        float d = new Vector2(px - 0.25f, py - 0.75f).magnitude - 0.35355f;
+                        sdf = d;
+                    }
+                    else
+                    {
+                        float d1 = new Vector2(px, py - 1f).sqrMagnitude;
+                        float t = 0.5f * Mathf.Max(px + py, 0f);
+                        float d2 = new Vector2(px - t, py - t).sqrMagnitude;
+                        sdf = Mathf.Sqrt(Mathf.Min(d1, d2)) * Mathf.Sign(px - py);
+                    }
+                    return AlphaAA(-sdf * 42f);
+                });
+
+            theme.pauseSprite = CreateSprite("PauseBars", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float left = AlphaRoundedBox(p.x + 18f, p.y, 10f, 34f, 5f);
+                    float right = AlphaRoundedBox(p.x - 18f, p.y, 10f, 34f, 5f);
+                    return Mathf.Max(left, right);
+                });
+
+            theme.glossStripSprite = CreateSprite("GlossStrip", 64, 64, new Vector4(16f, 16f, 16f, 16f),
+                (x, y, w, h) =>
+                {
+                    float shape = AlphaRoundedBox(x - w * 0.5f, y - h * 0.5f, w * 0.5f - 2f, h * 0.5f - 2f, 14f);
+                    float grad = Mathf.InverseLerp(0.15f, 1f, y / h);
+                    return shape * grad;
+                });
+
+            ImportWeaponIcons(theme);
+        }
+
+        private static void ImportWeaponIcons(FlagBandits.UI.UITheme theme)
+        {
+            const string weaponsFolder = SpriteFolder + "/Weapons";
+            theme.pistolSprite = LoadAndConfigureSprite($"{weaponsFolder}/Icon_Pistol.png");
+            theme.rifleSprite = LoadAndConfigureSprite($"{weaponsFolder}/Icon_Rifle.png");
+            theme.shotgunSprite = LoadAndConfigureSprite($"{weaponsFolder}/Icon_Shotgun.png");
+            theme.meleeSprite = LoadAndConfigureSprite($"{weaponsFolder}/Icon_Melee.png");
+            theme.grenadeSprite = LoadAndConfigureSprite($"{weaponsFolder}/Icon_Grenade.png");
+        }
+
+        private static Sprite LoadAndConfigureSprite(string path)
+        {
+            if (!File.Exists(path)) return null;
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null && importer.textureType != TextureImporterType.Sprite)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spritePixelsPerUnit = 100f;
+                importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.alphaIsTransparency = true;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
         public static void GenerateAllFonts(FlagBandits.UI.UITheme theme)

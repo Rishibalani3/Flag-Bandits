@@ -76,6 +76,7 @@ namespace FlagBandits.Player
         {
             DetachFromLadder(0f);
             isOperatingMortar = false;
+            FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
             moveAction?.Disable();
             jumpAction?.Disable();
             sprintAction?.Disable();
@@ -155,6 +156,7 @@ namespace FlagBandits.Player
 
             if (isOperatingMortar)
             {
+                FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
                 jumpRequested = false;
                 IsMoving = false;
                 CheckGrounded();
@@ -164,6 +166,7 @@ namespace FlagBandits.Player
 
             if (activeLadder != null)
             {
+                FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), "Climbing ladder", 5);
                 HandleLadderClimb(deltaTime);
                 return;
             }
@@ -172,6 +175,19 @@ namespace FlagBandits.Player
             Vector3 moveDirection = HandleMovement(deltaTime);
             HandleJumpAndGravity(deltaTime);
             TryAttachToLadder(moveDirection);
+
+            if (activeLadder != null)
+            {
+                FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), "Climbing ladder", 5);
+            }
+            else if (ladderDetachCooldown <= 0f && OverlapLadderTriggers(0.2f) > 0)
+            {
+                FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), "Climb ladder", 4);
+            }
+            else
+            {
+                FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
+            }
         }
 
         private void CheckFallReset()

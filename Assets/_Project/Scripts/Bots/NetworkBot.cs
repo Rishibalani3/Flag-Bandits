@@ -57,6 +57,10 @@ namespace FlagBandits.Bots
         public override void Spawned()
         {
             gameObject.name = $"Bot {BotIndex + 1} ({player.PlayerTeam})";
+            if (HasStateAuthority && player != null)
+            {
+                player.SetPlayerName($"Bot {BotIndex + 1}");
+            }
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)

@@ -294,7 +294,10 @@ namespace FlagBandits.Combat
 
                     if (victimNetHealth != null)
                     {
-                        victimNetHealth.RPC_ReceiveDamage(damage, center, radius + 1.5f, isSelf ? Team.None : ThrowerTeam);
+                        NetworkId attackerId = ThrowerPlayer != PlayerRef.None && NetworkPlayer.TryGetPlayer(ThrowerPlayer, out var thrower) && thrower.Object != null
+                            ? thrower.Object.Id
+                            : default;
+                        victimNetHealth.RPC_ReceiveAttributedDamage(damage, center, radius + 1.5f, isSelf ? Team.None : ThrowerTeam, attackerId, "Grenade");
                     }
                 }
                 else

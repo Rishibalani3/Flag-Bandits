@@ -270,6 +270,8 @@ namespace FlagBandits.Gameplay
                 SetLocalOverlaysVisible(false);
                 HandleLocalMountPrompt();
             }
+
+            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, isLocalOperating ? 30 : 20);
         }
 
         private void ResetForNewRound()
@@ -728,7 +730,10 @@ namespace FlagBandits.Gameplay
                     if (damage <= 0.1f) continue;
                     if (victimNetHealth != null)
                     {
-                        victimNetHealth.RPC_ReceiveDamage(damage, center, radius + 2.0f, isSelf ? Team.None : firingTeam);
+                        NetworkId attackerId = firingPlayer != PlayerRef.None && NetworkPlayer.TryGetPlayer(firingPlayer, out var operatorPlayer) && operatorPlayer.Object != null
+                            ? operatorPlayer.Object.Id
+                            : default;
+                        victimNetHealth.RPC_ReceiveAttributedDamage(damage, center, radius + 2.0f, isSelf ? Team.None : firingTeam, attackerId, "Mortar");
                     }
                 }
                 else
@@ -917,8 +922,14 @@ namespace FlagBandits.Gameplay
             else mat.color = col;
         }
 
+        private void OnDisable()
+        {
+            FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
+        }
+
         private void OnGUI()
         {
+            if (FlagBandits.UI.HudEvents.IsGameHudActive) return;
             if (!isLocalPromptActive || string.IsNullOrEmpty(localPromptText)) return;
 
             var style = new GUIStyle(GUI.skin.box)
