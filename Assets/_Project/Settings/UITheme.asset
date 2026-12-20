@@ -15,7 +15,9 @@ MonoBehaviour:
   bg: {r: 0.105882354, g: 0.12156863, b: 0.23137255, a: 1}
   panel: {r: 0.16470589, g: 0.18431373, b: 0.3529412, a: 1}
   panelLight: {r: 0.22745098, g: 0.2509804, b: 0.45882353, a: 1}
+  scrimColor: {r: 0, g: 0, b: 0, a: 0.6}
   accent: {r: 1, g: 0.7882353, b: 0.23529412, a: 1}
+  darkTextOnAccent: {r: 0.105882354, g: 0.12156863, b: 0.23137255, a: 1}
   text: {r: 1, g: 1, b: 1, a: 1}
   textDim: {r: 0.72156864, g: 0.7529412, b: 0.8784314, a: 1}
   success: {r: 0.23921569, g: 0.8627451, b: 0.5176471, a: 1}
@@ -25,3 +27,43 @@ MonoBehaviour:
   crosshairColor: {r: 1, g: 1, b: 1, a: 0.85}
   hitMarkerColor: {r: 1, g: 1, b: 1, a: 1}
   killMarkerColor: {r: 1, g: 0.3019608, b: 0.36862746, a: 1}
+  headingFont: {fileID: 11400000, guid: 4e3b43628e630344d9a20350f6dcbb1c, type: 2}
+  bodyFont: {fileID: 11400000, guid: 1657c4404b7d0474491d73f77b6fe4ff, type: 2}
+  bodyExtraBoldFont: {fileID: 11400000, guid: dbdcf03037d259d4f9da467acdeccdf7, type: 2}
+  headingOutlineMaterial: {fileID: 2100000, guid: 8c87d6a1bfb04ec4793e354ff8d1ead2, type: 2}
+  bodyOutlineMaterial: {fileID: 2100000, guid: 7eab01dd3c8afc748a77a3efa5abcb58, type: 2}
+  bodyExtraBoldOutlineMaterial: {fileID: 2100000, guid: 73929487f02afbc42ac6eabd34227f0a, type: 2}
+  inGameOutlineWidth: 0.2
+  outlineColor: {r: 0.050980393, g: 0.0627451, b: 0.13333334, a: 1}
+  referenceResolution: {x: 1920, y: 1080}
+  canvasMatchWidthOrHeight: 0.5
+  minTouchTarget: {x: 120, y: 120}
+  mainButtonSize: {x: 520, y: 160}
+  standardButtonSize: {x: 360, y: 120}
+  headingFontSize: 72
+  bodyFontSize: 40
+  minFontSize: 32
+  cornerRadius: 28
+  screenEdgePadding: 48
+  buttonPressScale: 0.92
+  buttonPressDuration: 0.08
+  panelPopStartScale: 0.8
+  panelPopDuration: 0.2
+  bannerSlideDuration: 0.22
+  bannerHoldSeconds: 2
+  toastHoldSeconds: 2
+  roundedPanelSprite: {fileID: 21300000, guid: d1549884e1881f44abd824605a655442, type: 3}
+  roundedOutlineSprite: {fileID: 21300000, guid: e3fe5ca69782ac1449863f4bf907b9ec, type: 3}
+  circleSprite: {fileID: 21300000, guid: 50f6721b3b50c4149bad91a76d051048, type: 3}
+  ringSprite: {fileID: 21300000, guid: a2650cd038c70a94c9a97f31874e2763, type: 3}
+  diamondSprite: {fileID: 21300000, guid: 6bab45dbd059b3d4f9cf2f54e4184cd2, type: 3}
+  triangleSprite: {fileID: 21300000, guid: 7cb29f4f5f215e748a6e52c613156c49, type: 3}
+  flagSprite: {fileID: 21300000, guid: 000fab87e7c18124fa16c46ba264358a, type: 3}
+  arrowSprite: {fileID: 21300000, guid: 2417a5dffad35424394fba252a2a60e8, type: 3}
+  checkSprite: {fileID: 21300000, guid: ca6d494bd575a02479fbfe8bcd6d76bf, type: 3}
+  crossSprite: {fileID: 21300000, guid: 0376446545949024b97978f92fed4027, type: 3}
+  gearSprite: {fileID: 21300000, guid: 11cd523d57b9609428b13d959bd69c81, type: 3}
+  lockSprite: {fileID: 21300000, guid: f122556df0c1fd244990b4b813325106, type: 3}
+  copySprite: {fileID: 21300000, guid: a39de1e91011e0a488bff426043b0f34, type: 3}
+  crownSprite: {fileID: 21300000, guid: 5fc7a88845cf6dd43a20e6d1df2efa66, type: 3}
+  dropdownArrowSprite: {fileID: 21300000, guid: e7aa4b378b1f43347b9c261f9b43151a, type: 3}

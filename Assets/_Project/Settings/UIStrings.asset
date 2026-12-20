@@ -1,0 +1,84 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4908c69e5f9e3774c98e5e324c1d10a7, type: 3}
+  m_Name: UIStrings
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.UI.UIStrings
+  gameTitle: FLAG BANDITS
+  versionLabel: v0.1
+  comingSoon: Coming soon
+  loadingLabel: Loading...
+  playButton: PLAY
+  privateRoomButton: PRIVATE ROOM
+  createRoomButton: CREATE ROOM
+  joinRoomButton: JOIN ROOM
+  joinButton: JOIN
+  readyButton: READY
+  unreadyButton: UNREADY
+  startButton: START
+  leaveButton: LEAVE
+  cancelButton: CANCEL
+  playAgainButton: PLAY AGAIN
+  menuButton: MENU
+  settingsButton: Settings
+  swapButton: Swap
+  copyButton: Copy
+  shareButton: Share
+  exitButton: EXIT
+  confirmButton: CONFIRM
+  shopLocked: Shop
+  passLocked: Pass
+  profileLocked: Profile
+  teamBlueName: BLUE
+  teamOrangeName: ORANGE
+  emptySlot: (empty)
+  botBadge: BOT
+  findingPlayersFormat: Finding players... {0}
+  roomCodePrefix: 'Room code:'
+  codeCopiedToast: Code copied
+  enterCodePrompt: Enter 5-letter room code
+  mapLabel: Map
+  mapRuinedTown: Ruined Town
+  timeLabel: Time
+  minutesSuffix: ' min'
+  capturesLabel: Captures
+  teamSizeLabel: Team size
+  botsLabel: Bots
+  totalBotsLabel: Total bots
+  blueBotsLabel: Blue bots
+  orangeBotsLabel: Orange bots
+  needThreePlayers: Need at least 3 players to start
+  flagAtBase: At base
+  flagTaken: Taken
+  flagDropped: Dropped
+  carrierBanner: "YOU HAVE THE FLAG \u2014 GET HOME!"
+  teamCapturedFormat: '{0} CAPTURED!'
+  teamTookFlagFormat: '{0} TOOK THE FLAG!'
+  flagDroppedBanner: FLAG DROPPED!
+  flagReturnedBanner: FLAG RETURNED!
+  baseRespawnLabel: Base
+  nearMidFormat: "{0} \u2014 near mid"
+  killedByFormat: Killed by {0} ({1})
+  victoryTitle: VICTORY
+  defeatTitle: DEFEAT
+  drawTitle: DRAW
+  mvpLabel: MVP
+  doubleCoinsAd: "2x COINS \u2014 Watch Ad"
+  controlsTab: Controls
+  audioTab: Audio
+  graphicsTab: Graphics
+  accountTab: Account
+  loadingTips:
+  - "Flag carriers are slow \u2014 escort them!"
+  - You can only use your pistol while carrying the enemy flag.
+  - Dropped flags return to base after 10 seconds.
+  - Lock side-lane doors to stall escaping flag carriers!
+  - Watch the 15m minimum range ring when aiming the Clock Tower mortar.

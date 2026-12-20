@@ -1,0 +1,301 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using UnityEngine;
+using UnityEditor;
+using TMPro;
+using UnityEngine.TextCore.LowLevel;
+
+namespace FlagBandits.Editor
+{
+    /// <summary>
+    /// Generates crisp 9-sliced cartoony UI PNG sprites (28px corner radius, team shapes, icons)
+    /// and TMP SDF Font Assets + 0.2 outlined in-game material presets from downloaded OFL TTFs.
+    /// </summary>
+    public static class UIArtGenerator
+    {
+        public const string SpriteFolder = "Assets/_Project/Sprites/UI";
+        public const string FontFolder = "Assets/_Project/Fonts";
+
+        public static void GenerateAllSprites(FlagBandits.UI.UITheme theme)
+        {
+            Directory.CreateDirectory(SpriteFolder);
+
+            float radius = theme != null ? theme.cornerRadius : 28f;
+            Vector4 roundBorder = new Vector4(radius + 6f, radius + 6f, radius + 6f, radius + 6f);
+
+            theme.roundedPanelSprite = CreateSprite("RoundedRect28", 128, 128, roundBorder,
+                (x, y, w, h) => AlphaRoundedBox(x - w * 0.5f, y - h * 0.5f, w * 0.5f - 2f, h * 0.5f - 2f, radius));
+
+            theme.roundedOutlineSprite = CreateSprite("RoundedOutline28", 128, 128, roundBorder,
+                (x, y, w, h) => AlphaRoundedOutline(x - w * 0.5f, y - h * 0.5f, w * 0.5f - 2f, h * 0.5f - 2f, radius, 6f));
+
+            theme.circleSprite = CreateSprite("Circle", 128, 128, Vector4.zero,
+                (x, y, w, h) => AlphaAA(60f - new Vector2(x - w * 0.5f, y - h * 0.5f).magnitude));
+
+            theme.ringSprite = CreateSprite("Ring", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    float r = new Vector2(x - w * 0.5f, y - h * 0.5f).magnitude;
+                    return Mathf.Min(AlphaAA(60f - r), AlphaAA(r - 44f));
+                });
+
+            theme.diamondSprite = CreateSprite("Diamond", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(Mathf.Abs(x - w * 0.5f), Mathf.Abs(y - h * 0.5f));
+                    float dist = (p.x + p.y) / 1.4142135f - 38f;
+                    return AlphaAA(-dist);
+                });
+
+            theme.triangleSprite = CreateSprite("Triangle", 128, 128, Vector4.zero,
+                (x, y, w, h) => AlphaTriangle(new Vector2(x - w * 0.5f, y - h * 0.5f + 6f), 46f));
+
+            theme.arrowSprite = CreateSprite("ArrowUp", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float head = AlphaTriangle(p - new Vector2(0f, 12f), 34f);
+                    float stem = AlphaRoundedBox(p.x, p.y + 22f, 11f, 24f, 4f);
+                    return Mathf.Max(head, stem);
+                });
+
+            theme.dropdownArrowSprite = CreateSprite("DropdownArrow", 64, 64, Vector4.zero,
+                (x, y, w, h) => AlphaTriangle(new Vector2(x - w * 0.5f, -(y - h * 0.5f) - 2f), 18f));
+
+            theme.checkSprite = CreateSprite("Check", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float s1 = AlphaCapsule(p, new Vector2(-34f, 0f), new Vector2(-8f, -26f), 8f);
+                    float s2 = AlphaCapsule(p, new Vector2(-8f, -26f), new Vector2(36f, 26f), 8f);
+                    return Mathf.Max(s1, s2);
+                });
+
+            theme.crossSprite = CreateSprite("Cross", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float s1 = AlphaCapsule(p, new Vector2(-28f, -28f), new Vector2(28f, 28f), 8f);
+                    float s2 = AlphaCapsule(p, new Vector2(-28f, 28f), new Vector2(28f, -28f), 8f);
+                    return Mathf.Max(s1, s2);
+                });
+
+            theme.flagSprite = CreateSprite("FlagIcon", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float pole = AlphaCapsule(p, new Vector2(-30f, -44f), new Vector2(-30f, 44f), 6f);
+                    float cloth = AlphaRoundedBox(p.x - 4f, p.y - 20f, 32f, 22f, 6f);
+                    return Mathf.Max(pole, cloth);
+                });
+
+            theme.crownSprite = CreateSprite("Crown", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float band = AlphaRoundedBox(p.x, p.y + 24f, 38f, 12f, 5f);
+                    float p1 = AlphaTriangle(new Vector2(p.x + 24f, p.y + 2f), 16f);
+                    float p2 = AlphaTriangle(new Vector2(p.x, p.y - 6f), 20f);
+                    float p3 = AlphaTriangle(new Vector2(p.x - 24f, p.y + 2f), 16f);
+                    return Mathf.Max(Mathf.Max(band, p2), Mathf.Max(p1, p3));
+                });
+
+            theme.lockSprite = CreateSprite("Lock", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float body = AlphaRoundedBox(p.x, p.y + 14f, 30f, 24f, 8f);
+                    Vector2 sp = p - new Vector2(0f, 14f);
+                    float ring = Mathf.Min(AlphaAA(24f - sp.magnitude), AlphaAA(sp.magnitude - 13f));
+                    float arch = sp.y >= 0f ? ring : 0f;
+                    return Mathf.Max(body, arch);
+                });
+
+            theme.copySprite = CreateSprite("Copy", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float front = AlphaRoundedBox(p.x - 10f, p.y + 10f, 22f, 26f, 6f);
+                    float back = AlphaRoundedOutline(p.x + 12f, p.y - 12f, 22f, 26f, 6f, 6f);
+                    return Mathf.Max(front, back);
+                });
+
+            theme.gearSprite = CreateSprite("Gear", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float r = p.magnitude;
+                    float angle = Mathf.Atan2(p.y, p.x);
+                    float tooth = Mathf.Cos(angle * 8f) * 6f;
+                    float outer = AlphaAA(38f + tooth - r);
+                    float hole = AlphaAA(r - 14f);
+                    return Mathf.Min(outer, hole);
+                });
+        }
+
+        public static void GenerateAllFonts(FlagBandits.UI.UITheme theme)
+        {
+            theme.headingFont = EnsureTmpFontAsset($"{FontFolder}/LilitaOne-Regular.ttf", "LilitaOne-Regular SDF");
+            theme.bodyFont = EnsureTmpFontAsset($"{FontFolder}/Nunito-Bold.ttf", "Nunito-Bold SDF");
+            theme.bodyExtraBoldFont = EnsureTmpFontAsset($"{FontFolder}/Nunito-ExtraBold.ttf", "Nunito-ExtraBold SDF");
+
+            float outlineWidth = theme != null ? theme.inGameOutlineWidth : 0.2f;
+            Color outlineCol = theme != null ? theme.outlineColor : new Color32(0x0D, 0x10, 0x22, 0xFF);
+
+            theme.headingOutlineMaterial = EnsureOutlineMaterial(theme.headingFont, "LilitaOne-Regular Outline", outlineWidth, outlineCol);
+            theme.bodyOutlineMaterial = EnsureOutlineMaterial(theme.bodyFont, "Nunito-Bold Outline", outlineWidth, outlineCol);
+            theme.bodyExtraBoldOutlineMaterial = EnsureOutlineMaterial(theme.bodyExtraBoldFont, "Nunito-ExtraBold Outline", outlineWidth, outlineCol);
+        }
+
+        private static TMP_FontAsset EnsureTmpFontAsset(string ttfPath, string assetName)
+        {
+            Font sourceFont = AssetDatabase.LoadAssetAtPath<Font>(ttfPath);
+            if (sourceFont == null)
+            {
+                Debug.LogError($"[UISetup] Missing font file at {ttfPath}");
+                return null;
+            }
+
+            string assetPath = $"{FontFolder}/{assetName}.asset";
+            TMP_FontAsset existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
+            if (existing != null) return existing;
+
+            FontEngine.InitializeFontEngine();
+            TMP_FontAsset created = TMP_FontAsset.CreateFontAsset(
+                sourceFont, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
+
+            if (created == null)
+            {
+                Debug.LogError($"[UISetup] TMP_FontAsset.CreateFontAsset failed for {ttfPath}");
+                return null;
+            }
+
+            created.name = assetName;
+            AssetDatabase.CreateAsset(created, assetPath);
+
+            if (created.atlasTextures != null && created.atlasTextures.Length > 0 && created.atlasTextures[0] != null)
+            {
+                created.atlasTextures[0].name = assetName + " Atlas";
+                AssetDatabase.AddObjectToAsset(created.atlasTextures[0], created);
+            }
+
+            if (created.material != null)
+            {
+                created.material.name = assetName + " Material";
+                AssetDatabase.AddObjectToAsset(created.material, created);
+            }
+
+            EditorUtility.SetDirty(created);
+            AssetDatabase.SaveAssets();
+            return created;
+        }
+
+        private static Material EnsureOutlineMaterial(TMP_FontAsset fontAsset, string materialName, float outlineWidth, Color outlineColor)
+        {
+            if (fontAsset == null || fontAsset.material == null) return null;
+
+            string matPath = $"{FontFolder}/{materialName}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(fontAsset.material) { name = materialName };
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else
+            {
+                mat.shader = fontAsset.material.shader;
+                mat.SetTexture(ShaderUtilities.ID_MainTex, fontAsset.atlasTexture);
+                if (fontAsset.material.HasProperty(ShaderUtilities.ID_GradientScale))
+                    mat.SetFloat(ShaderUtilities.ID_GradientScale, fontAsset.material.GetFloat(ShaderUtilities.ID_GradientScale));
+                if (fontAsset.material.HasProperty(ShaderUtilities.ID_TextureWidth))
+                    mat.SetFloat(ShaderUtilities.ID_TextureWidth, fontAsset.material.GetFloat(ShaderUtilities.ID_TextureWidth));
+                if (fontAsset.material.HasProperty(ShaderUtilities.ID_TextureHeight))
+                    mat.SetFloat(ShaderUtilities.ID_TextureHeight, fontAsset.material.GetFloat(ShaderUtilities.ID_TextureHeight));
+            }
+
+            mat.EnableKeyword(ShaderUtilities.Keyword_Outline);
+            mat.SetFloat(ShaderUtilities.ID_OutlineWidth, outlineWidth);
+            mat.SetColor(ShaderUtilities.ID_OutlineColor, outlineColor);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Sprite CreateSprite(string name, int width, int height, Vector4 border, Func<float, float, int, int, float> alphaEval)
+        {
+            string path = $"{SpriteFolder}/{name}.png";
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            var pixels = new Color32[width * height];
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float a = Mathf.Clamp01(alphaEval(x + 0.5f, y + 0.5f, width, height));
+                    byte alphaByte = (byte)Mathf.RoundToInt(a * 255f);
+                    pixels[y * width + x] = new Color32(255, 255, 255, alphaByte);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(tex);
+
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spritePixelsPerUnit = 100f;
+                importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.spriteBorder = border;
+                importer.alphaIsTransparency = true;
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        private static float AlphaAA(float signedInside) => Mathf.Clamp01(signedInside + 0.5f);
+
+        private static float AlphaRoundedBox(float px, float py, float halfW, float halfH, float radius)
+        {
+            float r = Mathf.Min(radius, Mathf.Min(halfW, halfH));
+            Vector2 d = new Vector2(Mathf.Abs(px) - (halfW - r), Mathf.Abs(py) - (halfH - r));
+            float sdf = new Vector2(Mathf.Max(d.x, 0f), Mathf.Max(d.y, 0f)).magnitude + Mathf.Min(Mathf.Max(d.x, d.y), 0f) - r;
+            return AlphaAA(-sdf);
+        }
+
+        private static float AlphaRoundedOutline(float px, float py, float halfW, float halfH, float radius, float stroke)
+        {
+            float r = Mathf.Min(radius, Mathf.Min(halfW, halfH));
+            Vector2 d = new Vector2(Mathf.Abs(px) - (halfW - r), Mathf.Abs(py) - (halfH - r));
+            float sdf = new Vector2(Mathf.Max(d.x, 0f), Mathf.Max(d.y, 0f)).magnitude + Mathf.Min(Mathf.Max(d.x, d.y), 0f) - r;
+            return Mathf.Min(AlphaAA(-sdf), AlphaAA(sdf + stroke));
+        }
+
+        private static float AlphaTriangle(Vector2 p, float size)
+        {
+            const float k = 1.7320508f; // sqrt(3)
+            Vector2 q = p / size;
+            q.x = Mathf.Abs(q.x) - 1f;
+            q.y = q.y + 1f / k;
+            if (q.x + k * q.y > 0f) q = new Vector2(q.x - k * q.y, -k * q.x - q.y) * 0.5f;
+            q.x -= Mathf.Clamp(q.x, -2f, 0f);
+            float sdf = -q.magnitude * Mathf.Sign(q.y) * size;
+            return AlphaAA(-sdf);
+        }
+
+        private static float AlphaCapsule(Vector2 p, Vector2 a, Vector2 b, float r)
+        {
+            Vector2 pa = p - a;
+            Vector2 ba = b - a;
+            float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Mathf.Max(0.0001f, Vector2.Dot(ba, ba)));
+            return AlphaAA(r - (pa - ba * h).magnitude);
+        }
+    }
+}
+#endif
