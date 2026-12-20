@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 8b (UI Build — Step 1 of 6: UITheme, Fonts & Core Prefabs) CODE COMPLETE (`0` C# compile errors via Roslyn check; Phase 7.2 verified by Akshay and `BotSettings.minPlayersPerTeam` restored to `1`). Pending: run Unity menu `Flag Bandits -> Setup UI Foundation (Phase 8b Step 1)` in Unity `6000.3.29f1` to generate TMP fonts, sprites, `UIStrings.asset`, and the 16 `Prefabs/UI/*.prefab` components, then preview & move to Step 2 (In-Game HUD).
-- Done: Phases 0–7.2 verified; `docs/ASSETS.md` + OFL fonts (`Lilita One`, `Nunito Bold/ExtraBold`), expanded `UITheme.cs`, `UIStrings.cs`, `UITween.cs`, `UIButtonFeedback.cs`, `SafeAreaFitter.cs`, 13 core widget scripts, and `UIArtGenerator.cs` / `UISetup.cs`.
-- Next up: Run `Flag Bandits -> Setup UI Foundation (Phase 8b Step 1)` + `Preview Core UI Prefabs (Temp Scene)` in Unity `6000.3.29f1`, then Phase 8b Step 2 (In-Game HUD).
+- Phase: 8b (UI Build — Step 1 of 6 COMPLETE; next: Step 2 In-Game HUD). Generated TMP Essential Resources, 3 TMP SDF font assets + 0.2 outline materials, 15 UI sprites, `UITheme.asset`, `UIStrings.asset`, and all 16 `Prefabs/UI/*.prefab` components cleanly in Unity `6000.3.29f1` and verified via preview scene (`0` errors).
+- Done: Phases 0–7.2 verified; Phase 8b Step 1 (UITheme, UIStrings, UITween, SafeAreaFitter, 13 widgets, 16 UI prefabs, fonts, sprites, `docs/ASSETS.md`).
+- Next up: Phase 8b Step 2 — Build the In-Game HUD (score, timer, flag status icons, off-screen arrows, health bar, weapon/ammo, kill feed, capture banners, carrier glow, hit/kill markers) per `docs/design/UI_DESIGN.md`.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Task: Run `Flag Bandits -> Setup UI Foundation (Phase 8b Step 1)` in Unity `6000.3.29f1` (imports TMP Essentials if needed, builds TMP Font Assets, UI sprites, `UIStrings.asset`, and 16 `Prefabs/UI/` assets), verify visually via `Preview Core UI Prefabs (Temp Scene)`, then implement Phase 8b Step 2 (In-Game HUD).
+- Task: Implement Phase 8b Step 2 — In-Game HUD (replacing temporary `CtfDebugHud` and placeholder `OnGUI` health/weapon bars) from `docs/design/UI_DESIGN.md` using `Prefabs/UI/` and `UITheme.asset`.
 - Tool: Antigravity → Flash, Medium effort (FAST per AGENTS.md).
 
 ## Open Questions
