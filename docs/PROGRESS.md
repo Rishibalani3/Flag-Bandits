@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 8b (UI Build — Step 2 of 6: In-Game HUD) CODE COMPLETE (`0` C# errors across `84` project scripts via Roslyn check). Pending: run `Flag Bandits -> Setup In-Game HUD (Phase 8b Step 2)` in Unity `6000.3.29f1` to build `GameHUD.prefab` and install it in `Map_RuinedTown.unity`, then test in Play Mode before moving to Step 3 (Mobile Controls).
-- Done: Phases 0–7.2 verified; Phase 8b Step 1 (16 core UI prefabs + TMP fonts + sprites); Phase 8b Step 2 code (`HudEvents`, `GameHudUI`, `HudHealthWeaponBar`, `HudFeedbackOverlay`, `HudKillFeed`, `UIConfettiBurst`, `UISoundEffects`, `CrosshairUI` kill marker + ding, attributed damage/kill RPCs, context prompt routing, `GameHudSetup`).
-- Next up: Run `Flag Bandits -> Setup In-Game HUD (Phase 8b Step 2)` in Unity `6000.3.29f1` and Play Mode test `Map_RuinedTown.unity`, then Phase 8b Step 3 (Mobile Controls).
+- Phase: 8b (UI Build — Step 2 of 6: In-Game HUD) COMPLETE & VERIFIED in Unity `6000.3.29f1` Play Mode (`0` runtime errors). Tested by Rishi.
+- Done: Phases 0–7.2 verified; Phase 8b Step 1 (16 core UI prefabs + TMP fonts + sprites); Phase 8b Step 2 (In-Game HUD built, installed in `Map_RuinedTown.unity`, polished, and Play Mode verified).
+- Next up: Phase 8b Step 3 of 6 — Mobile Touch Controls (floating joystick, aim/look drag, Fire/Jump/Reload/Grenade/Context buttons per `docs/design/UI_DESIGN.md`).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Task: Run `Flag Bandits -> Setup In-Game HUD (Phase 8b Step 2)` in Unity `6000.3.29f1`, verify live HUD in Play Mode (`Map_RuinedTown.unity`), then start Phase 8b Step 3 (Mobile Touch Controls).
+- Task: Phase 8b Step 3 of 6 — Build Mobile Touch Controls (`docs/design/UI_DESIGN.md` section 7).
 - Tool: Antigravity → Flash, Medium effort (FAST per AGENTS.md).
 
 ## Open Questions
@@ -52,6 +52,14 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-23 | Phase 8b (step 2 of 6) — Build, Polish & Play Mode Verification | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
+- Done:
+  1. Ran `Flag Bandits -> Setup In-Game HUD (Phase 8b Step 2)` in Unity `6000.3.29f1` to generate fonts, sprites, core UI prefabs, `GameHUD.prefab`, and install it in `Map_RuinedTown.unity`.
+  2. Fixed 3 layout overlaps caught in Play Mode screenshots and rebuilt `GameHUD.prefab`: lowered `EventBanner` (`shownOffsetY = -168`) below scoreboard/flag status pills, added `SeparateOverlappingArrows()` in `GameHudUI.cs` so Blue/Orange offscreen arrows spread cleanly, and raised `HealthShakeContainer` (`170 → 188`) to clear the popped active weapon card.
+  3. Verified live in Play Mode (`0` runtime errors, `compilationFailed: false`): scoreboard/timer/flag status pills, banner + confetti, kill feed, damage arc, low-HP vignette, respawn countdown, separated offscreen arrows, context prompt, and weapon dock. Tested by Rishi.
+- Files changed: Assets/_Project/Scripts/Editor/GameHudSetup.cs, Assets/_Project/Scripts/UI/HUD/GameHudUI.cs, Assets/_Project/Prefabs/UI/{GameHUD,CodeInput,Stepper}.prefab, Assets/_Project/Fonts/* SDF.asset, Assets/_Project/Scenes/Map_RuinedTown.unity, docs/PROGRESS.md
+- Bugs/Notes: Minor polish idea for later: dim/red the small heart badge circle while dead (`RESPAWN Xs`). Ready for Phase 8b Step 3 (Mobile Touch Controls).
 
 ### 2026-12-20 | Phase 8b (step 2 of 6) — In-Game HUD & Combat Feedback | Author: Akshay | Tool: Antigravity | Model: Gemini 4 Hydrogen (High)
 - Done:

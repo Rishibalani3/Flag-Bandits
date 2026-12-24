@@ -221,6 +221,41 @@ namespace FlagBandits.UI
                 if (hideAll || boundOrangeFlag == null) orangeOffscreenArrow.gameObject.SetActive(false);
                 else orangeOffscreenArrow.UpdateIndicator(boundOrangeFlag.transform.position + Vector3.up * 1.2f, cam, safeAreaRect, Team.TeamB);
             }
+
+            SeparateOverlappingArrows();
+        }
+
+        private void SeparateOverlappingArrows()
+        {
+            if (blueOffscreenArrow == null || orangeOffscreenArrow == null) return;
+            if (!blueOffscreenArrow.gameObject.activeSelf || !orangeOffscreenArrow.gameObject.activeSelf) return;
+
+            var blueRt = blueOffscreenArrow.transform as RectTransform;
+            var orangeRt = orangeOffscreenArrow.transform as RectTransform;
+            if (blueRt == null || orangeRt == null) return;
+
+            Vector2 delta = orangeRt.anchoredPosition - blueRt.anchoredPosition;
+            const float minSpacing = 112f;
+            if (delta.sqrMagnitude >= minSpacing * minSpacing) return;
+
+            Vector2 mid = (blueRt.anchoredPosition + orangeRt.anchoredPosition) * 0.5f;
+            float halfW = safeAreaRect != null ? Mathf.Max(120f, safeAreaRect.rect.width * 0.5f - 88f) : 800f;
+            float halfH = safeAreaRect != null ? Mathf.Max(120f, safeAreaRect.rect.height * 0.5f - 88f) : 400f;
+
+            // Spread vertically when near left/right edges, horizontally when near top/bottom edges.
+            bool nearVerticalEdge = Mathf.Abs(mid.x) > halfW * 0.8f;
+            if (nearVerticalEdge)
+            {
+                float sign = delta.y >= 0f ? 1f : -1f;
+                blueRt.anchoredPosition = new Vector2(mid.x, Mathf.Clamp(mid.y - sign * minSpacing * 0.5f, -halfH, halfH));
+                orangeRt.anchoredPosition = new Vector2(mid.x, Mathf.Clamp(mid.y + sign * minSpacing * 0.5f, -halfH, halfH));
+            }
+            else
+            {
+                float sign = delta.x >= 0f ? 1f : -1f;
+                blueRt.anchoredPosition = new Vector2(Mathf.Clamp(mid.x - sign * minSpacing * 0.5f, -halfW, halfW), mid.y);
+                orangeRt.anchoredPosition = new Vector2(Mathf.Clamp(mid.x + sign * minSpacing * 0.5f, -halfW, halfW), mid.y);
+            }
         }
 
         private void UpdateContextPrompt()

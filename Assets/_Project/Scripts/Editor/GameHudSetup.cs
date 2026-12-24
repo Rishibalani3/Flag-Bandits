@@ -117,6 +117,10 @@ namespace FlagBandits.Editor
 
                 // 8. Banners, Confetti & Toasts
                 var banner = UISetup.InstantiateChildWidget<UIBanner>("Banner", safe, "EventBanner");
+                var bannerSo = new SerializedObject(banner);
+                bannerSo.FindProperty("shownOffsetY").floatValue = -168f;
+                bannerSo.FindProperty("hiddenOffsetY").floatValue = 240f;
+                bannerSo.ApplyModifiedPropertiesWithoutUndo();
                 var confettiRt = UISetup.CreateRect("CaptureConfetti", banner.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(400f, 100f));
                 var confetti = confettiRt.gameObject.AddComponent<UIConfettiBurst>();
                 UISetup.WireFields(confetti, ("theme", theme));
@@ -288,12 +292,12 @@ namespace FlagBandits.Editor
 
         private static HudHealthWeaponBar BuildHeroHealthAndWeaponDock(RectTransform safe, UITheme theme, UIStrings strings)
         {
-            var root = UISetup.CreateRect("BottomHealthWeapon", safe, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(640f, 250f));
+            var root = UISetup.CreateRect("BottomHealthWeapon", safe, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(640f, 268f));
             root.pivot = new Vector2(0.5f, 0f);
             var bar = root.gameObject.AddComponent<HudHealthWeaponBar>();
 
             // Upper Row: Hero Health Shake Container + Heart Emblem + Team Shoulder Badge
-            var shakeRt = UISetup.CreateRect("HealthShakeContainer", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(18f, 170f), new Vector2(500f, 84f));
+            var shakeRt = UISetup.CreateRect("HealthShakeContainer", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(18f, 188f), new Vector2(500f, 84f));
 
             // Comic drop shadow + track pill
             var hpShadowRt = UISetup.CreateRect("Shadow", shakeRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -6f), new Vector2(452f, 52f));
