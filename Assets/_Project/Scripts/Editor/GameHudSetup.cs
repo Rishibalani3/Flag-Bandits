@@ -42,7 +42,13 @@ namespace FlagBandits.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[GameHudSetup] Phase 8b Step 2 complete: stylized GameHUD.prefab built and installed in Map_RuinedTown.unity.");
+            Debug.Log("[GameHudSetup] Phase 8b Step 2/3 complete: GameHUD.prefab (with Mobile Controls) built and installed in Map_RuinedTown.unity.");
+        }
+
+        [MenuItem("Flag Bandits/Setup Mobile Controls (Phase 8b Step 3)")]
+        public static void SetupMobileControls()
+        {
+            SetupInGameHud();
         }
 
         public static void EnsureGameHudInCurrentScene()
@@ -81,6 +87,9 @@ namespace FlagBandits.Editor
                 // 2. SafeArea root (Screen edge padding from UITheme)
                 var safe = UISetup.CreateRect("SafeArea", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 safe.gameObject.AddComponent<SafeAreaFitter>().Configure(theme, true);
+
+                // 2b. Mobile Touch Controls (Phase 8b Step 3) — placed first so HUD buttons take priority
+                BuildMobileControls(safe, theme, strings);
 
                 // 3. Top-left Kill Feed
                 var killFeedRt = UISetup.CreateRect("KillFeed", safe, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(560f, 260f));
@@ -135,6 +144,9 @@ namespace FlagBandits.Editor
 
                 // 10. Bottom-center Hero Health Capsule + Stylized Weapon Dock
                 var healthBar = BuildHeroHealthAndWeaponDock(safe, theme, strings);
+
+                // 10b. End-of-match Results Overlay (Phase 8b Step 4)
+                BuildResultsOverlay(root.transform, theme, strings, toast);
 
                 // 11. Wire FeedbackOverlay & GameHudUI
                 UISetup.WireFields(root.GetComponent<HudFeedbackOverlay>(),
@@ -543,6 +555,305 @@ namespace FlagBandits.Editor
             outline.raycastTarget = false;
 
             return (root, bg, outline);
+        }
+
+        private static MobileControlsUI BuildMobileControls(RectTransform safe, UITheme theme, UIStrings strings)
+        {
+            var hostRt = UISetup.CreateRect("MobileControls", safe, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var controller = hostRt.gameObject.AddComponent<MobileControlsUI>();
+
+            var controlsRoot = UISetup.CreateRect("ControlsRoot", hostRt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            // Left-half floating joystick touch zone
+            var moveZone = UISetup.CreateRect("MoveZone", controlsRoot, new Vector2(0f, 0f), new Vector2(0.5f, 0.85f), Vector2.zero, Vector2.zero);
+            var moveHitImg = moveZone.gameObject.AddComponent<Image>();
+            moveHitImg.color = new Color(0f, 0f, 0f, 0f);
+            moveHitImg.raycastTarget = true;
+
+            var joyBase = UISetup.CreateRect("JoystickBase", moveZone, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-180f, -120f), new Vector2(210f, 210f));
+            var joyGroup = joyBase.gameObject.AddComponent<CanvasGroup>();
+            joyGroup.alpha = 0f;
+            joyGroup.blocksRaycasts = false;
+            var joyRing = joyBase.gameObject.AddComponent<Image>();
+            joyRing.sprite = theme.ringSprite != null ? theme.ringSprite : theme.circleSprite;
+            joyRing.color = new Color(theme.text.r, theme.text.g, theme.text.b, 0.55f);
+            joyRing.raycastTarget = false;
+
+            var joyHandle = UISetup.CreateRect("JoystickHandle", joyBase, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(96f, 96f));
+            var handleImg = joyHandle.gameObject.AddComponent<Image>();
+            handleImg.sprite = theme.circleSprite;
+            handleImg.color = theme.accent;
+            handleImg.raycastTarget = false;
+
+            var joystick = moveZone.gameObject.AddComponent<FloatingJoystickUI>();
+            UISetup.WireFields(joystick,
+                ("touchZone", moveZone),
+                ("joystickBase", joyBase),
+                ("joystickHandle", joyHandle),
+                ("joystickVisualGroup", joyGroup));
+
+            // Right-half drag look zone (behind action buttons)
+            var lookZone = UISetup.CreateRect("LookZone", controlsRoot, new Vector2(0.5f, 0f), new Vector2(1f, 0.85f), Vector2.zero, Vector2.zero);
+            var lookHitImg = lookZone.gameObject.AddComponent<Image>();
+            lookHitImg.color = new Color(0f, 0f, 0f, 0f);
+            lookHitImg.raycastTarget = true;
+            var lookArea = lookZone.gameObject.AddComponent<TouchLookAreaUI>();
+
+            // Action Buttons (all >= 120x120 reference px, 60% rest alpha -> 100% on press)
+            var fireBtn = CreateMobileCircleButton("FireButton", controlsRoot, theme,
+                anchoredPos: new Vector2(-108f, 108f), size: new Vector2(180f, 180f),
+                bgColor: theme.danger, iconSprite: theme.pistolSprite, label: "FIRE", labelSize: 32f);
+
+            var jumpBtn = CreateMobileCircleButton("JumpButton", controlsRoot, theme,
+                anchoredPos: new Vector2(-304f, 92f), size: new Vector2(132f, 132f),
+                bgColor: theme.panelLight, iconSprite: theme.arrowSprite, label: "JUMP", labelSize: 28f);
+            var jumpIcon = jumpBtn.transform.Find("Icon")?.GetComponent<RectTransform>();
+            if (jumpIcon != null) jumpIcon.localRotation = Quaternion.Euler(0f, 0f, 90f);
+
+            var reloadBtn = CreateMobileCircleButton("ReloadButton", controlsRoot, theme,
+                anchoredPos: new Vector2(-104f, 298f), size: new Vector2(124f, 124f),
+                bgColor: theme.panel, iconSprite: null, label: "RLD", labelSize: 30f);
+
+            var grenadeBtn = CreateMobileCircleButton("GrenadeButton", controlsRoot, theme,
+                anchoredPos: new Vector2(-296f, 282f), size: new Vector2(124f, 124f),
+                bgColor: theme.panel, iconSprite: theme.grenadeSprite, label: "0", labelSize: 28f);
+
+            var contextBtn = CreateMobilePillButton("ContextButton", controlsRoot, theme,
+                anchoredPos: new Vector2(-150f, 446f), size: new Vector2(260f, 120f),
+                bgColor: theme.accent, textColor: theme.darkTextOnAccent, label: "USE");
+            contextBtn.gameObject.SetActive(false);
+
+            UISetup.WireFields(controller,
+                ("controlsRoot", controlsRoot.gameObject),
+                ("moveJoystick", joystick),
+                ("lookArea", lookArea),
+                ("fireButton", fireBtn),
+                ("jumpButton", jumpBtn),
+                ("reloadButton", reloadBtn),
+                ("grenadeButton", grenadeBtn),
+                ("contextButton", contextBtn));
+
+            controlsRoot.gameObject.SetActive(false);
+            return controller;
+        }
+
+        private static MobileActionButton CreateMobileCircleButton(
+            string name,
+            Transform parent,
+            UITheme theme,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Color bgColor,
+            Sprite iconSprite,
+            string label,
+            float labelSize)
+        {
+            var rt = UISetup.CreateRect(name, parent, new Vector2(1f, 0f), new Vector2(1f, 0f), anchoredPos, size);
+            var cg = rt.gameObject.AddComponent<CanvasGroup>();
+            cg.alpha = 0.6f;
+
+            var bg = rt.gameObject.AddComponent<Image>();
+            bg.sprite = theme.circleSprite;
+            bg.color = bgColor;
+            bg.raycastTarget = true;
+
+            var ringRt = UISetup.CreateRect("Ring", rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var ringImg = ringRt.gameObject.AddComponent<Image>();
+            ringImg.sprite = theme.ringSprite;
+            ringImg.color = theme.text;
+            ringImg.raycastTarget = false;
+
+            Image iconImg = null;
+            if (iconSprite != null)
+            {
+                float iconSize = Mathf.Min(size.x, size.y) * 0.44f;
+                iconImg = UISetup.CreateHudIcon("Icon", rt, iconSprite, theme.text, iconSize);
+                iconImg.rectTransform.anchoredPosition = new Vector2(0f, 12f);
+            }
+
+            var txt = UISetup.CreateTmpText("Label", rt, theme.bodyExtraBoldFont, labelSize, theme.text, TextAlignmentOptions.Center, label, theme.bodyExtraBoldOutlineMaterial);
+            txt.enableAutoSizing = true;
+            txt.fontSizeMin = 20f;
+            txt.fontSizeMax = labelSize;
+            if (iconImg != null)
+            {
+                txt.rectTransform.anchorMin = new Vector2(0f, 0f);
+                txt.rectTransform.anchorMax = new Vector2(1f, 0.36f);
+                txt.rectTransform.offsetMin = new Vector2(6f, 6f);
+                txt.rectTransform.offsetMax = new Vector2(-6f, 0f);
+            }
+            else
+            {
+                UISetup.StretchFull(txt.rectTransform, 8f);
+            }
+
+            var btn = rt.gameObject.AddComponent<MobileActionButton>();
+            UISetup.WireFields(btn,
+                ("theme", theme),
+                ("canvasGroup", cg),
+                ("backgroundImage", bg),
+                ("iconImage", iconImg),
+                ("labelText", txt));
+            return btn;
+        }
+
+        private static MobileActionButton CreateMobilePillButton(
+            string name,
+            Transform parent,
+            UITheme theme,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Color bgColor,
+            Color textColor,
+            string label)
+        {
+            var rt = UISetup.CreateRect(name, parent, new Vector2(1f, 0f), new Vector2(1f, 0f), anchoredPos, size);
+            var cg = rt.gameObject.AddComponent<CanvasGroup>();
+            cg.alpha = 0.6f;
+
+            var bg = rt.gameObject.AddComponent<Image>();
+            bg.sprite = theme.pillSprite;
+            bg.type = Image.Type.Sliced;
+            bg.color = bgColor;
+            bg.raycastTarget = true;
+
+            var outlineRt = UISetup.CreateRect("Outline", rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var outlineImg = outlineRt.gameObject.AddComponent<Image>();
+            outlineImg.sprite = theme.pillOutlineSprite;
+            outlineImg.type = Image.Type.Sliced;
+            outlineImg.color = theme.outlineColor;
+            outlineImg.raycastTarget = false;
+
+            var txt = UISetup.CreateTmpText("Label", rt, theme.headingFont, theme.minFontSize, textColor, TextAlignmentOptions.Center, label);
+            txt.enableAutoSizing = true;
+            txt.fontSizeMin = 24f;
+            txt.fontSizeMax = 38f;
+            UISetup.StretchFull(txt.rectTransform, 14f);
+
+            var btn = rt.gameObject.AddComponent<MobileActionButton>();
+            UISetup.WireFields(btn,
+                ("theme", theme),
+                ("canvasGroup", cg),
+                ("backgroundImage", bg),
+                ("labelText", txt));
+            return btn;
+        }
+
+        private static ResultsOverlayUI BuildResultsOverlay(Transform canvasRoot, UITheme theme, UIStrings strings, UIToast sharedToast)
+        {
+            var hostRt = UISetup.CreateRect("ResultsOverlay", canvasRoot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var results = hostRt.gameObject.AddComponent<ResultsOverlayUI>();
+
+            var overlayRoot = UISetup.CreateRect("OverlayRoot", hostRt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var scrim = overlayRoot.gameObject.AddComponent<Image>();
+            scrim.color = theme.scrimColor;
+            scrim.raycastTarget = true;
+
+            // Main popup card
+            var cardRt = UISetup.CreateRect("ResultsCard", overlayRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 680f));
+            var cardBg = cardRt.gameObject.AddComponent<Image>();
+            cardBg.sprite = theme.roundedPanelSprite;
+            cardBg.type = Image.Type.Sliced;
+            cardBg.color = theme.panel;
+
+            var cardOutlineRt = UISetup.CreateRect("Outline", cardRt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var cardOutline = cardOutlineRt.gameObject.AddComponent<Image>();
+            cardOutline.sprite = theme.roundedOutlineSprite;
+            cardOutline.type = Image.Type.Sliced;
+            cardOutline.color = theme.outlineColor;
+            cardOutline.raycastTarget = false;
+
+            // Outcome header banner
+            var headerRt = UISetup.CreateRect("HeaderBanner", cardRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -68f), new Vector2(720f, 112f));
+            var headerBg = headerRt.gameObject.AddComponent<Image>();
+            headerBg.sprite = theme.pillSprite;
+            headerBg.type = Image.Type.Sliced;
+            headerBg.color = theme.success;
+            var outcomeTxt = UISetup.CreateTmpText("OutcomeTitle", headerRt, theme.headingFont, theme.headingFontSize, theme.text, TextAlignmentOptions.Center, strings.victoryTitle, theme.headingOutlineMaterial);
+            UISetup.StretchFull(outcomeTxt.rectTransform, 10f);
+
+            // Final scores strip
+            var scoresRt = UISetup.CreateRect("FinalScores", cardRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -182f), new Vector2(560f, 84f));
+            var blueShape = UISetup.CreateHudIcon("BlueShape", scoresRt, theme.diamondSprite, theme.teamBlue, 44f);
+            blueShape.rectTransform.anchoredPosition = new Vector2(-190f, 0f);
+            var blueScoreTxt = UISetup.CreateTmpText("BlueFinalScore", scoresRt, theme.headingFont, 64f, theme.teamBlue, TextAlignmentOptions.Center, "0", theme.headingOutlineMaterial);
+            blueScoreTxt.rectTransform.anchoredPosition = new Vector2(-110f, 0f);
+            blueScoreTxt.rectTransform.sizeDelta = new Vector2(100f, 80f);
+
+            var dashTxt = UISetup.CreateTmpText("Dash", scoresRt, theme.headingFont, 56f, theme.textDim, TextAlignmentOptions.Center, "—");
+            dashTxt.rectTransform.sizeDelta = new Vector2(80f, 80f);
+
+            var orangeScoreTxt = UISetup.CreateTmpText("OrangeFinalScore", scoresRt, theme.headingFont, 64f, theme.teamOrange, TextAlignmentOptions.Center, "0", theme.headingOutlineMaterial);
+            orangeScoreTxt.rectTransform.anchoredPosition = new Vector2(110f, 0f);
+            orangeScoreTxt.rectTransform.sizeDelta = new Vector2(100f, 80f);
+            var orangeShape = UISetup.CreateHudIcon("OrangeShape", scoresRt, theme.triangleSprite, theme.teamOrange, 44f);
+            orangeShape.rectTransform.anchoredPosition = new Vector2(190f, 0f);
+
+            // MVP PlayerCard
+            var mvpCard = UISetup.InstantiateChildWidget<UIPlayerCard>("PlayerCard", cardRt, "MvpPlayerCard");
+            var mvpRt = mvpCard.GetComponent<RectTransform>();
+            mvpRt.anchorMin = new Vector2(0.5f, 0.5f);
+            mvpRt.anchorMax = new Vector2(0.5f, 0.5f);
+            mvpRt.anchoredPosition = new Vector2(0f, 40f);
+            mvpRt.sizeDelta = new Vector2(540f, 96f);
+
+            var mvpStatsTxt = UISetup.CreateTmpText("MvpStats", cardRt, theme.bodyExtraBoldFont, theme.minFontSize, theme.accent, TextAlignmentOptions.Center, "MVP  •  0 KO");
+            mvpStatsTxt.rectTransform.anchoredPosition = new Vector2(0f, -34f);
+            mvpStatsTxt.rectTransform.sizeDelta = new Vector2(540f, 44f);
+
+            // Coins earned pill
+            var coinsRt = UISetup.CreateRect("CoinsPill", cardRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -94f), new Vector2(300f, 58f));
+            var coinsBg = coinsRt.gameObject.AddComponent<Image>();
+            coinsBg.sprite = theme.pillSprite;
+            coinsBg.type = Image.Type.Sliced;
+            coinsBg.color = theme.bg;
+            var coinsTxt = UISetup.CreateTmpText("CoinsText", coinsRt, theme.bodyExtraBoldFont, theme.minFontSize, theme.accent, TextAlignmentOptions.Center, "+50 Coins");
+            UISetup.StretchFull(coinsTxt.rectTransform, 8f);
+
+            // Action buttons row
+            var adBtn = UISetup.InstantiateChildWidget<UIButtonWidget>("SecondaryButton", cardRt, "WatchAdButton");
+            adBtn.SetText(strings.doubleCoinsAd);
+            var adRt = adBtn.GetComponent<RectTransform>();
+            adRt.anchorMin = new Vector2(0.5f, 0f);
+            adRt.anchorMax = new Vector2(0.5f, 0f);
+            adRt.anchoredPosition = new Vector2(0f, 198f);
+            adRt.sizeDelta = new Vector2(460f, 84f);
+
+            var playAgainBtn = UISetup.InstantiateChildWidget<UIButtonWidget>("PrimaryButton", cardRt, "PlayAgainButton");
+            playAgainBtn.SetText(strings.playAgainButton);
+            var playAgainRt = playAgainBtn.GetComponent<RectTransform>();
+            playAgainRt.anchorMin = new Vector2(0.5f, 0f);
+            playAgainRt.anchorMax = new Vector2(0.5f, 0f);
+            playAgainRt.anchoredPosition = new Vector2(-196f, 84f);
+            playAgainRt.sizeDelta = new Vector2(360f, 120f);
+
+            var menuBtn = UISetup.InstantiateChildWidget<UIButtonWidget>("SecondaryButton", cardRt, "MenuButton");
+            menuBtn.SetText(strings.menuButton);
+            var menuRt = menuBtn.GetComponent<RectTransform>();
+            menuRt.anchorMin = new Vector2(0.5f, 0f);
+            menuRt.anchorMax = new Vector2(0.5f, 0f);
+            menuRt.anchoredPosition = new Vector2(196f, 84f);
+            menuRt.sizeDelta = new Vector2(360f, 120f);
+
+            UISetup.WireFields(results,
+                ("theme", theme),
+                ("strings", strings),
+                ("overlayRoot", overlayRoot.gameObject),
+                ("cardPanel", cardRt),
+                ("headerBanner", headerBg),
+                ("outcomeTitleText", outcomeTxt),
+                ("blueFinalScoreText", blueScoreTxt),
+                ("orangeFinalScoreText", orangeScoreTxt),
+                ("mvpPlayerCard", mvpCard),
+                ("mvpStatsText", mvpStatsTxt),
+                ("coinsEarnedText", coinsTxt),
+                ("watchAdButton", adBtn),
+                ("playAgainButton", playAgainBtn),
+                ("menuButton", menuBtn),
+                ("resultsToast", sharedToast));
+
+            overlayRoot.gameObject.SetActive(false);
+            return results;
         }
 
         private static void InstallHudInRuinedTown(GameObject hudPrefab)

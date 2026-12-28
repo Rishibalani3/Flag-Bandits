@@ -373,7 +373,9 @@ namespace FlagBandits.Gameplay
             {
                 case DoorState.Open:
                     localPromptText = "[E] LOCK DOOR (5s)";
-                    if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame && Time.time >= nextRequestTime)
+                    bool interactPressed = (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+                        || FlagBandits.UI.MobileInputState.ConsumeContextPressed();
+                    if (interactPressed && Time.time >= nextRequestTime)
                     {
                         nextRequestTime = Time.time + 0.35f;
                         RPC_RequestLock(Runner.LocalPlayer);

@@ -40,6 +40,8 @@ namespace FlagBandits.Combat
         private float flagLockWarningTimer;
         private float pickupToastTimer;
         private string pickupToastText;
+        private LineRenderer grenadeArcLine;
+        private Material grenadeArcMat;
 
         private PlayerShooter playerShooter;
         private PlayerMovement playerMovement;
@@ -93,6 +95,8 @@ namespace FlagBandits.Combat
 
             HandleSwitchingInput();
             HandleGrenadeInput();
+            HandleReloadInput();
+            UpdateGrenadeArcPreview();
 
             if (flagLockWarningTimer > 0f)
             {
@@ -323,9 +327,19 @@ namespace FlagBandits.Combat
             return true;
         }
 
+        private void HandleReloadInput()
+        {
+            if (FlagBandits.UI.MobileInputState.ConsumeReloadPressed())
+            {
+                FlagBandits.UI.HudEvents.ShowToast("AUTO-RELOAD ACTIVE");
+            }
+        }
+
         private void HandleGrenadeInput()
         {
-            if (Keyboard.current == null || !Keyboard.current.gKey.wasPressedThisFrame) return;
+            bool keyPressed = Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
+            bool mobileReleased = FlagBandits.UI.MobileInputState.ConsumeGrenadeReleased();
+            if (!keyPressed && !mobileReleased) return;
 
             if (isCarryingFlag)
             {
@@ -343,6 +357,76 @@ namespace FlagBandits.Combat
             }
 
             ThrowGrenade();
+        }
+
+        private void UpdateGrenadeArcPreview()
+        {
+            bool showArc = FlagBandits.UI.MobileInputState.IsGrenadeAiming
+                && !isCarryingFlag
+                && grenadeCount > 0
+                && (playerMovement == null || (!playerMovement.IsClimbingLadder && !playerMovement.IsOperatingMortar));
+
+            if (!showArc)
+            {
+                if (grenadeArcLine != null && grenadeArcLine.enabled) grenadeArcLine.enabled = false;
+                return;
+            }
+
+            if (grenadeArcLine == null)
+            {
+                GameObject arcGo = new GameObject("GrenadeArcPreview");
+                arcGo.transform.SetParent(transform, false);
+                grenadeArcLine = arcGo.AddComponent<LineRenderer>();
+                grenadeArcLine.useWorldSpace = true;
+                grenadeArcLine.startWidth = 0.08f;
+                grenadeArcLine.endWidth = 0.04f;
+                grenadeArcLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                grenadeArcLine.receiveShadows = false;
+
+                Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader == null) shader = Shader.Find("Sprites/Default");
+                grenadeArcMat = new Material(shader);
+                grenadeArcMat.color = new Color(1f, 0.79f, 0.24f, 0.85f);
+                grenadeArcLine.material = grenadeArcMat;
+            }
+
+            Camera cam = Camera.main;
+            Vector3 aimDir = cam != null ? cam.transform.forward : transform.forward;
+            aimDir.Normalize();
+
+            float speed = grenadeSettings != null ? grenadeSettings.throwSpeed : 18f;
+            float upBoost = grenadeSettings != null ? grenadeSettings.upwardThrowBoost : 4.5f;
+            Vector3 startPos = transform.position + Vector3.up * 0.65f + aimDir * 0.75f;
+            Vector3 velocity = aimDir * speed + Vector3.up * upBoost;
+            Vector3 gravity = Physics.gravity;
+
+            const int segments = 18;
+            const float step = 0.08f;
+            grenadeArcLine.positionCount = segments;
+            grenadeArcLine.enabled = true;
+
+            Vector3 prev = startPos;
+            grenadeArcLine.SetPosition(0, prev);
+            int used = segments;
+            for (int i = 1; i < segments; i++)
+            {
+                float t = i * step;
+                Vector3 next = startPos + velocity * t + 0.5f * gravity * (t * t);
+                if (Physics.Linecast(prev, next, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    grenadeArcLine.SetPosition(i, hit.point);
+                    used = i + 1;
+                    break;
+                }
+                grenadeArcLine.SetPosition(i, next);
+                prev = next;
+            }
+            grenadeArcLine.positionCount = used;
+        }
+
+        private void OnDestroy()
+        {
+            if (grenadeArcMat != null) Destroy(grenadeArcMat);
         }
 
         private void ThrowGrenade()

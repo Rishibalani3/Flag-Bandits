@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using FlagBandits.Network;
+using FlagBandits.UI;
 
 namespace FlagBandits.Player
 {
@@ -65,7 +67,14 @@ namespace FlagBandits.Player
         {
             ResolveTarget();
             SnapBehindTarget();
-            SetCursorLock(true);
+            if (!MobileInputState.ShouldShowTouchControls)
+            {
+                SetCursorLock(true);
+            }
+            else
+            {
+                SetCursorLock(false);
+            }
         }
 
         private void ResolveTarget()
@@ -119,6 +128,12 @@ namespace FlagBandits.Player
 
         private void HandleCursorLock()
         {
+            if (MobileInputState.ShouldShowTouchControls)
+            {
+                if (isCursorLocked) SetCursorLock(false);
+                return;
+            }
+
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 SetCursorLock(false);
@@ -138,25 +153,28 @@ namespace FlagBandits.Player
 
         private void HandleMouseLook()
         {
-            if (!isCursorLocked)
+            Vector2 lookDelta = MobileInputState.ConsumeLookDelta() * 0.45f;
+            bool hasTouchLook = lookDelta.sqrMagnitude > 0.0001f;
+
+            if (isCursorLocked)
+            {
+                if (Mouse.current != null)
+                {
+                    lookDelta += Mouse.current.delta.ReadValue();
+                }
+
+                if (Gamepad.current != null)
+                {
+                    Vector2 stick = Gamepad.current.rightStick.ReadValue();
+                    if (stick.sqrMagnitude > 0.01f)
+                    {
+                        lookDelta += stick * 120f * Time.deltaTime;
+                    }
+                }
+            }
+            else if (!hasTouchLook && !MobileInputState.IsFirePressed)
             {
                 return;
-            }
-
-            Vector2 lookDelta = Vector2.zero;
-
-            if (Mouse.current != null)
-            {
-                lookDelta = Mouse.current.delta.ReadValue();
-            }
-
-            if (Gamepad.current != null)
-            {
-                Vector2 stick = Gamepad.current.rightStick.ReadValue();
-                if (stick.sqrMagnitude > 0.01f)
-                {
-                    lookDelta += stick * 120f * Time.deltaTime;
-                }
             }
 
             float sensitivity = settings != null ? settings.mouseSensitivity : 2.0f;
@@ -167,6 +185,58 @@ namespace FlagBandits.Player
             yaw += lookDelta.x * sensitivity * 0.1f;
             pitch += (invertY ? 1f : -1f) * lookDelta.y * sensitivity * 0.1f;
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+
+            if (MobileInputState.ShouldShowTouchControls && MobileInputState.IsFirePressed)
+            {
+                ApplyLightTouchAimAssist(minPitch, maxPitch);
+            }
+        }
+
+        private void ApplyLightTouchAimAssist(float minPitch, float maxPitch)
+        {
+            NetworkPlayer local = NetworkPlayer.LocalHumanPlayer;
+            if (local == null || local.IsDead) return;
+
+            Transform camTf = transform;
+            Vector3 camPos = camTf.position;
+            Vector3 camFwd = camTf.forward;
+            float maxAngle = 7.5f;
+            float maxDist = 45f;
+            Transform bestTarget = null;
+            float bestAngle = maxAngle;
+
+            var allPlayers = NetworkPlayer.ActivePlayers;
+            for (int i = 0; i < allPlayers.Count; i++)
+            {
+                var p = allPlayers[i];
+                if (p == null || p == local || p.IsDead) continue;
+                if (local.PlayerTeam != Gameplay.Team.None && p.PlayerTeam == local.PlayerTeam) continue;
+
+                Vector3 aimPoint = p.transform.position + Vector3.up * 0.35f;
+                Vector3 toTarget = aimPoint - camPos;
+                float dist = toTarget.magnitude;
+                if (dist < 1f || dist > maxDist) continue;
+
+                float angle = Vector3.Angle(camFwd, toTarget / dist);
+                if (angle < bestAngle)
+                {
+                    bestAngle = angle;
+                    bestTarget = p.transform;
+                }
+            }
+
+            if (bestTarget == null) return;
+
+            Vector3 dir = (bestTarget.position + Vector3.up * 0.35f - camPos).normalized;
+            Quaternion desired = Quaternion.LookRotation(dir, Vector3.up);
+            Vector3 euler = desired.eulerAngles;
+            float desiredYaw = euler.y;
+            float desiredPitch = euler.x > 180f ? euler.x - 360f : euler.x;
+            desiredPitch = Mathf.Clamp(desiredPitch, minPitch, maxPitch);
+
+            float pull = 1f - Mathf.Exp(-3.5f * Time.deltaTime);
+            yaw = Mathf.LerpAngle(yaw, desiredYaw, pull);
+            pitch = Mathf.Lerp(pitch, desiredPitch, pull);
         }
 
         private void LateUpdate()

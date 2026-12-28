@@ -124,12 +124,15 @@ namespace FlagBandits.UI
             if (cardOutline != null) cardOutline.color = outlineCol;
             if (weaponIcon != null) weaponIcon.color = fgCol;
 
+            bool showKeyHints = !MobileInputState.ShouldShowTouchControls;
             if (keyBadgeBackground != null)
             {
+                keyBadgeBackground.gameObject.SetActive(showKeyHints);
                 keyBadgeBackground.color = isActive ? theme.darkTextOnAccent : new Color(theme.bg.r, theme.bg.g, theme.bg.b, 0.9f);
             }
             if (keyBadgeText != null)
             {
+                keyBadgeText.gameObject.SetActive(showKeyHints);
                 keyBadgeText.color = isActive ? theme.accent : theme.text;
             }
 

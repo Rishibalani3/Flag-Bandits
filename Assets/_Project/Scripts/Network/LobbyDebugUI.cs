@@ -11,13 +11,23 @@ namespace FlagBandits.Network
     /// </summary>
     public class LobbyDebugUI : MonoBehaviour
     {
+        public static bool SuppressDefaultUI { get; set; }
+
         private string nameInput = string.Empty;
         private string codeInput = string.Empty;
         private bool initializedName = false;
         private Vector2 lobbyScroll;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            SuppressDefaultUI = false;
+        }
+
         private void OnGUI()
         {
+            if (SuppressDefaultUI) return;
+
             var mgr = RoomManager.Instance;
             if (mgr == null)
             {
@@ -70,6 +80,14 @@ namespace FlagBandits.Network
 
         private void DrawMainMenu(RoomManager mgr)
         {
+            if (GUILayout.Button("← BACK TO MAIN MENU", GUILayout.Height(30), GUILayout.Width(200)))
+            {
+                var menu = Object.FindAnyObjectByType<FlagBandits.UI.MenuController>();
+                if (menu != null) menu.ReturnFromPrivateRoomBridge();
+                return;
+            }
+            GUILayout.Space(8);
+
             GUILayout.BeginHorizontal();
             GUILayout.Label("Player Name:", GUILayout.Width(110));
             nameInput = GUILayout.TextField(nameInput, 14, GUILayout.Width(220));

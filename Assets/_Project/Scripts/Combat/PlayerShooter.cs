@@ -122,11 +122,18 @@ namespace FlagBandits.Combat
             }
 
             // Direct mouse fallback in case PlayerInput device pairing is unassigned
-            if (!wantsToFire && Mouse.current != null)
+            if (!wantsToFire && Mouse.current != null && !MobileInputState.ShouldShowTouchControls)
             {
                 wantsToFire = weaponSettings.isAutomatic
                     ? Mouse.current.leftButton.isPressed
                     : Mouse.current.leftButton.wasPressedThisFrame;
+            }
+
+            // Mobile Fire button (hold-to-fire across weapons for thumb comfort)
+            if (!wantsToFire)
+            {
+                bool touchFire = MobileInputState.ConsumeFireJustPressed() || MobileInputState.IsFirePressed;
+                if (touchFire) wantsToFire = true;
             }
 
             if (wantsToFire && Time.time >= nextFireTime)
