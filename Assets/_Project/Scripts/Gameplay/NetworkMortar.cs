@@ -52,6 +52,18 @@ namespace FlagBandits.Gameplay
         private Material warningLineMat;
 
         private bool isLocalOperating;
+        public bool IsLocalOperating => isLocalOperating;
+        public float ReloadRemainingSeconds => (Runner != null && Runner.IsRunning && !ReloadTimer.ExpiredOrNotRunning(Runner))
+            ? (ReloadTimer.RemainingTime(Runner) ?? 0f)
+            : 0f;
+        public float ReloadProgress01 => ReloadRemainingSeconds <= 0f ? 1f : Mathf.Clamp01(1f - (ReloadRemainingSeconds / ReloadSeconds));
+
+        public void RequestLocalExit()
+        {
+            if (!isLocalOperating || Runner == null || !Runner.IsRunning) return;
+            RPC_RequestExit(Runner.LocalPlayer);
+            ReleaseLocalControl();
+        }
         private Vector3 localAimXZ;
         private float nextToggleRequestTime;
         private float nextFireRequestTime;

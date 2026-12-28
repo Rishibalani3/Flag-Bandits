@@ -177,8 +177,9 @@ namespace FlagBandits.Player
                 return;
             }
 
-            float sensitivity = settings != null ? settings.mouseSensitivity : 2.0f;
-            bool invertY = settings != null && settings.invertY;
+            SettingsStore.EnsureLoaded();
+            float sensitivity = (settings != null ? settings.mouseSensitivity : 2.0f) * SettingsStore.MouseSensitivity;
+            bool invertY = (settings != null && settings.invertY) || SettingsStore.InvertY;
             float minPitch = settings != null ? settings.minPitch : -35f;
             float maxPitch = settings != null ? settings.maxPitch : 65f;
 

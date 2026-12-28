@@ -42,6 +42,10 @@ namespace FlagBandits.UI
         [Header("Child Controllers")]
         [SerializeField] private HudHealthWeaponBar healthWeaponBar;
         [SerializeField] private HudFeedbackOverlay feedbackOverlay;
+        [SerializeField] private UIPopup pausePopup;
+        [SerializeField] private UIPopup confirmLeavePopup;
+        [SerializeField] private ScoreboardOverlayUI scoreboardOverlay;
+        [SerializeField] private SettingsPanelUI settingsPanel;
 
         private NetworkMatchManager boundMatch;
         private NetworkFlag boundBlueFlag;
@@ -372,14 +376,71 @@ namespace FlagBandits.UI
             if (hudToast != null) hudToast.Show(message);
         }
 
-        private static void HandlePauseClicked()
+        private void HandlePauseClicked()
         {
+            if (pausePopup != null)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                pausePopup.Show(
+                    "PAUSED",
+                    "Match continues in multiplayer.",
+                    "RESUME",
+                    () =>
+                    {
+                        if (!MobileInputState.ShouldShowTouchControls)
+                        {
+                            Cursor.lockState = CursorLockMode.Locked;
+                            Cursor.visible = false;
+                        }
+                    },
+                    "LEAVE MATCH",
+                    ShowConfirmLeavePopup);
+                return;
+            }
+
             var cam = FindAnyObjectByType<ThirdPersonCamera>();
             if (cam != null)
             {
                 Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
                 Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
             }
+        }
+
+        private void ShowConfirmLeavePopup()
+        {
+            if (confirmLeavePopup != null)
+            {
+                confirmLeavePopup.Show(
+                    "LEAVE MATCH?",
+                    "Return to the Main Menu?",
+                    "LEAVE",
+                    () =>
+                    {
+                        if (RoomManager.Instance != null) RoomManager.Instance.LeaveRoom(true);
+                    },
+                    "CANCEL",
+                    null);
+            }
+            else if (RoomManager.Instance != null)
+            {
+                RoomManager.Instance.LeaveRoom(true);
+            }
+        }
+
+        public void OpenSettingsFromHud()
+        {
+            if (settingsPanel != null)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                settingsPanel.Open(0);
+            }
+        }
+
+        public void ToggleScoreboard()
+        {
+            if (scoreboardOverlay != null) scoreboardOverlay.ToggleFromTap();
         }
     }
 }
