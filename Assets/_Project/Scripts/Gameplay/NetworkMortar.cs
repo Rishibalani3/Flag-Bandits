@@ -354,8 +354,9 @@ namespace FlagBandits.Gameplay
                 return;
             }
 
-            // Exit with E or Right-Click
-            bool wantsExit = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
+            // Exit with E, Right-Click, or mobile Context button
+            bool wantsExit = (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+                || MobileInputState.ConsumeContextPressed();
             if (!wantsExit && Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)
             {
                 wantsExit = true;
@@ -371,7 +372,7 @@ namespace FlagBandits.Gameplay
 
             Vector3 anchor = AnchorPosition != Vector3.zero ? AnchorPosition : transform.position;
 
-            // Gather aim movement from WASD + mouse delta (cursor stays locked smoothly)
+            // Gather aim movement from WASD / mobile joystick + mouse/touch delta
             Vector2 moveInput = Vector2.zero;
             if (Keyboard.current != null)
             {
@@ -380,12 +381,13 @@ namespace FlagBandits.Gameplay
                 if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) moveInput.x += 1f;
                 if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) moveInput.x -= 1f;
             }
+            moveInput += MobileInputState.MoveVector;
             if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
 
-            Vector2 mouseDelta = Vector2.zero;
+            Vector2 mouseDelta = MobileInputState.ConsumeLookDelta() * 0.6f;
             if (cachedCamera != null && cachedCamera.IsCursorLocked && Mouse.current != null)
             {
-                mouseDelta = Mouse.current.delta.ReadValue();
+                mouseDelta += Mouse.current.delta.ReadValue();
             }
 
             localAimXZ.x += moveInput.x * AimMoveSpeed * Time.deltaTime + mouseDelta.x * MouseAimSensitivity;
@@ -428,10 +430,11 @@ namespace FlagBandits.Gameplay
                 RPC_UpdateAim(Runner.LocalPlayer, localAimXZ);
             }
 
-            // Fire with Left-Click
-            bool wantsFire = Mouse.current != null
+            // Fire with Left-Click or mobile Fire button
+            bool wantsFire = (Mouse.current != null
                 && Mouse.current.leftButton.wasPressedThisFrame
-                && (cachedCamera == null || cachedCamera.IsCursorLocked);
+                && (cachedCamera == null || cachedCamera.IsCursorLocked))
+                || MobileInputState.ConsumeFireJustPressed();
 
             if (wantsFire && ready && Time.time >= nextFireRequestTime)
             {
@@ -487,7 +490,9 @@ namespace FlagBandits.Gameplay
             }
 
             localPromptText = "[E] MAN MORTAR";
-            if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame && Time.time >= nextToggleRequestTime)
+            bool wantsMount = (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+                || MobileInputState.ConsumeContextPressed();
+            if (wantsMount && Time.time >= nextToggleRequestTime)
             {
                 nextToggleRequestTime = Time.time + 0.35f;
                 RPC_RequestMount(Runner.LocalPlayer);

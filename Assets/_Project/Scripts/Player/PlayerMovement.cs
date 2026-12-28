@@ -116,7 +116,8 @@ namespace FlagBandits.Player
         {
             // Buffer jump input in Update so key taps are never missed between network ticks
             if ((jumpAction != null && jumpAction.WasPressedThisFrame())
-                || (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame))
+                || (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+                || FlagBandits.UI.MobileInputState.ConsumeJumpPressed())
             {
                 jumpRequested = true;
             }
@@ -254,6 +255,13 @@ namespace FlagBandits.Player
                 {
                     input = kbInput.normalized;
                 }
+            }
+
+            // Mobile floating joystick input (left half)
+            Vector2 mobileMove = FlagBandits.UI.MobileInputState.MoveVector;
+            if (mobileMove.sqrMagnitude > 0.001f)
+            {
+                input = Vector2.ClampMagnitude(input + mobileMove, 1f);
             }
 
             lastInput = input;

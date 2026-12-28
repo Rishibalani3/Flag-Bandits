@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 8b (UI Build — Step 2 of 6: In-Game HUD) COMPLETE & VERIFIED in Unity `6000.3.29f1` Play Mode (`0` runtime errors). Tested by Rishi.
-- Done: Phases 0–7.2 verified; Phase 8b Step 1 (16 core UI prefabs + TMP fonts + sprites); Phase 8b Step 2 (In-Game HUD built, installed in `Map_RuinedTown.unity`, polished, and Play Mode verified).
-- Next up: Phase 8b Step 3 of 6 — Mobile Touch Controls (floating joystick, aim/look drag, Fire/Jump/Reload/Grenade/Context buttons per `docs/design/UI_DESIGN.md`).
+- Phase: 8b (UI Build — Steps 3 & 4 of 6: Mobile Touch Controls + Splash/Main Menu/Matchmaking/Results) COMPLETE & VERIFIED in Unity `6000.3.29f1` Play Mode (`0` console errors). Tested by Rishi.
+- Done: Phases 0–7.2 verified; Phase 8b Steps 1–4 (core UI prefabs, In-Game HUD, Mobile Touch Controls, Splash/Main Menu/Matchmaking/Results + Quick Play load fix).
+- Next up: Phase 8b Step 5 of 6 — Private Room UI (Create/Join 5-letter code, themed Lobby replacing temporary `LobbyDebugUI` bridge per `docs/design/UI_DESIGN.md` section 4).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Task: Phase 8b Step 3 of 6 — Build Mobile Touch Controls (`docs/design/UI_DESIGN.md` section 7).
+- Task: Phase 8b Step 5 of 6 — Build Private Room UI (`docs/design/UI_DESIGN.md` section 4: Create/Join 5-letter code, themed Lobby replacing `LobbyDebugUI`).
 - Tool: Antigravity → Flash, Medium effort (FAST per AGENTS.md).
 
 ## Open Questions
@@ -52,6 +52,16 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-29 | Phase 8b (steps 3 & 4 of 6) — Mobile Controls, Menus, Matchmaking & Results | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (Medium)
+- Done:
+  1. Built Phase 8b Step 3 Mobile Touch Controls (`MobileInputState`, `FloatingJoystickUI`, `TouchLookAreaUI`, `MobileActionButton`, `MobileControlsUI`) with ≥120×120 px targets, 60%→100% press feedback, multi-touch `pointerId` tracking, and `forceShowInEditor` toggle.
+  2. Wired gameplay hooks: joystick move + jump (`PlayerMovement`), touch look + light fire aim assist (`ThirdPersonCamera`), hold-to-fire (`PlayerShooter`), grenade tap/hold arc preview + reload toast (`WeaponLoadout`), Context button (`NetworkDoor`, `NetworkMortar`), and desktop keycap hiding (`UIWeaponSlotCard`).
+  3. Built Phase 8b Step 4 Splash, Main Menu (3D idle bandit showcase, editable name pill, `PLAY`/`PRIVATE ROOM`, locked post-MVP tabs), Matchmaking (spinning flag, elapsed timer, Quick Play countdown, 10 player/bot slots), and Results overlay (`VICTORY`/`DEFEAT`/`DRAW`, MVP card, coins, watch-ad stub, `PLAY AGAIN`/`MENU`).
+  4. Fixed Quick Play hang in `MenuHudSetup.cs` (reloaded `RoomSettings.asset` and `RoomState.prefab` after `GameHudSetup` refreshed assets so `RoomManager.roomStatePrefab` is wired in `Lobby.unity`). Added `← BACK TO MAIN MENU` button in `LobbyDebugUI`.
+  5. Verified in Unity `6000.3.29f1` Play Mode (`0` console errors): Quick Play loads `Map_RuinedTown`, live HUD/match flow, and mobile controls verified by Rishi.
+- Files changed: Assets/_Project/Scripts/UI/Mobile/*, Assets/_Project/Scripts/UI/Menu/*, Assets/_Project/Scripts/UI/HUD/{ResultsOverlayUI,UIWeaponSlotCard}.cs, Assets/_Project/Scripts/Player/{PlayerMovement,ThirdPersonCamera}.cs, Assets/_Project/Scripts/Combat/{PlayerShooter,WeaponLoadout}.cs, Assets/_Project/Scripts/Gameplay/{NetworkDoor,NetworkMortar}.cs, Assets/_Project/Scripts/Network/LobbyDebugUI.cs, Assets/_Project/Scripts/Editor/{GameHudSetup,MenuHudSetup}.cs, Assets/_Project/Prefabs/UI/{GameHUD,MainMenuCanvas}.prefab, Assets/_Project/Scenes/{Lobby,Map_RuinedTown}.unity, docs/PROGRESS.md
+- Bugs/Notes: Temporary `LobbyDebugUI` Private Room bridge showed blank/initial character for Rishi — replace with full themed uGUI Private Room screens in Phase 8b Step 5. Also ensure `RoomManager.settings` in `Lobby.unity` stays assigned to `RoomSettings.asset` (`fixedRegion = "asia"`).
 
 ### 2026-12-23 | Phase 8b (step 2 of 6) — Build, Polish & Play Mode Verification | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
 - Done:
