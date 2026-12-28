@@ -8,8 +8,7 @@ using FlagBandits.Network;
 namespace FlagBandits.UI
 {
     /// <summary>
-    /// Controls Splash/Loading, Main Menu, and Matchmaking screens in Lobby.unity (Phase 8b Step 4).
-    /// Bridges Private Room button to LobbyDebugUI temporarily until Step 5 builds the themed Private Room screens.
+    /// Controls Splash/Loading, Main Menu, Matchmaking, and Private Room screens in Lobby.unity (Phase 8b Steps 4 & 5).
     /// </summary>
     public class MenuController : MonoBehaviour
     {
@@ -24,6 +23,7 @@ namespace FlagBandits.UI
         [SerializeField] private GameObject splashPanel;
         [SerializeField] private GameObject mainMenuPanel;
         [SerializeField] private GameObject matchmakingPanel;
+        [SerializeField] private PrivateRoomController privateRoomController;
         [SerializeField] private CanvasGroup menuCanvasGroup;
 
         [Header("Splash Controls")]
@@ -51,6 +51,7 @@ namespace FlagBandits.UI
 
         [Header("Feedback")]
         [SerializeField] private UIToast menuToast;
+        [SerializeField] private SettingsPanelUI settingsPanel;
 
         private float splashElapsed;
         private float matchmakingElapsed;
@@ -77,7 +78,12 @@ namespace FlagBandits.UI
         {
             if (playButton != null) playButton.BindClick(HandlePlayClicked);
             if (privateRoomButton != null) privateRoomButton.BindClick(HandlePrivateRoomClicked);
-            if (settingsButton != null) settingsButton.BindClick(HandleComingSoonClicked);
+            if (privateRoomController != null)
+            {
+                privateRoomController.OnClosed -= ReturnFromPrivateRoom;
+                privateRoomController.OnClosed += ReturnFromPrivateRoom;
+            }
+            if (settingsButton != null) settingsButton.BindClick(HandleSettingsClicked);
             if (shopButton != null) shopButton.BindClick(HandleComingSoonClicked);
             if (passButton != null) passButton.BindClick(HandleComingSoonClicked);
             if (profileButton != null) profileButton.BindClick(HandleComingSoonClicked);
@@ -161,19 +167,9 @@ namespace FlagBandits.UI
                 initializedName = true;
             }
 
-            // If user opened the temporary Private Room bridge (LobbyDebugUI)
+            // If user is inside the themed Private Room flow
             if (showingPrivateBridge)
             {
-                bool shouldStayInBridge = mgr.State == RoomConnectionState.Idle
-                    || mgr.State == RoomConnectionState.Error
-                    || mgr.ActiveMode == RoomMode.PrivateRoom;
-
-                if (!shouldStayInBridge)
-                {
-                    showingPrivateBridge = false;
-                    LobbyDebugUI.SuppressDefaultUI = true;
-                    SetMenuVisible(true);
-                }
                 return;
             }
 
@@ -298,16 +294,30 @@ namespace FlagBandits.UI
         private void HandlePrivateRoomClicked()
         {
             CommitName();
-            showingPrivateBridge = true;
-            LobbyDebugUI.SuppressDefaultUI = false;
-            SetMenuVisible(false);
+            if (privateRoomController != null)
+            {
+                showingPrivateBridge = true;
+                SetActivePanel(splash: false, menu: false, matchmaking: false);
+                privateRoomController.Open();
+            }
+            else
+            {
+                showingPrivateBridge = true;
+                LobbyDebugUI.SuppressDefaultUI = false;
+                SetMenuVisible(false);
+            }
         }
 
-        public void ReturnFromPrivateRoomBridge()
+        public void ReturnFromPrivateRoom()
         {
             showingPrivateBridge = false;
             LobbyDebugUI.SuppressDefaultUI = true;
             SetActivePanel(splash: false, menu: true, matchmaking: false);
+        }
+
+        public void ReturnFromPrivateRoomBridge()
+        {
+            ReturnFromPrivateRoom();
         }
 
         private void HandleCancelMatchmaking()
@@ -326,6 +336,18 @@ namespace FlagBandits.UI
             if (playerNameInput != null)
             {
                 RoomManager.Instance?.SetPlayerName(playerNameInput.text);
+            }
+        }
+
+        private void HandleSettingsClicked()
+        {
+            if (settingsPanel != null)
+            {
+                settingsPanel.Open(0);
+            }
+            else
+            {
+                HandleComingSoonClicked();
             }
         }
 

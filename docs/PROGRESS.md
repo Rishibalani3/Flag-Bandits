@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 8b (UI Build — Steps 3 & 4 of 6: Mobile Touch Controls + Splash/Main Menu/Matchmaking/Results) COMPLETE & VERIFIED in Unity `6000.3.29f1` Play Mode (`0` console errors). Tested by Rishi.
-- Done: Phases 0–7.2 verified; Phase 8b Steps 1–4 (core UI prefabs, In-Game HUD, Mobile Touch Controls, Splash/Main Menu/Matchmaking/Results + Quick Play load fix).
-- Next up: Phase 8b Step 5 of 6 — Private Room UI (Create/Join 5-letter code, themed Lobby replacing temporary `LobbyDebugUI` bridge per `docs/design/UI_DESIGN.md` section 4).
+- Phase: 8b (UI Build — Steps 5 & 6 of 6: Private Room UI + Settings/Scoreboard/Respawn/Mortar/Popups) BUILT & COMPILED in Unity `6000.3.29f1` (`0` errors, `0` warnings). **Play Mode testing PENDING for Steps 5 & 6.**
+- Done: Phases 0–7.2 verified; Phase 8b Steps 1–4 verified; Phase 8b Steps 5 & 6 implemented and built into prefabs/scenes (`MainMenuCanvas.prefab`, `GameHUD.prefab`, `Lobby.unity`).
+- Next up: Phase 9 — Playtest + fix (start by testing Phase 8b Steps 5 & 6 UI in Play Mode, then full match / MPPM checks).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,8 +14,8 @@
 
 ## Next session
 
-- Task: Phase 8b Step 5 of 6 — Build Private Room UI (`docs/design/UI_DESIGN.md` section 4: Create/Join 5-letter code, themed Lobby replacing `LobbyDebugUI`).
-- Tool: Antigravity → Flash, Medium effort (FAST per AGENTS.md).
+- Task: Phase 9 — Playtest + fix (test Phase 8b Steps 5 & 6 UI first: Private Room, Settings, Scoreboard, Respawn, Mortar View, Pause/Confirm Leave popups).
+- Tool: Antigravity → Flash, Medium effort (FAST for UI/layout tweaks; switch to Claude Code → Opus, High effort if netcode bugs appear).
 
 ## Open Questions
 
@@ -52,6 +52,16 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-29 | Phase 8b (steps 5 & 6 of 6) — Private Room UI, Settings, Scoreboard, Respawn, Mortar View & Popups | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (Medium)
+- Done:
+  1. Built Phase 8b Step 5 Private Room UI (`PrivateRoomController`, Choice / 5-letter Join Code / Lobby with team columns, Swap, Copy/Share/Leave, host settings, Bots toggle + per-team counts, Ready/Start) and replaced the temporary `LobbyDebugUI` bridge in `MenuController`. Added `Flag Bandits -> Setup Private Room UI (Phase 8b Step 5)` in `MenuHudSetup.cs` and rebuilt `MainMenuCanvas.prefab` + `Lobby.unity`.
+  2. Built Phase 8b Step 6 UI (`SettingsStore`, `SettingsPanelUI` with Controls/Audio/Graphics/Account tabs, `ScoreboardOverlayUI` on Tab, `RespawnOverlayUI` killed-by + Base/teammate buttons, `MortarOverlayUI` EXIT + reload ring + enemy-nearby warning, Pause/Confirm Leave `UIPopup`s in `GameHudUI`).
+  3. Wired small read-only/helper hooks into `NetworkMortar.cs` (`IsLocalOperating`, `ReloadRemainingSeconds`, `ReloadProgress01`, `RequestLocalExit()`) and `ThirdPersonCamera.cs` (`SettingsStore` sensitivity & invert Y).
+  4. Added `Step6UiSetup.cs` (`Flag Bandits -> Setup Step 6 UI`) and patched `MainMenuCanvas.prefab` + `GameHUD.prefab` cleanly without disturbing Steps 1–5 layouts.
+  5. Verified compile + setup via Unity CLI (`6000.3.29f1`): `0` errors, `0` warnings.
+- Files changed: Assets/_Project/Scripts/UI/Menu/{PrivateRoomController,SettingsPanelUI,MenuController}.cs, Assets/_Project/Scripts/UI/SettingsStore.cs, Assets/_Project/Scripts/UI/HUD/{ScoreboardOverlayUI,RespawnOverlayUI,MortarOverlayUI,GameHudUI}.cs, Assets/_Project/Scripts/Gameplay/NetworkMortar.cs, Assets/_Project/Scripts/Player/ThirdPersonCamera.cs, Assets/_Project/Scripts/Editor/{MenuHudSetup,Step6UiSetup}.cs, Assets/_Project/Prefabs/UI/{MainMenuCanvas,GameHUD}.prefab, Assets/_Project/Scenes/Lobby.unity, docs/PROGRESS.md
+- Bugs/Notes: **TESTING PENDING** — Phase 8b Steps 5 & 6 have NOT been tested in Play Mode yet. First task in Phase 9 is testing Private Room (Create/Join/Lobby), Settings (4 tabs), Scoreboard (Tab), Pause/Confirm Leave popups, Mortar View, and Respawn overlay in Play Mode.
 
 ### 2026-12-29 | Phase 8b (steps 3 & 4 of 6) — Mobile Controls, Menus, Matchmaking & Results | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (Medium)
 - Done:
