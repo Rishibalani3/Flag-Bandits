@@ -14627,7 +14627,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1907294531845857000, guid: 3e0344b5fc24c0945b5226b83c05e96e, type: 3}
       propertyPath: m_text
-      value: "\u25B6  PLAY"
+      value: PLAY
       objectReference: {fileID: 0}
     - target: {fileID: 6924258166501217363, guid: 3e0344b5fc24c0945b5226b83c05e96e, type: 3}
       propertyPath: m_Name

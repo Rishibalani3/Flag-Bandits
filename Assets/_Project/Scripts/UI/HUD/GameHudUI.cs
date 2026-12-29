@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using TMPro;
 using FlagBandits.Gameplay;
@@ -58,9 +60,11 @@ namespace FlagBandits.UI
         private Coroutine orangePopTween;
         private float nextHeartbeatTime;
         private float nextFootstepTime;
+        private GameObject editControlsPauseButton;
 
         private void OnEnable()
         {
+            EnsureEventSystem();
             if (theme == null) theme = UITheme.LoadFallback();
             HudEvents.SetGameHudActive(true);
             HudEvents.OnToastRequested += HandleToastRequested;
@@ -295,9 +299,26 @@ namespace FlagBandits.UI
             }
         }
 
+        private static void EnsureEventSystem()
+        {
+            if (EventSystem.current != null) return;
+            var existing = FindAnyObjectByType<EventSystem>();
+            if (existing != null) return;
+
+            var esGo = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            var module = esGo.GetComponent<InputSystemUIInputModule>();
+            module.AssignDefaultActions();
+            Debug.Log("[GameHudUI] Spawned fallback EventSystem with InputSystemUIInputModule.");
+        }
+
         private void UpdateContextPrompt()
         {
             if (contextPromptRoot == null) return;
+            if (MobileInputState.ShouldShowTouchControls)
+            {
+                if (contextPromptRoot.activeSelf) contextPromptRoot.SetActive(false);
+                return;
+            }
             string prompt = HudEvents.GetTopPrompt();
             bool visible = !string.IsNullOrEmpty(prompt);
             if (contextPromptRoot.activeSelf != visible) contextPromptRoot.SetActive(visible);
@@ -415,12 +436,18 @@ namespace FlagBandits.UI
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
+                EnsureEditControlsButtonInPause();
+                if (editControlsPauseButton != null)
+                {
+                    editControlsPauseButton.SetActive(MobileInputState.ShouldShowTouchControls);
+                }
                 pausePopup.Show(
                     "PAUSED",
                     "Match continues in multiplayer.",
                     "RESUME",
                     () =>
                     {
+                        if (editControlsPauseButton != null) editControlsPauseButton.SetActive(false);
                         if (!MobileInputState.ShouldShowTouchControls)
                         {
                             Cursor.lockState = CursorLockMode.Locked;
@@ -428,7 +455,11 @@ namespace FlagBandits.UI
                         }
                     },
                     "LEAVE MATCH",
-                    ShowConfirmLeavePopup);
+                    () =>
+                    {
+                        if (editControlsPauseButton != null) editControlsPauseButton.SetActive(false);
+                        ShowConfirmLeavePopup();
+                    });
                 return;
             }
 
@@ -438,6 +469,54 @@ namespace FlagBandits.UI
                 Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
                 Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
             }
+        }
+
+        private void EnsureEditControlsButtonInPause()
+        {
+            if (editControlsPauseButton != null || pausePopup == null) return;
+            var parentRt = pausePopup.transform as RectTransform;
+            if (parentRt == null) return;
+
+            var go = new GameObject("EditControlsButton", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parentRt, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 52f);
+            rt.sizeDelta = new Vector2(420f, 108f);
+
+            var img = go.GetComponent<Image>();
+            img.sprite = theme != null ? theme.pillSprite : null;
+            img.type = img.sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+            img.color = theme != null ? theme.accent : new Color(1f, 0.79f, 0.24f, 1f);
+
+            var btn = go.GetComponent<Button>();
+            btn.onClick.AddListener(() =>
+            {
+                pausePopup.Hide();
+                go.SetActive(false);
+                if (MobileControlsUI.Instance != null)
+                {
+                    MobileControlsUI.Instance.OpenLayoutEditor();
+                }
+            });
+
+            var txtGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtGo.transform.SetParent(rt, false);
+            var txtRt = txtGo.GetComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = new Vector2(12f, 6f);
+            txtRt.offsetMax = new Vector2(-12f, -6f);
+            var tmp = txtGo.GetComponent<TextMeshProUGUI>();
+            tmp.font = theme != null && theme.bodyExtraBoldFont != null ? theme.bodyExtraBoldFont : TMP_Settings.defaultFontAsset;
+            tmp.fontSize = 34f;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = theme != null ? theme.darkTextOnAccent : new Color(0.11f, 0.12f, 0.23f, 1f);
+            tmp.text = "EDIT CONTROLS";
+
+            editControlsPauseButton = go;
         }
 
         private void ShowConfirmLeavePopup()

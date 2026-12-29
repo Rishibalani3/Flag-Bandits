@@ -18,16 +18,46 @@ namespace FlagBandits.UI
         [Header("Tuning (Reference px)")]
         [SerializeField] private float maxRadius = 96f;
         [SerializeField] private float deadZone = 0.08f;
-        [SerializeField] private float idleAlpha = 0f;
-        [SerializeField] private float activeAlpha = 0.72f;
+        [SerializeField] private float idleAlpha = 0.24f;
+        [SerializeField] private float activeAlpha = 0.78f;
 
         private int activePointerId = int.MinValue;
         private Vector2 originLocalPos;
+        private Vector2 homeAnchoredPos;
+        private bool homeCaptured;
+
+        public RectTransform JoystickBase => joystickBase;
 
         private void Awake()
         {
             if (touchZone == null) touchZone = transform as RectTransform;
+            CaptureHomePosition();
             ResetVisual();
+        }
+
+        private void CaptureHomePosition()
+        {
+            if (homeCaptured || joystickBase == null) return;
+            homeCaptured = true;
+            homeAnchoredPos = joystickBase.anchoredPosition;
+        }
+
+        public void SetHomePosition(Vector2 anchoredPos)
+        {
+            homeCaptured = true;
+            homeAnchoredPos = anchoredPos;
+            if (joystickBase != null && activePointerId == int.MinValue)
+            {
+                joystickBase.anchoredPosition = homeAnchoredPos;
+            }
+        }
+
+        public void RefreshHomeVisual()
+        {
+            if (joystickBase != null && activePointerId == int.MinValue)
+            {
+                homeAnchoredPos = joystickBase.anchoredPosition;
+            }
         }
 
         private void OnDisable()
@@ -39,6 +69,7 @@ namespace FlagBandits.UI
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            if (MobileInputState.IsEditingLayout) return;
             if (activePointerId != int.MinValue) return;
             activePointerId = eventData.pointerId;
 
@@ -67,6 +98,7 @@ namespace FlagBandits.UI
 
         public void OnDrag(PointerEventData eventData)
         {
+            if (MobileInputState.IsEditingLayout) return;
             if (eventData.pointerId != activePointerId || touchZone == null) return;
 
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
@@ -76,12 +108,14 @@ namespace FlagBandits.UI
             }
 
             Vector2 offset = localPoint - originLocalPos;
-            float radius = Mathf.Max(20f, maxRadius);
+            float baseScale = joystickBase != null ? Mathf.Max(0.5f, joystickBase.localScale.x) : 1f;
+            float radius = Mathf.Max(24f, maxRadius * baseScale);
             Vector2 clamped = Vector2.ClampMagnitude(offset, radius);
 
             if (joystickHandle != null)
             {
-                joystickHandle.anchoredPosition = clamped;
+                // joystickHandle is a child of joystickBase, so compensate for base scale
+                joystickHandle.anchoredPosition = clamped / baseScale;
             }
 
             Vector2 normalized = clamped / radius;
@@ -103,6 +137,11 @@ namespace FlagBandits.UI
 
         private void ResetVisual()
         {
+            if (joystickBase != null && homeCaptured)
+            {
+                joystickBase.anchoredPosition = homeAnchoredPos;
+            }
+
             if (joystickHandle != null)
             {
                 joystickHandle.anchoredPosition = Vector2.zero;

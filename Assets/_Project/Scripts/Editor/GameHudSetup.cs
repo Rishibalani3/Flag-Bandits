@@ -1,5 +1,7 @@
 #if UNITY_EDITOR
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -61,6 +63,12 @@ namespace FlagBandits.Editor
 
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(hudPrefab);
             inst.name = "GameHUD";
+
+            if (Object.FindAnyObjectByType<EventSystem>() == null)
+            {
+                var esGo = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+                esGo.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
+            }
         }
 
         private static GameObject BuildGameHudPrefab(UITheme theme, UIStrings strings)
@@ -607,8 +615,6 @@ namespace FlagBandits.Editor
             var jumpBtn = CreateMobileCircleButton("JumpButton", controlsRoot, theme,
                 anchoredPos: new Vector2(-304f, 92f), size: new Vector2(132f, 132f),
                 bgColor: theme.panelLight, iconSprite: theme.arrowSprite, label: "JUMP", labelSize: 28f);
-            var jumpIcon = jumpBtn.transform.Find("Icon")?.GetComponent<RectTransform>();
-            if (jumpIcon != null) jumpIcon.localRotation = Quaternion.Euler(0f, 0f, 90f);
 
             var reloadBtn = CreateMobileCircleButton("ReloadButton", controlsRoot, theme,
                 anchoredPos: new Vector2(-104f, 298f), size: new Vector2(124f, 124f),

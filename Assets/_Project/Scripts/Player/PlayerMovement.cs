@@ -238,6 +238,12 @@ namespace FlagBandits.Player
 
         private Vector2 ReadMoveInput()
         {
+            if (FlagBandits.UI.MobileInputState.IsEditingLayout)
+            {
+                lastInput = Vector2.zero;
+                return Vector2.zero;
+            }
+
             Vector2 input = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
 
             // Direct keyboard fallback in case PlayerInput device pairing or control scheme is unassigned

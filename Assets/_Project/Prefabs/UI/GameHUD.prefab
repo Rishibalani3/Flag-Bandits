@@ -2694,7 +2694,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1705680520088089681}
-  m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -5554,6 +5554,14 @@ MonoBehaviour:
   killDingClip: {fileID: 0}
   captureFanfareClip: {fileID: 0}
   flagAlertClip: {fileID: 0}
+  hitMarkerClip: {fileID: 0}
+  critDinkClip: {fileID: 0}
+  pistolShotClip: {fileID: 0}
+  rifleShotClip: {fileID: 0}
+  shotgunShotClip: {fileID: 0}
+  meleeWhooshClip: {fileID: 0}
+  heartbeatClip: {fileID: 0}
+  footstepClip: {fileID: 0}
 --- !u!114 &2065270807000993814
 MonoBehaviour:
   m_ObjectHideFlags: 0

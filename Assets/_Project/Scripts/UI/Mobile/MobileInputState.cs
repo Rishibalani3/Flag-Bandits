@@ -12,6 +12,7 @@ namespace FlagBandits.UI
     {
         private static Vector2 moveVector;
         private static Vector2 pendingLookDelta;
+        private static Vector2 aimStickVector;
 
         private static bool isFirePressed;
         private static bool fireJustPressed;
@@ -25,11 +26,13 @@ namespace FlagBandits.UI
 
         public static bool ForceShowForTesting { get; set; }
         public static bool TouchInputDetected { get; private set; }
+        public static bool IsEditingLayout { get; set; }
 
         public static bool ShouldShowTouchControls =>
             Application.isMobilePlatform || ForceShowForTesting || TouchInputDetected;
 
         public static Vector2 MoveVector => moveVector;
+        public static Vector2 AimStickVector => aimStickVector;
         public static bool IsFirePressed => isFirePressed;
         public static bool IsGrenadeHeld => isGrenadeHeld;
         public static bool IsGrenadeAiming => isGrenadeAiming;
@@ -39,6 +42,7 @@ namespace FlagBandits.UI
         {
             ForceShowForTesting = false;
             TouchInputDetected = false;
+            IsEditingLayout = false;
             ResetAll();
         }
 
@@ -50,6 +54,11 @@ namespace FlagBandits.UI
         public static void SetMoveVector(Vector2 value)
         {
             moveVector = Vector2.ClampMagnitude(value, 1f);
+        }
+
+        public static void SetAimStickVector(Vector2 value)
+        {
+            aimStickVector = Vector2.ClampMagnitude(value, 1f);
         }
 
         public static void AddLookDelta(Vector2 delta)
@@ -142,6 +151,7 @@ namespace FlagBandits.UI
         {
             moveVector = Vector2.zero;
             pendingLookDelta = Vector2.zero;
+            aimStickVector = Vector2.zero;
             isFirePressed = false;
             fireJustPressed = false;
             jumpJustPressed = false;
