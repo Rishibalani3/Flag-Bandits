@@ -19,7 +19,35 @@
 
 ## Open Questions
 
-- *(None currently)*
+- **Post-MVP maps (not blocking Phase 9):** Rishi to approve section 16 of `docs/design/MAP_DESERT_RALLY.md` and section 16 of `docs/design/MAP_SKY_ISLANDS.md` before either map is built.
+
+## Backlog — Combat Balance, Game Feel & Engagement
+
+### Combat & Balance (Rishi's notes — tune in Phase 9 / ScriptableObjects)
+- [ ] **Auto-healing (HP regen):** regenerate HP automatically after being out of combat for X seconds (tunable delay + HP/sec in `PlayerSettings` / `HealthSettings`). Pause regen while taking damage; consider slowing/disabling regen for flag carriers if OP.
+- [ ] **Increase TTK / Player HP tuning:** current `100 HP` feels too low — pistol kills in just a few shots. Raise base HP (e.g., `150–200 HP`) or lower pistol/weapon DPS so fights have room to dodge, cover, and outplay (and make the health bar feel meaningful).
+- [ ] **Weapon damage falloff with distance:** add distance-based damage curves / min-max range falloff in `WeaponSettings` so pistols/shotguns fall off hard at long range while rifles stay stronger at mid-long range.
+- [ ] **Movement boost / unlimited booster:** evaluate dash/sprint boost or unlimited jetpack/booster tuning (per-map vs global; keep flag carrier slowed/balanced so CTF chases stay exciting).
+
+### Game Feel & Juice (Immediate dopamine on every action)
+- [ ] **Floating damage numbers + headshot/crit pop:** crisp colored numbers on hit, larger gold pop + distinct "dink" sound for headshots/crits.
+- [ ] **Kill streaks & multi-kill callouts:** "DOUBLE KILL!", "FLAG SAVIOR!", "DENIED!" banners + escalating audio pitch.
+- [ ] **Hitstop / micro screen shake / recoil & shell casings:** make every shot, shotgun blast, grenade, and mortar impact feel punchy on mobile and desktop.
+- [ ] **Celebration emotes / victory poses + quick taunt pins:** cheap low-poly animations/emojis after captures and on the Results screen.
+- [ ] **Sound polish:** crisp distinct hitmarker click, kill ding, low-HP heartbeat, footsteps, flag capture fanfare, and mortar whistle.
+
+### Retention & Progression Loops (Bring players back D1 / D7 / D30)
+- [ ] **Fast onboarding (D1):** first 1–2 Quick Play matches gently bot-assisted so new players get early kills, captures, and a win right away; keep queue times short (<10s).
+- [ ] **Daily & weekly quests:** 3 bite-sized missions (e.g. "Capture 2 flags", "Get 5 Rifle eliminations", "Lock 3 doors") resetting daily with XP + coins.
+- [ ] **Login streak & post-match variable rewards:** small coin/XP payout every match, plus surprise bonus chest/cosmetic drop milestones every few wins.
+- [ ] **Badges, player level & ranked ladder (D30):** visible mastery badges, seasonal rank tier (Bronze → Bandit King), and MVP/top-carrier callouts.
+- [ ] **Social loops:** easy friend-room code sharing, rematch button with same lobby, clans/squads (post-MVP), and limited-time weekend modes ("Shotguns Only", "Low Gravity").
+
+### Ethical Monetization (Non-P2W, per AGENTS.md)
+- [ ] **Cosmetic-only shop:** bandit outfits, hats/masks, weapon skins, custom flag-trail/capture confetti effects, and emotes (identity, never power).
+- [ ] **Seasonal Battle Pass:** free + paid track tied directly to daily quests & match XP (predictable, high-value progression).
+- [ ] **Free-to-play cosmetic currency:** slow coin/bling earn rate so F2P players can still unlock cool skins and stay active.
+- [ ] **Opt-in rewarded ads:** `2× COINS` on Results screen, reroll a daily quest, or free spin/bonus coins — never forced interstitials mid-flow.
 
 ## Decisions
 
@@ -52,6 +80,14 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-29 | Phase 11+ — Map 2 and Map 3 design specs (spec only) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. Wrote `docs/design/MAP_DESERT_RALLY.md` (v1): 2-seat buggies, freight train through the center, worm launches, crane magnets, highway jump, foot-only ribcage lane.
+  2. Wrote `docs/design/MAP_SKY_ISLANDS.md` (v1): jetpack with half fuel for the carrier, two rideable whales, boost rings, crumbling bridge, mid-air fuel rescue, balloon flag, anti-air cannon.
+  3. Checked with a script: no overlapping boxes, vehicle jump ranges, every carrier hop at most 80% of simulated reach, spawn sightlines, mortar/cannon ranges, whale path clearance, Sky bot links form one graph.
+- Files changed: docs/design/MAP_DESERT_RALLY.md, docs/design/MAP_SKY_ISLANDS.md, docs/PROGRESS.md
+- Bugs/Notes: Nothing built or tested in Unity. Both specs wait for Rishi's answers to their Open Questions. Must fix before Sky Islands: falling below `fallResetY` teleports a player to their own spawn still holding the flag (`PlayerMovement.CheckFallReset`). Harmless on Ruined Town (no pits).
 
 ### 2026-12-29 | Phase 8b (steps 5 & 6 of 6) — Private Room UI, Settings, Scoreboard, Respawn, Mortar View & Popups | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (Medium)
 - Done:
