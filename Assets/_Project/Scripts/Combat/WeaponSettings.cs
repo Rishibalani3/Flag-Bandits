@@ -25,6 +25,33 @@ namespace FlagBandits.Combat
         [Tooltip("Maximum effective range in meters")]
         public float maxRange = 60f;
 
+        [Header("Damage Falloff")]
+        [Tooltip("If true, damage falls off linearly between falloffStartDistance and falloffEndDistance")]
+        public bool enableDamageFalloff = true;
+
+        [Tooltip("Distance in meters where damage begins to fall off (full damage inside this range)")]
+        public float falloffStartDistance = 15f;
+
+        [Tooltip("Distance in meters where damage reaches minDamageMultiplier")]
+        public float falloffEndDistance = 45f;
+
+        [Tooltip("Minimum damage multiplier at or beyond falloffEndDistance")]
+        [Range(0f, 1f)]
+        public float minDamageMultiplier = 0.5f;
+
+        public float EvaluateDamage(float distance)
+        {
+            if (!enableDamageFalloff || falloffEndDistance <= falloffStartDistance)
+            {
+                return damage;
+            }
+
+            float t = Mathf.InverseLerp(falloffStartDistance, falloffEndDistance, distance);
+            return damage * Mathf.Lerp(1f, Mathf.Clamp01(minDamageMultiplier), t);
+        }
+
+        [Header("Combat Stats (Continued)")]
+
         [Tooltip("Number of pellets fired per shot (1 for single-shot, >1 for shotgun)")]
         public int pelletsPerShot = 1;
 

@@ -15,3 +15,7 @@ MonoBehaviour:
   maxHealth: 60
   isInvulnerable: 0
   respawnDelay: 1.5
+  enableRegen: 0
+  regenDelaySeconds: 4
+  regenRatePerSecond: 20
+  flagCarrierRegenMultiplier: 0

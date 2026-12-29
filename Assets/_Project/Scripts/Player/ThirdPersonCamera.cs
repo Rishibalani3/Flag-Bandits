@@ -21,6 +21,28 @@ namespace FlagBandits.Player
         private Vector3 externalViewPos;
         private Quaternion externalViewRot;
 
+        // Micro screen shake & recoil state
+        private static float shakeIntensity;
+        private static float shakeDuration;
+        private static float shakeRemaining;
+        private static float pendingRecoilPitch;
+
+        public static void AddShake(float intensity, float duration = 0.14f)
+        {
+            if (intensity <= 0f || duration <= 0f) return;
+            if (intensity >= shakeIntensity || shakeRemaining <= 0f)
+            {
+                shakeIntensity = intensity;
+                shakeDuration = duration;
+                shakeRemaining = duration;
+            }
+        }
+
+        public static void AddRecoil(float pitchKickDegrees)
+        {
+            pendingRecoilPitch = Mathf.Clamp(pendingRecoilPitch + pitchKickDegrees, 0f, 8f);
+        }
+
         public void SetExternalViewOverride(Vector3 position, Quaternion rotation)
         {
             hasExternalViewOverride = true;
@@ -288,6 +310,23 @@ namespace FlagBandits.Player
 
             transform.position = adjustedPivot + backwardDir * actualDistance;
             transform.rotation = cameraRotation;
+
+            // Apply smooth decaying recoil kick + micro screen shake
+            if (pendingRecoilPitch > 0.001f)
+            {
+                float recoilStep = pendingRecoilPitch * (1f - Mathf.Exp(-14f * Time.deltaTime));
+                transform.rotation *= Quaternion.Euler(-recoilStep, 0f, 0f);
+                pendingRecoilPitch = Mathf.Max(0f, pendingRecoilPitch - recoilStep * 1.4f);
+            }
+
+            if (shakeRemaining > 0f)
+            {
+                shakeRemaining = Mathf.Max(0f, shakeRemaining - Time.deltaTime);
+                float falloff = shakeDuration > 0f ? (shakeRemaining / shakeDuration) : 0f;
+                float amp = shakeIntensity * falloff * falloff;
+                Vector3 shakeOffset = Random.insideUnitSphere * amp;
+                transform.position += shakeOffset;
+            }
         }
 
         private void OnApplicationFocus(bool hasFocus)

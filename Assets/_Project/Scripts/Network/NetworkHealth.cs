@@ -30,6 +30,7 @@ namespace FlagBandits.Network
         public Gameplay.Team LastAttackerTeam { get; private set; }
 
         private NetworkPlayer networkPlayer;
+        private float lastDamageTime;
 
         private void Awake()
         {
@@ -47,10 +48,34 @@ namespace FlagBandits.Network
             {
                 CurrentHealth = MaxHealth;
                 IsDead = false;
+                lastDamageTime = CurrentSimulationTime();
             }
             cachedHealth = CurrentHealth;
             cachedIsDead = IsDead;
             OnHealthChanged?.Invoke(CurrentHealth, MaxHealth);
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority || IsDead || settings == null || !settings.enableRegen) return;
+            if (CurrentHealth >= MaxHealth) return;
+
+            float delay = Mathf.Max(0f, settings.regenDelaySeconds);
+            if (CurrentSimulationTime() - lastDamageTime < delay) return;
+
+            float rate = Mathf.Max(0f, settings.regenRatePerSecond);
+            if (networkPlayer != null && networkPlayer.IsCarryingFlag)
+            {
+                rate *= Mathf.Clamp01(settings.flagCarrierRegenMultiplier);
+            }
+
+            if (rate <= 0f) return;
+            CurrentHealth = Mathf.Min(MaxHealth, CurrentHealth + rate * Runner.DeltaTime);
+        }
+
+        private float CurrentSimulationTime()
+        {
+            return (Runner != null && Runner.IsRunning) ? Runner.SimulationTime : Time.time;
         }
 
         // --- Networked property change detection ---
@@ -115,9 +140,15 @@ namespace FlagBandits.Network
             if (shooterPos != default)
             {
                 OnLocalDamagedFrom?.Invoke(shooterPos, amount);
+                if (networkPlayer != null && !networkPlayer.IsBot)
+                {
+                    float shake = Mathf.Clamp(amount / 120f, 0.08f, 0.28f);
+                    FlagBandits.Player.ThirdPersonCamera.AddShake(shake, 0.14f);
+                }
             }
 
             CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
+            lastDamageTime = CurrentSimulationTime();
 
             if (CurrentHealth <= 0f)
             {
@@ -187,6 +218,7 @@ namespace FlagBandits.Network
             LastAttackerTeam = Gameplay.Team.None;
             CurrentHealth = MaxHealth;
             IsDead = false;
+            lastDamageTime = CurrentSimulationTime();
         }
 
         public void SetSettings(Combat.HealthSettings newSettings)

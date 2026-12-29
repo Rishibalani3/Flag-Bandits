@@ -56,6 +56,8 @@ namespace FlagBandits.UI
         private int lastScoreToWin = -1;
         private Coroutine bluePopTween;
         private Coroutine orangePopTween;
+        private float nextHeartbeatTime;
+        private float nextFootstepTime;
 
         private void OnEnable()
         {
@@ -63,6 +65,9 @@ namespace FlagBandits.UI
             HudEvents.SetGameHudActive(true);
             HudEvents.OnToastRequested += HandleToastRequested;
             if (pauseButton != null) pauseButton.BindClick(HandlePauseClicked);
+
+            if (GetComponent<DamageNumberOverlay>() == null) gameObject.AddComponent<DamageNumberOverlay>();
+            if (GetComponent<KillStreakTracker>() == null) gameObject.AddComponent<KillStreakTracker>();
         }
 
         private void OnDisable()
@@ -86,6 +91,34 @@ namespace FlagBandits.UI
 
             if (healthWeaponBar != null) healthWeaponBar.Refresh(localPlayer);
             if (feedbackOverlay != null) feedbackOverlay.Refresh(localPlayer, boundBlueFlag, boundOrangeFlag);
+
+            UpdateCombatJuiceAudio(localPlayer);
+        }
+
+        private void UpdateCombatJuiceAudio(NetworkPlayer localPlayer)
+        {
+            if (localPlayer == null || localPlayer.IsDead) return;
+
+            var nh = localPlayer.GetComponent<NetworkHealth>();
+            if (nh != null && nh.MaxHealth > 0f && nh.CurrentHealth / nh.MaxHealth < 0.30f)
+            {
+                if (Time.unscaledTime >= nextHeartbeatTime)
+                {
+                    nextHeartbeatTime = Time.unscaledTime + 0.95f;
+                    UISoundEffects.PlayHeartbeat();
+                }
+            }
+
+            var pm = localPlayer.GetComponent<PlayerMovement>();
+            if (pm != null && pm.enabled && pm.IsGrounded && pm.IsMoving && !pm.IsClimbingLadder)
+            {
+                if (Time.unscaledTime >= nextFootstepTime)
+                {
+                    bool sprinting = pm.Velocity.magnitude > 7.2f;
+                    nextFootstepTime = Time.unscaledTime + (sprinting ? 0.27f : 0.38f);
+                    UISoundEffects.PlayFootstep();
+                }
+            }
         }
 
         private void BindMatchIfNeeded()

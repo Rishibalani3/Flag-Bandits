@@ -259,7 +259,7 @@ namespace FlagBandits.Bots
                 var victim = hit.collider.GetComponentInParent<NetworkHealth>();
                 if (victim == null) continue;
                 damageByVictim.TryGetValue(victim, out float damage);
-                damageByVictim[victim] = damage + weapon.damage;
+                damageByVictim[victim] = damage + weapon.EvaluateDamage(hit.distance);
             }
 
             foreach (var entry in damageByVictim)
