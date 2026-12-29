@@ -169,7 +169,14 @@ namespace FlagBandits.Gameplay
 
             ApplyDoorPhysicsAndVisual(immediate: false);
             HandleLocalInteractionAndPrompt();
-            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 15);
+            string doorMobileLabel = null;
+            if (isLocalPromptActive)
+            {
+                doorMobileLabel = localPromptText != null && localPromptText.ToUpperInvariant().Contains("UNLOCK")
+                    ? "UNLOCK DOOR"
+                    : "LOCK DOOR";
+            }
+            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 15, doorMobileLabel);
         }
 
         public float GetRemainingStateTime()

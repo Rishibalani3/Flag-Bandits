@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 10 (Mobile) — APK runs on a real phone (`Xiaomi 2412DPC0AI`). **Mobile Controls spec v2 written** (`docs/design/UI_DESIGN.md` §7): hybrid drag-aim + edge-turn Fire stick, auto-sprint follow-stick, touch aim assist with line-of-sight, grenade aim stick, Swap replaces Reload, presets (Thumbs/Claw/Lefty), layout editor v2, build steps A–F + acceptance checks.
-- Done: Phases 0–9 verified; Phase 10 first APK verified on real hardware + 5 mobile fixes rebuilt and confirmed working by Rishi; v1 `FireAimJoystickUI`, `MobileControlLayoutStore`, and `MobileLayoutEditorUI` implemented and compiling cleanly.
-- Next up: Phase 10 Step A of `UI_DESIGN.md` §7.15 (MobileControlsSettings asset, ref-px look pipeline, move stick upgrades, stuck-input guards, jump buffer/coyote), then Step B (Fire/Aim stick).
+- Phase: 10 (Mobile) — **Mobile Controls v2 (Steps A–E) implemented & built into APK** (`Builds/FlagBandits-test.apk`, `41.87 MB`, `0` errors, pushed to phone `/sdcard/Download/`).
+- Done: Phases 0–9 verified; Phase 10 first APK verified + 5 mobile fixes; `UI_DESIGN.md` §7 Steps A–E implemented (`MobileControlsSettings.asset`, ref-px look pipeline, move stick v2 + auto-sprint, hybrid `AimStickUI` Fire/Grenade sticks, LOS `TouchAimAssist` + crosshair tint, Swap replacing Reload, context `mobileLabel`, layout store v2 + presets, editor v2, Settings touch rows, first-match hints, stuck-input guards, jump buffer/coyote time).
+- Next up: Phase 10 Step F — full phone playtest against §7.15 acceptance checks (1–10), tune `MobileControlsSettings.asset` values, and optionally split `MobileControls.prefab` for Main Menu `EDIT LAYOUT` preview.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: None! Note: HyperOS 3.0 blocks `adb install` (`INSTALL_FAILED_USER_RESTRICTED`) — fastest sideload is `adb push Builds\FlagBandits-test.apk /sdcard/Download/` and tap in File Manager.
@@ -14,8 +14,8 @@
 
 ## Next session
 
-- Task: Phase 10 — implement `docs/design/UI_DESIGN.md` §7.15 Steps A then B (read §7.1–7.5, 7.13, 7.14 first). Phone-test after each step. Steps C–F follow in later sessions.
-- Tool: Antigravity → Flash, Medium effort (FAST — the spec has exact formulas and values). If the aim feel or assist (Step C) misbehaves on the phone, switch to Claude Code → Opus, High.
+- Task: Phase 10 Step F — test `Builds/FlagBandits-test.apk` on phone against `UI_DESIGN.md` §7.15 acceptance checks, fix any feel/UI issues, and tune `MobileControlsSettings.asset`.
+- Tool: Antigravity → Flash, Medium effort (FAST). If aim feel or `TouchAimAssist` needs redesign/re-tuning, switch to Claude Code → Opus, High.
 
 ## Open Questions
 
@@ -84,6 +84,17 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-29 | Phase 10 — Mobile Controls v2 Steps A–E + Android APK | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
+- Done:
+  1. **Step A:** Added `MobileControlsSettings.cs` + `MobileControlsSetup.cs` + `Assets/_Project/Settings/MobileControlsSettings.asset` (all §7 `[T]` defaults + Thumbs/Claw/Lefty presets; wired into `GameHUD.prefab` and `Map_RuinedTown.unity`). Added §7.12 keys to `SettingsStore.cs`. Switched `MobileInputState.cs` to ref-px look deltas + `SprintHeld`, `EdgeTurn`, `ConsumeSwapPressed()`, `CancelGrenade()`, `ReleaseAll()`, `OnLocalWeaponFired`, and zero-GC `IsPointerStillPressed`. Upgraded `FloatingJoystickUI.cs` (floating/fixed, auto-sprint ≥0.80 / stop <0.70, base follows thumb inside zone, ±8° axis snap, 0.12s return fade, sprint chevron, `useDragThreshold = false`), `TouchLookAreaUI.cs` (ref-px + flick acceleration), stuck-input guards (`OnApplicationPause`/`Focus`, pause `ReleaseAll()`, per-frame pointer checks), and jump buffer (`0.12s`) / coyote time (`0.10s`) in `PlayerSettings` + `PlayerMovement`.
+  2. **Step B:** Replaced `FireAimJoystickUI.cs` with `AimStickUI.cs` (hybrid linear 1:1 drag aim + quadratic edge turn, origin drag-along, same-frame release, ladder dim-but-aim, mortar 0.6× drag without edge turn, inner/outer rings + line + knob + chevron, weapon silhouette + special ammo readout, 0.08s shot pulse). Updated `ThirdPersonCamera.cs` and `PlayerShooter.cs`.
+  3. **Step C:** Added zero-GC `TouchAimAssist.cs` (touch-only, LOS via `RaycastNonAlloc`, friction + target tracking + flick-suppressed pull, Off/Light/Strong) and enemy-under-crosshair red tint in `CrosshairUI.cs`.
+  4. **Step D:** Added Grenade aim-stick mode with ✕ cancel chip (`AimStickUI.cs`, `WeaponLoadout.cs`), replaced Reload with **Swap** (next weapon silhouette, locked while carrying flag), circular hit filters (`ICanvasRaycastFilter`) + opacity + lock icons (`MobileActionButton.cs`), `mobileLabel` on `HudEvents.cs` (`NetworkDoor`, `NetworkPickup`, `NetworkMortar`), and hid the grenade card on touch (`HudHealthWeaponBar.cs`).
+  5. **Step E:** Rewrote `MobileControlLayoutStore.cs` to side-relative v2 (`FB_MobileLayout_v2`, deletes legacy v1), upgraded `MobileLayoutEditorUI.cs` (≥120 px toolbar, 20-step undo, preset cycle, 20 px grid + 8 px snap guides, live validation blocking SAVE, opposite-side selection card with Size −/+ & Opacity), added touch rows to `SettingsPanelUI.cs`, nested Canvas isolation + first-match coach bubbles in `MobileControlsUI.cs`.
+  6. **Build:** Verified `0` compile errors, built `Builds/FlagBandits-test.apk` (`41.87 MB`, `0` errors, `537s`), and pushed to `/sdcard/Download/FlagBandits-test.apk` on `Z9LFWWMBDAC6UWUG`.
+- Files changed: Assets/_Project/Settings/{MobileControlsSettings,PlayerSettings}.asset, Assets/_Project/Prefabs/UI/GameHUD.prefab, Assets/_Project/Scenes/Map_RuinedTown.unity, Assets/_Project/Scripts/Editor/MobileControlsSetup.cs, Assets/_Project/Scripts/Player/{PlayerMovement,PlayerSettings,ThirdPersonCamera,TouchAimAssist}.cs, Assets/_Project/Scripts/Combat/{PlayerShooter,WeaponLoadout}.cs, Assets/_Project/Scripts/Gameplay/{NetworkDoor,NetworkMortar,NetworkPickup}.cs, Assets/_Project/Scripts/UI/{CrosshairUI,HudEvents,SettingsStore}.cs, Assets/_Project/Scripts/UI/HUD/{GameHudUI,HudHealthWeaponBar}.cs, Assets/_Project/Scripts/UI/Menu/SettingsPanelUI.cs, Assets/_Project/Scripts/UI/Mobile/{AimStickUI,FloatingJoystickUI,MobileActionButton,MobileControlLayoutStore,MobileControlsSettings,MobileControlsUI,MobileInputState,MobileLayoutEditorUI,TouchLookAreaUI}.cs (deleted `FireAimJoystickUI.cs`), docs/PROGRESS.md
+- Bugs/Notes: Main Menu `EDIT LAYOUT` button currently prompts `"Open Pause in a match to edit layout"` until `MobileControls.prefab` is split out for menu preview. Phone testing pending.
 
 ### 2026-12-29 | Phase 10 — Mobile Controls & HUD UX spec v2 (spec only) | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
 - Done:

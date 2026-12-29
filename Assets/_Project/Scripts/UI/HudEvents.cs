@@ -32,6 +32,7 @@ namespace FlagBandits.UI
         private struct PromptEntry
         {
             public string Text;
+            public string MobileLabel;
             public int Priority;
         }
 
@@ -59,14 +60,14 @@ namespace FlagBandits.UI
             if (!active) activePrompts.Clear();
         }
 
-        public static void ReportPrompt(int sourceId, string text, int priority)
+        public static void ReportPrompt(int sourceId, string text, int priority, string mobileLabel = null)
         {
             if (string.IsNullOrEmpty(text))
             {
                 activePrompts.Remove(sourceId);
                 return;
             }
-            activePrompts[sourceId] = new PromptEntry { Text = text, Priority = priority };
+            activePrompts[sourceId] = new PromptEntry { Text = text, MobileLabel = mobileLabel, Priority = priority };
         }
 
         public static void ClearPrompt(int sourceId)
@@ -76,7 +77,13 @@ namespace FlagBandits.UI
 
         public static string GetTopPrompt()
         {
+            return GetTopPrompt(out _);
+        }
+
+        public static string GetTopPrompt(out string mobileLabel)
+        {
             string bestText = null;
+            mobileLabel = null;
             int bestPriority = int.MinValue;
 
             foreach (var kvp in activePrompts)
@@ -85,6 +92,7 @@ namespace FlagBandits.UI
                 {
                     bestPriority = kvp.Value.Priority;
                     bestText = kvp.Value.Text;
+                    mobileLabel = kvp.Value.MobileLabel;
                 }
             }
             return bestText;

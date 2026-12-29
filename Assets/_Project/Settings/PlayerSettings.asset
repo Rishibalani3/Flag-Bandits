@@ -15,9 +15,12 @@ MonoBehaviour:
   walkSpeed: 6
   sprintSpeed: 9
   flagCarrierSpeedMultiplier: 0.75
+  ladderClimbSpeed: 3.5
   jumpHeight: 1.8
   gravity: -20
   groundedGravity: -2
+  jumpBufferTime: 0.12
+  coyoteTime: 0.1
   rotationSpeed: 15
   mouseSensitivity: 2
   invertY: 0

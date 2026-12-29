@@ -10,6 +10,7 @@ namespace FlagBandits.Player
         [Header("Target & Configuration")]
         [SerializeField] private Transform target;
         [SerializeField] private PlayerSettings settings;
+        [SerializeField] private MobileControlsSettings mobileSettings;
 
         [Header("Current Orbit")]
         [SerializeField] private float yaw = 0f;
@@ -178,19 +179,24 @@ namespace FlagBandits.Player
             if (MobileInputState.IsEditingLayout)
             {
                 MobileInputState.ConsumeLookDelta();
+                TouchAimAssist.ClearTracking();
                 return;
             }
 
-            Vector2 lookDelta = MobileInputState.ConsumeLookDelta() * 0.45f;
-            Vector2 aimStick = MobileInputState.AimStickVector;
-            bool hasTouchLook = lookDelta.sqrMagnitude > 0.0001f;
-            bool hasAimStick = aimStick.sqrMagnitude > 0.0001f;
+            Vector2 touchRefDelta = MobileInputState.ConsumeLookDelta(out _);
+            Vector2 edgeTurn = MobileInputState.EdgeTurn;
+            bool hasTouchLook = touchRefDelta.sqrMagnitude > 0.0001f;
+            bool hasEdgeTurn = edgeTurn.sqrMagnitude > 0.0001f;
+            bool isTouchAiming = MobileInputState.ShouldShowTouchControls
+                && (hasTouchLook || hasEdgeTurn || MobileInputState.IsFirePressed || MobileInputState.IsGrenadeHeld);
 
+            Vector2 mouseDelta = Vector2.zero;
+            bool hasMouseOrPad = false;
             if (isCursorLocked)
             {
                 if (Mouse.current != null)
                 {
-                    lookDelta += Mouse.current.delta.ReadValue();
+                    mouseDelta += Mouse.current.delta.ReadValue();
                 }
 
                 if (Gamepad.current != null)
@@ -198,86 +204,69 @@ namespace FlagBandits.Player
                     Vector2 stick = Gamepad.current.rightStick.ReadValue();
                     if (stick.sqrMagnitude > 0.01f)
                     {
-                        lookDelta += stick * 120f * Time.deltaTime;
+                        mouseDelta += stick * 120f * Time.deltaTime;
                     }
                 }
-            }
-            else if (!hasTouchLook && !hasAimStick && !MobileInputState.IsFirePressed)
-            {
-                return;
+                hasMouseOrPad = mouseDelta.sqrMagnitude > 0.0001f;
             }
 
             SettingsStore.EnsureLoaded();
-            float sensitivity = (settings != null ? settings.mouseSensitivity : 2.0f) * SettingsStore.MouseSensitivity;
             bool invertY = (settings != null && settings.invertY) || SettingsStore.InvertY;
+            float ySign = invertY ? 1f : -1f;
             float minPitch = settings != null ? settings.minPitch : -35f;
             float maxPitch = settings != null ? settings.maxPitch : 65f;
 
-            yaw += lookDelta.x * sensitivity * 0.1f;
-            pitch += (invertY ? 1f : -1f) * lookDelta.y * sensitivity * 0.1f;
-
-            // Mini Militia-style aim+fire joystick continuous turn rate
-            if (hasAimStick)
+            // Evaluate touch aim assist (never runs on mouse or in mortar view, UI_DESIGN.md 7.6)
+            float frictionMult = 1f;
+            if (MobileInputState.ShouldShowTouchControls)
             {
-                float aimYawSpeed = 135f * sensitivity * 0.65f;
-                float aimPitchSpeed = 80f * sensitivity * 0.65f;
-                yaw += aimStick.x * aimYawSpeed * Time.deltaTime;
-                pitch += (invertY ? 1f : -1f) * aimStick.y * aimPitchSpeed * Time.deltaTime;
+                if (mobileSettings == null) mobileSettings = MobileControlsSettings.LoadFallback();
+                float dt = Mathf.Max(0.0001f, Time.deltaTime);
+                bool isMoving = MobileInputState.MoveVector.sqrMagnitude > 0.01f;
+                bool assistActive = isTouchAiming || isMoving;
+                AimAssistResult assist = TouchAimAssist.Evaluate(
+                    transform,
+                    mobileSettings,
+                    assistActive,
+                    MobileInputState.IsFirePressed,
+                    isMoving,
+                    dt);
+                frictionMult = assist.FrictionMultiplier;
+                yaw += assist.TrackingDeltaDeg.x + assist.PullDeltaDeg.x;
+                pitch += assist.TrackingDeltaDeg.y + assist.PullDeltaDeg.y;
+            }
+
+            // Desktop mouse / gamepad look
+            if (hasMouseOrPad)
+            {
+                float sensitivity = (settings != null ? settings.mouseSensitivity : 2.0f) * SettingsStore.MouseSensitivity;
+                yaw += mouseDelta.x * sensitivity * 0.1f;
+                pitch += ySign * mouseDelta.y * sensitivity * 0.1f;
+            }
+
+            // Touch drag aim (ref px -> degrees, UI_DESIGN.md 7.4 / 7.5)
+            if (hasTouchLook || hasEdgeTurn)
+            {
+                if (mobileSettings == null) mobileSettings = MobileControlsSettings.LoadFallback();
+                float lookDegPerPx = mobileSettings != null ? mobileSettings.lookDegPerPx : 0.20f;
+                float pitchRatio = mobileSettings != null ? mobileSettings.pitchRatio : 0.75f;
+                float userLookSens = SettingsStore.TouchLookSensitivity;
+
+                float dYawDrag = touchRefDelta.x * lookDegPerPx * userLookSens * frictionMult;
+                float dPitchDrag = ySign * touchRefDelta.y * lookDegPerPx * pitchRatio * userLookSens * frictionMult;
+
+                // Hybrid fire-stick edge turn (already curved and scaled by userTurnSpeed in deg/s)
+                float dYawEdge = edgeTurn.x * frictionMult * Time.deltaTime;
+                float dPitchEdge = ySign * edgeTurn.y * Time.deltaTime;
+
+                yaw += dYawDrag + dYawEdge;
+                pitch += dPitchDrag + dPitchEdge;
+
+                float manualSpeed = new Vector2(dYawDrag + dYawEdge, dPitchDrag + dPitchEdge).magnitude / Mathf.Max(0.0001f, Time.deltaTime);
+                TouchAimAssist.NotifyManualAimSpeed(manualSpeed, mobileSettings);
             }
 
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
-
-            if (MobileInputState.ShouldShowTouchControls && MobileInputState.IsFirePressed)
-            {
-                ApplyLightTouchAimAssist(minPitch, maxPitch);
-            }
-        }
-
-        private void ApplyLightTouchAimAssist(float minPitch, float maxPitch)
-        {
-            NetworkPlayer local = NetworkPlayer.LocalHumanPlayer;
-            if (local == null || local.IsDead) return;
-
-            Transform camTf = transform;
-            Vector3 camPos = camTf.position;
-            Vector3 camFwd = camTf.forward;
-            float maxAngle = 7.5f;
-            float maxDist = 45f;
-            Transform bestTarget = null;
-            float bestAngle = maxAngle;
-
-            var allPlayers = NetworkPlayer.ActivePlayers;
-            for (int i = 0; i < allPlayers.Count; i++)
-            {
-                var p = allPlayers[i];
-                if (p == null || p == local || p.IsDead) continue;
-                if (local.PlayerTeam != Gameplay.Team.None && p.PlayerTeam == local.PlayerTeam) continue;
-
-                Vector3 aimPoint = p.transform.position + Vector3.up * 0.35f;
-                Vector3 toTarget = aimPoint - camPos;
-                float dist = toTarget.magnitude;
-                if (dist < 1f || dist > maxDist) continue;
-
-                float angle = Vector3.Angle(camFwd, toTarget / dist);
-                if (angle < bestAngle)
-                {
-                    bestAngle = angle;
-                    bestTarget = p.transform;
-                }
-            }
-
-            if (bestTarget == null) return;
-
-            Vector3 dir = (bestTarget.position + Vector3.up * 0.35f - camPos).normalized;
-            Quaternion desired = Quaternion.LookRotation(dir, Vector3.up);
-            Vector3 euler = desired.eulerAngles;
-            float desiredYaw = euler.y;
-            float desiredPitch = euler.x > 180f ? euler.x - 360f : euler.x;
-            desiredPitch = Mathf.Clamp(desiredPitch, minPitch, maxPitch);
-
-            float pull = 1f - Mathf.Exp(-3.5f * Time.deltaTime);
-            yaw = Mathf.LerpAngle(yaw, desiredYaw, pull);
-            pitch = Mathf.Lerp(pitch, desiredPitch, pull);
         }
 
         private void LateUpdate()

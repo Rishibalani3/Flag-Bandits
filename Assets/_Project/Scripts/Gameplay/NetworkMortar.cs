@@ -283,7 +283,10 @@ namespace FlagBandits.Gameplay
                 HandleLocalMountPrompt();
             }
 
-            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, isLocalOperating ? 30 : 20);
+            string mortarMobileLabel = null;
+            if (isLocalOperating) mortarMobileLabel = "EXIT";
+            else if (isLocalPromptActive && localPromptText != null && localPromptText.ToUpperInvariant().Contains("MAN MORTAR")) mortarMobileLabel = "USE MORTAR";
+            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, isLocalOperating ? 30 : 20, mortarMobileLabel);
         }
 
         private void ResetForNewRound()

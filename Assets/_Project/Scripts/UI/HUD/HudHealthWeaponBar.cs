@@ -227,14 +227,22 @@ namespace FlagBandits.UI
 
             if (grenadeCard != null)
             {
-                bool hasNades = loadout.GrenadeCount > 0;
-                grenadeCard.SetState(
-                    "G",
-                    theme.grenadeSprite,
-                    $"{loadout.GrenadeCount}/{loadout.MaxGrenades}",
-                    isActive: false,
-                    isAvailable: hasNades,
-                    isLockedByFlag: carrying);
+                bool showGrenadeDockCard = !MobileInputState.ShouldShowTouchControls;
+                if (grenadeCard.gameObject.activeSelf != showGrenadeDockCard)
+                {
+                    grenadeCard.gameObject.SetActive(showGrenadeDockCard);
+                }
+                if (showGrenadeDockCard)
+                {
+                    bool hasNades = loadout.GrenadeCount > 0;
+                    grenadeCard.SetState(
+                        "G",
+                        theme.grenadeSprite,
+                        $"{loadout.GrenadeCount}/{loadout.MaxGrenades}",
+                        isActive: false,
+                        isAvailable: hasNades,
+                        isLockedByFlag: carrying);
+                }
             }
         }
 

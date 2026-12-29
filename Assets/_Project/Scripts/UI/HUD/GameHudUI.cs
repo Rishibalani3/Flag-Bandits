@@ -434,6 +434,7 @@ namespace FlagBandits.UI
         {
             if (pausePopup != null)
             {
+                MobileInputState.ReleaseAll();
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
                 EnsureEditControlsButtonInPause();
