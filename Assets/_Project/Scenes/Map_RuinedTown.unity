@@ -10899,6 +10899,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Player.ThirdPersonCamera
   target: {fileID: 0}
   settings: {fileID: 11400000, guid: b155850d8a45d3e46a18ca49927c4479, type: 2}
+  mobileSettings: {fileID: 11400000, guid: da830508f9ac7724ea041807ed1b72c2, type: 2}
   yaw: 0
   pitch: 12
 --- !u!81 &407458414

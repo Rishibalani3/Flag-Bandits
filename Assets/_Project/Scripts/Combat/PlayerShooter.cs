@@ -279,6 +279,7 @@ namespace FlagBandits.Combat
             ApplyShotCameraFeedback(weaponSettings.weaponType);
             weaponVisuals?.PlayFireKick(weaponSettings.weaponType);
             FlagBandits.UI.CrosshairUI.TriggerFireBloom(weaponSettings.weaponType == WeaponType.Shotgun ? 11f : 6f);
+            MobileInputState.NotifyLocalWeaponFired();
 
             if (networkShooter != null)
             {
@@ -376,6 +377,7 @@ namespace FlagBandits.Combat
             ApplyShotCameraFeedback(WeaponType.Melee);
             weaponVisuals?.PlayFireKick(WeaponType.Melee);
             FlagBandits.UI.CrosshairUI.TriggerFireBloom(8f);
+            MobileInputState.NotifyLocalWeaponFired();
             SpawnMeleeSlashEffect(swingOrigin, aimDir);
 
             if (networkShooter != null)

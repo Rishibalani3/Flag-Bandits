@@ -21,6 +21,8 @@ namespace FlagBandits.UI
         private bool ownsCanvas;
         private Coroutine hitMarkerCoroutine;
         private float currentBloom;
+        private bool wasEnemyUnderCrosshair;
+        private MobileControlsSettings mobileSettings;
 
         private const float BaseReticleOffset = 11f;
 
@@ -139,6 +141,8 @@ namespace FlagBandits.UI
 
         private void Update()
         {
+            UpdateEnemyTint();
+
             if (currentBloom <= 0.01f || reticleBars == null || reticleBars.Length < 4) return;
             currentBloom = Mathf.MoveTowards(currentBloom, 0f, Time.unscaledDeltaTime * 38f);
             float d = BaseReticleOffset + currentBloom;
@@ -146,6 +150,29 @@ namespace FlagBandits.UI
             if (reticleBars[1] != null) reticleBars[1].rectTransform.anchoredPosition = new Vector2(0f, -d);
             if (reticleBars[2] != null) reticleBars[2].rectTransform.anchoredPosition = new Vector2(-d, 0f);
             if (reticleBars[3] != null) reticleBars[3].rectTransform.anchoredPosition = new Vector2(d, 0f);
+        }
+
+        private void UpdateEnemyTint()
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            if (mobileSettings == null) mobileSettings = MobileControlsSettings.LoadFallback();
+
+            bool enemy = FlagBandits.Player.TouchAimAssist.IsEnemyUnderCrosshair(cam.transform, mobileSettings);
+            if (enemy == wasEnemyUnderCrosshair) return;
+            wasEnemyUnderCrosshair = enemy;
+
+            Color c = enemy
+                ? (theme != null ? theme.danger : new Color(1f, 0.3f, 0.37f, 1f))
+                : (theme != null ? theme.crosshairColor : new Color(1f, 1f, 1f, 0.85f));
+            if (centerDot != null) centerDot.color = c;
+            if (reticleBars != null)
+            {
+                for (int i = 0; i < reticleBars.Length; i++)
+                {
+                    if (reticleBars[i] != null) reticleBars[i].color = c;
+                }
+            }
         }
 
         public static void TriggerFireBloom(float kick = 7f)

@@ -144,7 +144,7 @@ namespace FlagBandits.Gameplay
 
             UpdateVisualState();
             CheckLocalPlayerProximity();
-            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 10);
+            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 10, isLocalPromptActive ? "PICK UP" : null);
         }
 
         public float GetRemainingRespawnTime()

@@ -94,8 +94,8 @@ namespace FlagBandits.Combat
             if (networkHealth != null && networkHealth.IsDead) return;
 
             HandleSwitchingInput();
+            HandleSwapInput();
             HandleGrenadeInput();
-            HandleReloadInput();
             UpdateGrenadeArcPreview();
 
             if (flagLockWarningTimer > 0f)
@@ -327,16 +327,36 @@ namespace FlagBandits.Combat
             return true;
         }
 
-        private void HandleReloadInput()
+        public WeaponType GetNextSwapWeaponType()
         {
-            if (FlagBandits.UI.MobileInputState.ConsumeReloadPressed())
+            if (isCarryingFlag) return WeaponType.Pistol;
+            int candidate = activeSlot;
+            for (int i = 0; i < 3; i++)
             {
-                FlagBandits.UI.HudEvents.ShowToast("AUTO-RELOAD ACTIVE");
+                candidate = (candidate + 1) % 3;
+                if (candidate == SlotPistol) return WeaponType.Pistol;
+                if (candidate == SlotSpecial && specialSettings != null && specialAmmo > 0) return specialSettings.weaponType;
+                if (candidate == SlotMelee && meleeSettings != null) return WeaponType.Melee;
+            }
+            return CurrentWeaponType;
+        }
+
+        private void HandleSwapInput()
+        {
+            if (FlagBandits.UI.MobileInputState.ConsumeSwapPressed())
+            {
+                CycleWeapon(+1);
             }
         }
 
         private void HandleGrenadeInput()
         {
+            if (FlagBandits.UI.MobileInputState.ConsumeGrenadeCancelled())
+            {
+                if (grenadeArcLine != null && grenadeArcLine.enabled) grenadeArcLine.enabled = false;
+                return;
+            }
+
             bool keyPressed = Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
             bool mobileReleased = FlagBandits.UI.MobileInputState.ConsumeGrenadeReleased();
             if (!keyPressed && !mobileReleased) return;
