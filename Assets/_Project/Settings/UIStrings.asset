@@ -38,7 +38,7 @@ MonoBehaviour:
   passLocked: Pass
   profileLocked: Profile
   teamBlueName: BLUE
-  teamOrangeName: ORANGE
+  teamOrangeName: RED
   emptySlot: (empty)
   botBadge: BOT
   findingPlayersFormat: Finding players... {0}
@@ -54,7 +54,7 @@ MonoBehaviour:
   botsLabel: Bots
   totalBotsLabel: Total bots
   blueBotsLabel: Blue bots
-  orangeBotsLabel: Orange bots
+  orangeBotsLabel: Red bots
   needThreePlayers: Need at least 3 players to start
   flagAtBase: At base
   flagTaken: Taken

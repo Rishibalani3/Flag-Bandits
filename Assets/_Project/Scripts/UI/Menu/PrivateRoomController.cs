@@ -473,7 +473,7 @@ namespace FlagBandits.UI
                 }
                 if (orangeBotsStepper != null)
                 {
-                    orangeBotsStepper.Configure(strings != null ? strings.orangeBotsLabel : "Orange bots", 0, maxB, 1, room.BotsTeamB);
+                    orangeBotsStepper.Configure(strings != null ? strings.orangeBotsLabel : "Red bots", 0, maxB, 1, room.BotsTeamB);
                     orangeBotsStepper.SetInteractable(isHost);
                 }
             }

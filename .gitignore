@@ -49,3 +49,9 @@ Thumbs.db
 
 Assets/Photon/Fusion/Resources/PhotonAppSettings.asset
 Assets/Photon/Fusion/Resources/PhotonAppSettings.asset.meta
+
+# Unused Photon sample/demo folders
+Assets/Photon/FusionDemos/
+Assets/Photon/FusionDemos.meta
+Assets/Photon/FusionMenu/
+Assets/Photon/FusionMenu.meta

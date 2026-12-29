@@ -41,7 +41,7 @@ namespace FlagBandits.UI
 
         [Header("Teams")]
         public string teamBlueName = "BLUE";
-        public string teamOrangeName = "ORANGE";
+        public string teamOrangeName = "RED";
         public string emptySlot = "(empty)";
         public string botBadge = "BOT";
 
@@ -59,7 +59,7 @@ namespace FlagBandits.UI
         public string botsLabel = "Bots";
         public string totalBotsLabel = "Total bots";
         public string blueBotsLabel = "Blue bots";
-        public string orangeBotsLabel = "Orange bots";
+        public string orangeBotsLabel = "Red bots";
         public string needThreePlayers = "Need at least 3 players to start";
 
         [Header("HUD & CTF")]

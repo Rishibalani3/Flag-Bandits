@@ -23,7 +23,7 @@ MonoBehaviour:
   success: {r: 0.23921569, g: 0.8627451, b: 0.5176471, a: 1}
   danger: {r: 1, g: 0.3019608, b: 0.36862746, a: 1}
   teamBlue: {r: 0.1764706, g: 0.54901963, b: 1, a: 1}
-  teamOrange: {r: 1, g: 0.5411765, b: 0.12156863, a: 1}
+  teamOrange: {r: 0.95, g: 0.25, b: 0.25, a: 1}
   crosshairColor: {r: 1, g: 1, b: 1, a: 0.85}
   hitMarkerColor: {r: 1, g: 1, b: 1, a: 1}
   killMarkerColor: {r: 1, g: 0.3019608, b: 0.36862746, a: 1}

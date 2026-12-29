@@ -37,7 +37,7 @@ namespace FlagBandits.UI
                 teamLabel.gameObject.SetActive(showLabel && team != Team.None);
                 teamLabel.text = strings != null
                     ? strings.GetTeamName(team)
-                    : (team == Team.TeamA ? "BLUE" : team == Team.TeamB ? "ORANGE" : string.Empty);
+                    : (team == Team.TeamA ? "BLUE" : team == Team.TeamB ? "RED" : string.Empty);
                 if (theme != null) teamLabel.color = theme.text;
             }
         }

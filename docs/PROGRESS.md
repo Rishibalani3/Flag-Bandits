@@ -4,18 +4,18 @@
 
 ## Current Status
 
-- Phase: 9 (Playtest + fix) — Phase 8b Steps 5 & 6 verified by Rishi; Private Room `CanStartMatch` fixed to count bots toward the 3-player min; Combat & Balance (HP regen, 160 HP TTK, weapon distance falloff) verified; Game Feel & Juice pass implemented (**Play Mode check pending**).
-- Done: Phases 0–8b verified; Phase 9 Combat & Balance verified; Phase 9 Game Feel & Juice scripts added (floating damage numbers, kill streaks/multi-kills, micro screen shake/recoil, shell casings/sparks, procedural SFX polish).
-- Next up: Phase 9 — test Game Feel & Juice in Play Mode, then Phase 10 — Mobile (fix Android NDK, touch/build test).
+- Phase: 10 (Mobile) — First test Android APK build **SUCCEEDED** (`Builds/FlagBandits-test.apk`, 41.8 MB, `0` errors)! NDK `r27c` path fixed & verified; URP global settings version mismatch fixed (`11 → 10`).
+- Done: Phases 0–9 verified; Phase 10 Android Player Settings (`com.flagbandits.game`, Landscape only, IL2CPP ARM64), NDK `r27c` path configured, `SampleScene` removed from build, and first Android APK built cleanly.
+- Next up: Phase 10 — install `FlagBandits-test.apk` on an Android phone to test touch controls & performance (60 FPS / <150 draw calls / no real-time shadows on mobile).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
-- Blockers: Android NDK install failed — fix before Phase 10
-- Untracked: `Assets/Photon/FusionDemos/`, `Assets/Photon/FusionMenu/` — decide whether to commit or gitignore.
+- Blockers: None! Android NDK `r27c` works (path set to `...\AndroidPlayer\NDK\android-ndk-r27c` in External Tools).
+- ~~Untracked: `Assets/Photon/FusionDemos/`, `Assets/Photon/FusionMenu/`~~ → gitignored.
 
 ## Next session
 
-- Task: Phase 9 — test Game Feel & Juice in Play Mode (damage numbers, kill streaks, shake/recoil, SFX), then start Phase 10 — Mobile (fix Android NDK & Android build).
-- Tool: Antigravity → Flash, Medium effort (FAST for tuning/UI/NDK setup; switch to Claude Code → Opus, High effort if netcode bugs appear).
+- Task: Phase 10 — install `Builds/FlagBandits-test.apk` on an Android phone to test touch controls, Photon matchmaking, and FPS/performance budget (60 FPS / <150 draw calls / no real-time shadows on mobile), then fix any mobile issues found.
+- Tool: Antigravity → Flash, Medium effort (FAST for mobile UI/perf tweaks; switch to Claude Code → Opus, High effort if netcode bugs appear).
 
 ## Open Questions
 
@@ -72,6 +72,9 @@
 - 2026-12-19: Bot roles — bots defend with 40% of the team size, rounded down (`BotSettings.defenderShare`): none in 1v1/2v2, one in 3v3/4v4, two in 5v5. Bots use rifles and shotguns but not grenades for now.
 - 2026-12-19: Bot teamwork applies only to teams of 3+ (`BotSettings.teamworkMinTeamSize`); 1v1 and 2v2 keep the old behavior. Attackers group up before midfield, bots escort their carrier (human or bot), aim 4° worse at any carrier on the move, and no longer prefer the carrier over closer enemies.
 
+- 2026-12-29: Team B color is universally Red (`#F24040`, matching `FlagRedMat.mat`) across 3D and UI (`ORANGE` labels changed to `RED`). Internal field/GameObject names (`teamOrange`, `OrangeWing`, etc.) kept intact to preserve prefab references.
+- 2026-12-29: Gitignored unused Photon sample folders (`Assets/Photon/FusionDemos/`, `Assets/Photon/FusionMenu/`). Removed `DevTestDummies` from `Map_RuinedTown.unity`.
+
 ## Log (newest first)
 
 <!-- Format:
@@ -80,6 +83,28 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-29 | Phase 10 — First Android APK build succeeded (NDK r27c & URP fix) | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
+- Done:
+  1. Verified Game Feel & Juice in Play Mode (confirmed good by Rishi).
+  2. Removed unused `Assets/Scenes/SampleScene.unity` from Build Settings (`Lobby.unity` + `Map_RuinedTown.unity` only).
+  3. Fixed leftover Unity 6.7→6.3 revert mismatch in `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset`: `m_AssetVersion: 11 → 10` (`k_LastVersion` in 6000.3.29f1).
+  4. Pointed Unity's `AndroidExternalToolsSettings.ndkRootPath` to `C:\Program Files\Unity\Hub\Editor\6000.3.29f1\Editor\Data\PlaybackEngines\AndroidPlayer\NDK\android-ndk-r27c` (nested subfolder where `source.properties` lives).
+  5. Switched active build target to `Android` and built `Builds/FlagBandits-test.apk` (`41.8 MB` / `43,861,655 bytes`, **0 errors**, 2 harmless `CS0414` editor-only field warnings). First full build took ~29 min (shaders + ARM64 IL2CPP + Burst + Gradle); cached rebuilds will be much faster.
+- Files changed: Assets/Settings/UniversalRenderPipelineGlobalSettings.asset, ProjectSettings/EditorBuildSettings.asset, ProjectSettings/ProjectSettings.asset, docs/PROGRESS.md (build output `Builds/FlagBandits-test.apk` is gitignored)
+- Bugs/Notes: `Builds/FlagBandits-test.apk` is ready to sideload onto an Android phone to test touch controls, Photon connection, and performance. Note: `AndroidExternalToolsSettings.ndkRootPath` is stored per-machine in EditorPrefs — if building on another PC with the nested NDK folder, point External Tools → NDK to `...\NDK\android-ndk-r27c`.
+
+### 2026-12-29 | Phase 9/10 — Cleanup, universal Red, dead heart badge & Android prep | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (Medium)
+- Done:
+  1. Removed `DevTestDummies` from `Map_RuinedTown.unity` via Unity CLI script and saved scene.
+  2. Switched Team B color to universal Red (`#F24040`, matching `FlagRedMat.mat`) across `UITheme.asset`/`.cs`, `UIStrings.asset`/`.cs`, runtime fallbacks, editor setup scripts, and baked colors/labels inside `GameHUD.prefab`, `KillFeedItem.prefab`, and `MainMenuCanvas.prefab` (internal field/object names kept intact).
+  3. Gitignored unused Photon sample folders (`Assets/Photon/FusionDemos/`, `Assets/Photon/FusionMenu/` + `.meta`).
+  4. Polished `HudHealthWeaponBar.cs` so the heart badge circle turns dimmed red (`theme.danger` at 0.55 alpha) while dead (`RESPAWN Xs`) instead of staying green.
+  5. Checked Android toolchain for Phase 10: OpenJDK 17, Android SDK, and **Android NDK `r27c` (`27.2.12479018`)** are all present on disk under `C:\Program Files\Unity\Hub\Editor\6000.3.29f1\Editor\Data\PlaybackEngines\AndroidPlayer\NDK\android-ndk-r27c`.
+  6. Configured Android Player Settings via Unity CLI: `companyName = "FlagBandits"`, `productName = "Flag Bandits"`, `applicationIdentifier = "com.flagbandits.game"`, locked orientation to Landscape Left/Right only (`IL2CPP`, `ARM64`, `MinSdk 25`).
+  7. Fixed 7 `CS0104` ambiguous `Random` compile errors in `PlayerShooter.cs` (`UnityEngine.Random`) caught during recompile; verified clean `unity recompile` (`0` errors).
+- Files changed: .gitignore, ProjectSettings/ProjectSettings.asset, Assets/_Project/Scenes/Map_RuinedTown.unity, Assets/_Project/Settings/{UITheme,UIStrings}.asset, Assets/_Project/Prefabs/UI/{GameHUD,KillFeedItem,MainMenuCanvas}.prefab, Assets/_Project/Scripts/UI/{UITheme,UIStrings}.cs, Assets/_Project/Scripts/UI/Components/UITeamBadge.cs, Assets/_Project/Scripts/UI/HUD/{HudHealthWeaponBar,ScoreboardOverlayUI}.cs, Assets/_Project/Scripts/UI/Menu/PrivateRoomController.cs, Assets/_Project/Scripts/Network/{NetworkHealth,LobbyDebugUI}.cs, Assets/_Project/Scripts/Combat/PlayerShooter.cs, Assets/_Project/Scripts/Editor/{Step6UiSetup,UISetup}.cs, docs/PROGRESS.md
+- Bugs/Notes: Clean recompile verified (`0` errors). Next: run a test Android APK build to confirm Unity recognizes `NDK\android-ndk-r27c` (or point External Tools to it if needed), and finish Game Feel & Juice Play Mode check.
 
 ### 2026-12-29 | Phase 9 — Private Room bot start fix, Combat & Balance, Game Feel & Juice | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (Medium)
 - Done:

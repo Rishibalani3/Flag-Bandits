@@ -33,9 +33,9 @@ namespace FlagBandits.UI
         public Color success = new Color32(0x3D, 0xDC, 0x84, 0xFF);
         public Color danger = new Color32(0xFF, 0x4D, 0x5E, 0xFF);
 
-        [Header("Teams (Colorblind Safe: Blue Diamond vs Orange Triangle)")]
+        [Header("Teams (Colorblind Safe: Blue Diamond vs Red Triangle)")]
         public Color teamBlue = new Color32(0x2D, 0x8C, 0xFF, 0xFF);
-        public Color teamOrange = new Color32(0xFF, 0x8A, 0x1F, 0xFF);
+        public Color teamOrange = new Color32(0xF2, 0x40, 0x40, 0xFF);
 
         [Header("Crosshair")]
         public Color crosshairColor = new Color32(0xFF, 0xFF, 0xFF, 0xDD);
