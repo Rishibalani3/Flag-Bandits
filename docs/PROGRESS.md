@@ -4,18 +4,18 @@
 
 ## Current Status
 
-- Phase: 10 (Mobile) — First test Android APK build **SUCCEEDED** (`Builds/FlagBandits-test.apk`, 41.8 MB, `0` errors)! NDK `r27c` path fixed & verified; URP global settings version mismatch fixed (`11 → 10`).
-- Done: Phases 0–9 verified; Phase 10 Android Player Settings (`com.flagbandits.game`, Landscape only, IL2CPP ARM64), NDK `r27c` path configured, `SampleScene` removed from build, and first Android APK built cleanly.
-- Next up: Phase 10 — install `FlagBandits-test.apk` on an Android phone to test touch controls & performance (60 FPS / <150 draw calls / no real-time shadows on mobile).
+- Phase: 10 (Mobile) — Android APK **installed & working on physical phone** (`Xiaomi 2412DPC0AI`, Android 16 / HyperOS 3.0)! Fixed missing `EventSystem` in `Map_RuinedTown.unity` (touch input now works), `Climb ladder` prompt overlap, `JUMP` arrow rotation, Mobile shadows OFF, and missing `▶` glyph. Drafted v1 Twin-Stick Aim+Fire joystick + dynamic Control Layout Editor (`0` compile errors, APK rebuild pending after Claude UX spec).
+- Done: Phases 0–9 verified; Phase 10 first APK verified on real hardware + 5 mobile fixes rebuilt and confirmed working by Rishi; v1 `FireAimJoystickUI`, `MobileControlLayoutStore`, and `MobileLayoutEditorUI` implemented and compiling cleanly.
+- Next up: Phase 10 — Claude (Opus) to review/design the **mobile controls UX spec** in `docs/design/UI_DESIGN.md` (twin-stick aim+fire feel, ergonomics/presets, opacity/editor UX), then rebuild & test APK on phone.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
-- Blockers: None! Android NDK `r27c` works (path set to `...\AndroidPlayer\NDK\android-ndk-r27c` in External Tools).
+- Blockers: None! Note: HyperOS 3.0 blocks `adb install` (`INSTALL_FAILED_USER_RESTRICTED`) — fastest sideload is `adb push Builds\FlagBandits-test.apk /sdcard/Download/` and tap in File Manager.
 - ~~Untracked: `Assets/Photon/FusionDemos/`, `Assets/Photon/FusionMenu/`~~ → gitignored.
 
 ## Next session
 
-- Task: Phase 10 — install `Builds/FlagBandits-test.apk` on an Android phone to test touch controls, Photon matchmaking, and FPS/performance budget (60 FPS / <150 draw calls / no real-time shadows on mobile), then fix any mobile issues found.
-- Tool: Antigravity → Flash, Medium effort (FAST for mobile UI/perf tweaks; switch to Claude Code → Opus, High effort if netcode bugs appear).
+- Task: Phase 10 — design/refine the mobile controls UX spec in `docs/design/UI_DESIGN.md` (Mini Militia–style aim+fire joystick curves/aim-assist, continuous move+fire ergonomics, 2-thumb vs claw defaults, opacity/grid/presets, and control layout editor UX) building on the compiling v1 scripts.
+- Tool: Claude Code → Opus, High effort (STRONG — design lead for UX, game feel values, and `docs/design/UI_DESIGN.md`).
 
 ## Open Questions
 
@@ -83,6 +83,23 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-29 | Phase 10 — Phone test, 5 mobile bug fixes & v1 twin-stick/layout editor | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
+- Done:
+  1. Connected physical phone (`Xiaomi 2412DPC0AI`, Android 16 / HyperOS 3.0, `Z9LFWWMBDAC6UWUG`), pushed `Builds/FlagBandits-test.apk` to `/sdcard/Download/`, and pulled `adb logcat` + screenshot. Confirmed Quick Play connects to Photon, spawns player + bot, and completes flag capture with `0` errors.
+  2. Fixed 5 real mobile bugs found on device & rebuilt APK (`41.8 MB`, `0` errors, `308s`), confirmed working by Rishi:
+     - **Critical — dead touch input:** `Map_RuinedTown.unity` was missing an `EventSystem`. Added `EventSystem` + `InputSystemUIInputModule` (`AssignDefaultActions()`) to `Map_RuinedTown.unity`, `GameHudSetup.cs`, and runtime fallback in `GameHudUI.cs`.
+     - Hid desktop `Climb ladder` prompt on mobile (`GameHudUI.cs`) so it no longer overlaps `RLD` / `Grenade`.
+     - Removed wrong `90°` rotation on `JumpButton/Icon` (`GameHudSetup.cs` + `GameHUD.prefab`) so `ArrowUp` points up.
+     - Disabled real-time shadows on Mobile (`QualitySettings.asset` `shadows: 0`, `Mobile_RPAsset.asset` `m_MainLightShadowsSupported: 0`, `m_AnyShadowsSupported: 0`, `m_ShadowType: 0`) per `AGENTS.md`.
+     - Removed missing `▶` (`\u25B6`) glyph from `PLAY` button (`MenuHudSetup.cs` + `MainMenuCanvas.prefab`).
+  3. Implemented compiling v1 (`0` errors, NOT yet rebuilt into APK) of Rishi's mobile control upgrades so Claude can refine UX on top of real code:
+     - `FireAimJoystickUI.cs` — Mini Militia–style pull-to-aim & continuous fire twin-stick joystick.
+     - `MobileControlLayoutStore.cs` — persistent `PlayerPrefs` JSON store (`FB_MobileControlLayout_v1`) for per-control position & scale.
+     - `MobileLayoutEditorUI.cs` — in-game layout editor (`Pause → EDIT CONTROLS`): drag buttons + move stick home, resize `65%–160%`, Reset / Cancel / Save.
+     - Wired `AimStickVector` + `IsEditingLayout` into `MobileInputState`, `MobileActionButton`, `FloatingJoystickUI`, `MobileControlsUI`, `ThirdPersonCamera`, `PlayerMovement`, `PlayerShooter`, and `GameHudUI`.
+- Files changed: Assets/_Project/Scripts/UI/HUD/GameHudUI.cs, Assets/_Project/Scripts/Editor/{GameHudSetup,MenuHudSetup}.cs, Assets/_Project/Scenes/Map_RuinedTown.unity, Assets/_Project/Prefabs/UI/{GameHUD,MainMenuCanvas}.prefab, Assets/Settings/Mobile_RPAsset.asset, ProjectSettings/QualitySettings.asset, Assets/_Project/Scripts/UI/Mobile/{MobileControlLayoutStore,FireAimJoystickUI,MobileLayoutEditorUI,MobileInputState,MobileActionButton,FloatingJoystickUI,MobileControlsUI}.cs, Assets/_Project/Scripts/Player/{ThirdPersonCamera,PlayerMovement}.cs, Assets/_Project/Scripts/Combat/PlayerShooter.cs, docs/PROGRESS.md
+- Bugs/Notes: v1 twin-stick + layout editor compiles cleanly (`0` errors) but has NOT been rebuilt into an APK yet — wait for Claude's UX spec in `docs/design/UI_DESIGN.md` first, then implement/tune and rebuild. Note: HyperOS 3.0 refuses `adb install` (`INSTALL_FAILED_USER_RESTRICTED`); use `adb push Builds\FlagBandits-test.apk /sdcard/Download/` and tap in File Manager.
 
 ### 2026-12-29 | Phase 10 — First Android APK build succeeded (NDK r27c & URP fix) | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
 - Done:

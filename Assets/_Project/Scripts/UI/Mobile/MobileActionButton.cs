@@ -34,6 +34,7 @@ namespace FlagBandits.UI
 
         public bool IsPressed => isPressed;
         public bool IsInteractable => isInteractable;
+        public bool ExternalPointerControl { get; set; }
 
         private void Awake()
         {
@@ -87,6 +88,7 @@ namespace FlagBandits.UI
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            if (ExternalPointerControl || MobileInputState.IsEditingLayout) return;
             if (!isInteractable || activePointerId != int.MinValue) return;
             activePointerId = eventData.pointerId;
             isPressed = true;
@@ -101,6 +103,7 @@ namespace FlagBandits.UI
 
         public void OnPointerUp(PointerEventData eventData)
         {
+            if (ExternalPointerControl) return;
             if (eventData.pointerId != activePointerId) return;
             activePointerId = int.MinValue;
             isPressed = false;
@@ -114,6 +117,7 @@ namespace FlagBandits.UI
 
         private void ApplyVisualState()
         {
+            if (ExternalPointerControl) return;
             if (canvasGroup != null)
             {
                 if (!isInteractable) canvasGroup.alpha = disabledAlpha;

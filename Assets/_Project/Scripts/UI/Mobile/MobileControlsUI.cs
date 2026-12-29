@@ -32,16 +32,150 @@ namespace FlagBandits.UI
         [Header("Grenade Hold Tuning")]
         [SerializeField] private float grenadeHoldArcDelay = 0.16f;
 
+        public static MobileControlsUI Instance { get; private set; }
+
         private bool grenadeButtonDown;
         private float grenadeHoldElapsed;
         private bool wasControlsVisible;
+        private bool layoutEditPreview;
+        private bool defaultsCaptured;
+
+        private Vector2 defFirePos, defJumpPos, defReloadPos, defGrenadePos, defContextPos, defJoyPos;
+        private MobileLayoutEditorUI layoutEditor;
+
+        private void Awake()
+        {
+            Instance = this;
+            CaptureDefaultPositions();
+            EnsureAimFireJoystick();
+            EnsureLayoutEditor();
+            ApplySavedLayout();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        private void CaptureDefaultPositions()
+        {
+            if (defaultsCaptured) return;
+            defaultsCaptured = true;
+            if (fireButton != null) defFirePos = (fireButton.transform as RectTransform).anchoredPosition;
+            if (jumpButton != null) defJumpPos = (jumpButton.transform as RectTransform).anchoredPosition;
+            if (reloadButton != null) defReloadPos = (reloadButton.transform as RectTransform).anchoredPosition;
+            if (grenadeButton != null) defGrenadePos = (grenadeButton.transform as RectTransform).anchoredPosition;
+            if (contextButton != null) defContextPos = (contextButton.transform as RectTransform).anchoredPosition;
+            if (moveJoystick != null && moveJoystick.JoystickBase != null)
+            {
+                defJoyPos = moveJoystick.JoystickBase.anchoredPosition;
+            }
+        }
+
+        private void EnsureAimFireJoystick()
+        {
+            if (fireButton == null) return;
+            if (fireButton.GetComponent<FireAimJoystickUI>() == null)
+            {
+                fireButton.gameObject.AddComponent<FireAimJoystickUI>();
+            }
+        }
+
+        private void EnsureLayoutEditor()
+        {
+            if (layoutEditor != null) return;
+            layoutEditor = GetComponent<MobileLayoutEditorUI>();
+            if (layoutEditor == null) layoutEditor = gameObject.AddComponent<MobileLayoutEditorUI>();
+
+            var items = new System.Collections.Generic.List<(string, string, RectTransform, Vector2)>();
+            if (fireButton != null) items.Add(("fire", "FIRE / AIM", fireButton.transform as RectTransform, defFirePos));
+            if (jumpButton != null) items.Add(("jump", "JUMP", jumpButton.transform as RectTransform, defJumpPos));
+            if (reloadButton != null) items.Add(("reload", "RELOAD", reloadButton.transform as RectTransform, defReloadPos));
+            if (grenadeButton != null) items.Add(("grenade", "GRENADE", grenadeButton.transform as RectTransform, defGrenadePos));
+            if (contextButton != null) items.Add(("context", "ACTION", contextButton.transform as RectTransform, defContextPos));
+            if (moveJoystick != null && moveJoystick.JoystickBase != null)
+            {
+                items.Add(("joystick", "MOVE STICK", moveJoystick.JoystickBase, defJoyPos));
+            }
+
+            layoutEditor.Initialize(this, transform as RectTransform, items);
+        }
+
+        public void OpenLayoutEditor()
+        {
+            EnsureLayoutEditor();
+            layoutEditor?.Open();
+        }
+
+        public void SetLayoutEditPreview(bool active)
+        {
+            layoutEditPreview = active;
+            if (active && controlsRoot != null)
+            {
+                controlsRoot.SetActive(true);
+                if (jumpButton != null) jumpButton.gameObject.SetActive(true);
+                if (reloadButton != null) reloadButton.gameObject.SetActive(true);
+                if (grenadeButton != null) grenadeButton.gameObject.SetActive(true);
+                if (contextButton != null)
+                {
+                    contextButton.gameObject.SetActive(true);
+                    contextButton.SetLabel("ACTION");
+                }
+                if (moveJoystick != null && moveJoystick.JoystickBase != null)
+                {
+                    var cg = moveJoystick.JoystickBase.GetComponent<CanvasGroup>();
+                    if (cg != null) cg.alpha = 0.72f;
+                }
+            }
+            else if (!active && moveJoystick != null && moveJoystick.JoystickBase != null)
+            {
+                moveJoystick.RefreshHomeVisual();
+                var cg = moveJoystick.JoystickBase.GetComponent<CanvasGroup>();
+                if (cg != null) cg.alpha = 0.24f;
+            }
+        }
+
+        public void ApplySavedLayout()
+        {
+            CaptureDefaultPositions();
+            ApplyControl("fire", fireButton != null ? fireButton.transform as RectTransform : null, defFirePos);
+            ApplyControl("jump", jumpButton != null ? jumpButton.transform as RectTransform : null, defJumpPos);
+            ApplyControl("reload", reloadButton != null ? reloadButton.transform as RectTransform : null, defReloadPos);
+            ApplyControl("grenade", grenadeButton != null ? grenadeButton.transform as RectTransform : null, defGrenadePos);
+            ApplyControl("context", contextButton != null ? contextButton.transform as RectTransform : null, defContextPos);
+
+            if (moveJoystick != null && moveJoystick.JoystickBase != null)
+            {
+                ApplyControl("joystick", moveJoystick.JoystickBase, defJoyPos);
+                moveJoystick.SetHomePosition(moveJoystick.JoystickBase.anchoredPosition);
+            }
+        }
+
+        private static void ApplyControl(string id, RectTransform rt, Vector2 defaultPos)
+        {
+            if (rt == null) return;
+            if (MobileControlLayoutStore.TryGet(id, out Vector2 savedPos, out float scale))
+            {
+                rt.anchoredPosition = savedPos;
+                rt.localScale = Vector3.one * scale;
+            }
+            else
+            {
+                rt.anchoredPosition = defaultPos;
+                rt.localScale = Vector3.one;
+            }
+        }
 
         private void OnEnable()
         {
 #if UNITY_EDITOR
             MobileInputState.ForceShowForTesting = forceShowInEditor;
 #endif
-            if (fireButton != null)
+            MobileControlLayoutStore.OnLayoutChanged += ApplySavedLayout;
+            ApplySavedLayout();
+
+            bool fireOwnedByAimStick = fireButton != null && fireButton.GetComponent<FireAimJoystickUI>() != null;
+            if (fireButton != null && !fireOwnedByAimStick)
             {
                 fireButton.OnPressedDown += HandleFireDown;
                 fireButton.OnReleased += HandleFireUp;
@@ -67,6 +201,7 @@ namespace FlagBandits.UI
 
         private void OnDisable()
         {
+            MobileControlLayoutStore.OnLayoutChanged -= ApplySavedLayout;
             if (fireButton != null)
             {
                 fireButton.OnPressedDown -= HandleFireDown;
@@ -106,6 +241,12 @@ namespace FlagBandits.UI
             if (!MobileInputState.TouchInputDetected && MobileInputState.HasActiveTouchDevice())
             {
                 MobileInputState.MarkTouchDetected();
+            }
+
+            if (layoutEditPreview)
+            {
+                if (controlsRoot != null && !controlsRoot.activeSelf) controlsRoot.SetActive(true);
+                return;
             }
 
             NetworkPlayer localPlayer = NetworkPlayer.LocalHumanPlayer;

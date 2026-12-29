@@ -175,8 +175,16 @@ namespace FlagBandits.Player
 
         private void HandleMouseLook()
         {
+            if (MobileInputState.IsEditingLayout)
+            {
+                MobileInputState.ConsumeLookDelta();
+                return;
+            }
+
             Vector2 lookDelta = MobileInputState.ConsumeLookDelta() * 0.45f;
+            Vector2 aimStick = MobileInputState.AimStickVector;
             bool hasTouchLook = lookDelta.sqrMagnitude > 0.0001f;
+            bool hasAimStick = aimStick.sqrMagnitude > 0.0001f;
 
             if (isCursorLocked)
             {
@@ -194,7 +202,7 @@ namespace FlagBandits.Player
                     }
                 }
             }
-            else if (!hasTouchLook && !MobileInputState.IsFirePressed)
+            else if (!hasTouchLook && !hasAimStick && !MobileInputState.IsFirePressed)
             {
                 return;
             }
@@ -207,6 +215,16 @@ namespace FlagBandits.Player
 
             yaw += lookDelta.x * sensitivity * 0.1f;
             pitch += (invertY ? 1f : -1f) * lookDelta.y * sensitivity * 0.1f;
+
+            // Mini Militia-style aim+fire joystick continuous turn rate
+            if (hasAimStick)
+            {
+                float aimYawSpeed = 135f * sensitivity * 0.65f;
+                float aimPitchSpeed = 80f * sensitivity * 0.65f;
+                yaw += aimStick.x * aimYawSpeed * Time.deltaTime;
+                pitch += (invertY ? 1f : -1f) * aimStick.y * aimPitchSpeed * Time.deltaTime;
+            }
+
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
 
             if (MobileInputState.ShouldShowTouchControls && MobileInputState.IsFirePressed)

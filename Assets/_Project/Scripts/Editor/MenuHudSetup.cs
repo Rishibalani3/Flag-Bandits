@@ -271,7 +271,7 @@ namespace FlagBandits.Editor
             orangeTri.rectTransform.anchoredPosition = new Vector2(210f, -26f);
 
             playBtn = UISetup.InstantiateChildWidget<UIButtonWidget>("PrimaryButton", rightCol, "PlayButton");
-            playBtn.SetText($"▶  {strings.playButton}");
+            playBtn.SetText(strings.playButton);
             var playRt = playBtn.GetComponent<RectTransform>();
             playRt.anchorMin = new Vector2(0.5f, 0.5f);
             playRt.anchorMax = new Vector2(0.5f, 0.5f);
