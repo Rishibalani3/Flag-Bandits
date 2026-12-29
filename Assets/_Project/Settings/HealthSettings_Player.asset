@@ -12,6 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dc232647da5a16e4fb482bc46a932310, type: 3}
   m_Name: HealthSettings_Player
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Combat.HealthSettings
-  maxHealth: 100
+  maxHealth: 160
   isInvulnerable: 0
   respawnDelay: 3
+  enableRegen: 1
+  regenDelaySeconds: 4
+  regenRatePerSecond: 20
+  flagCarrierRegenMultiplier: 0.5

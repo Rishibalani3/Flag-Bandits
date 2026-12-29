@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 8b (UI Build — Steps 5 & 6 of 6: Private Room UI + Settings/Scoreboard/Respawn/Mortar/Popups) BUILT & COMPILED in Unity `6000.3.29f1` (`0` errors, `0` warnings). **Play Mode testing PENDING for Steps 5 & 6.**
-- Done: Phases 0–7.2 verified; Phase 8b Steps 1–4 verified; Phase 8b Steps 5 & 6 implemented and built into prefabs/scenes (`MainMenuCanvas.prefab`, `GameHUD.prefab`, `Lobby.unity`).
-- Next up: Phase 9 — Playtest + fix (start by testing Phase 8b Steps 5 & 6 UI in Play Mode, then full match / MPPM checks).
+- Phase: 9 (Playtest + fix) — Phase 8b Steps 5 & 6 verified by Rishi; Private Room `CanStartMatch` fixed to count bots toward the 3-player min; Combat & Balance (HP regen, 160 HP TTK, weapon distance falloff) verified; Game Feel & Juice pass implemented (**Play Mode check pending**).
+- Done: Phases 0–8b verified; Phase 9 Combat & Balance verified; Phase 9 Game Feel & Juice scripts added (floating damage numbers, kill streaks/multi-kills, micro screen shake/recoil, shell casings/sparks, procedural SFX polish).
+- Next up: Phase 9 — test Game Feel & Juice in Play Mode, then Phase 10 — Mobile (fix Android NDK, touch/build test).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: Android NDK install failed — fix before Phase 10
@@ -14,8 +14,8 @@
 
 ## Next session
 
-- Task: Phase 9 — Playtest + fix (test Phase 8b Steps 5 & 6 UI first: Private Room, Settings, Scoreboard, Respawn, Mortar View, Pause/Confirm Leave popups).
-- Tool: Antigravity → Flash, Medium effort (FAST for UI/layout tweaks; switch to Claude Code → Opus, High effort if netcode bugs appear).
+- Task: Phase 9 — test Game Feel & Juice in Play Mode (damage numbers, kill streaks, shake/recoil, SFX), then start Phase 10 — Mobile (fix Android NDK & Android build).
+- Tool: Antigravity → Flash, Medium effort (FAST for tuning/UI/NDK setup; switch to Claude Code → Opus, High effort if netcode bugs appear).
 
 ## Open Questions
 
@@ -24,17 +24,17 @@
 ## Backlog — Combat Balance, Game Feel & Engagement
 
 ### Combat & Balance (Rishi's notes — tune in Phase 9 / ScriptableObjects)
-- [ ] **Auto-healing (HP regen):** regenerate HP automatically after being out of combat for X seconds (tunable delay + HP/sec in `PlayerSettings` / `HealthSettings`). Pause regen while taking damage; consider slowing/disabling regen for flag carriers if OP.
-- [ ] **Increase TTK / Player HP tuning:** current `100 HP` feels too low — pistol kills in just a few shots. Raise base HP (e.g., `150–200 HP`) or lower pistol/weapon DPS so fights have room to dodge, cover, and outplay (and make the health bar feel meaningful).
-- [ ] **Weapon damage falloff with distance:** add distance-based damage curves / min-max range falloff in `WeaponSettings` so pistols/shotguns fall off hard at long range while rifles stay stronger at mid-long range.
-- [ ] **Movement boost / unlimited booster:** evaluate dash/sprint boost or unlimited jetpack/booster tuning (per-map vs global; keep flag carrier slowed/balanced so CTF chases stay exciting).
+- [x] **Auto-healing (HP regen):** implemented in `HealthSettings.cs` + `NetworkHealth.cs` (`FixedUpdateNetwork`, State Authority). `HealthSettings_Player.asset`: `enableRegen: true`, `regenDelaySeconds: 4`, `regenRatePerSecond: 20`, `flagCarrierRegenMultiplier: 0.5`. Disabled on dummies (`HealthSettings_Dummy.asset`).
+- [x] **Increase TTK / Player HP tuning:** raised `HealthSettings_Player.asset` `maxHealth` from `100` → `160` (Pistol: `5→8` shots close range, `1.0s→1.6s` TTK; Rifle: `7→10` shots; Shotgun: solid 2-shot close range).
+- [x] **Weapon damage falloff with distance:** added `enableDamageFalloff`, `falloffStartDistance`, `falloffEndDistance`, `minDamageMultiplier`, and `EvaluateDamage(distance)` to `WeaponSettings.cs`; wired in both `PlayerShooter.cs` and `BotCombat.cs`. Tuned assets: Pistol `12–35m` (`0.45×` floor), Rifle `25–65m` (`0.65×`), Shotgun `6–20m` (`0.25×`), Melee off.
+- [x] **Movement boost / unlimited booster:** evaluated — keep **unlimited sprint** on Ruined Town (`9 m/s` vs `6 m/s` walk; disabled for flag carriers at `4.5 m/s`). Do **not** add jetpack/unlimited air-boost globally (would break Ruined Town ladders/rooftops); jetpacks stay map-specific for Sky Islands (`MAP_SKY_ISLANDS.md`). Optional dash/cooldown can be added later if playtest feels slow.
 
 ### Game Feel & Juice (Immediate dopamine on every action)
-- [ ] **Floating damage numbers + headshot/crit pop:** crisp colored numbers on hit, larger gold pop + distinct "dink" sound for headshots/crits.
-- [ ] **Kill streaks & multi-kill callouts:** "DOUBLE KILL!", "FLAG SAVIOR!", "DENIED!" banners + escalating audio pitch.
-- [ ] **Hitstop / micro screen shake / recoil & shell casings:** make every shot, shotgun blast, grenade, and mortar impact feel punchy on mobile and desktop.
-- [ ] **Celebration emotes / victory poses + quick taunt pins:** cheap low-poly animations/emojis after captures and on the Results screen.
-- [ ] **Sound polish:** crisp distinct hitmarker click, kill ding, low-HP heartbeat, footsteps, flag capture fanfare, and mortar whistle.
+- [x] **Floating damage numbers + headshot/crit pop:** added pooled `DamageNumberOverlay.cs` (auto-attached by `GameHudUI`), `HudEvents.OnDamageDealt`, white/gold crit pops (`>= 45` dmg or melee), and `UISoundEffects.PlayHitMarker(isCrit)` dink SFX.
+- [x] **Kill streaks & multi-kill callouts:** added `KillStreakTracker.cs` (`DOUBLE KILL!`, `TRIPLE KILL!`, `BANDIT RAMPAGE!`, `3/5 KILL STREAK!`, `UNSTOPPABLE!`) with escalating kill-ding pitch.
+- [x] **Micro screen shake / recoil & shell casings:** added `ThirdPersonCamera.AddShake` / `AddRecoil` (per-weapon kick + damage shake), brass shell casing ejection, and bullet impact sparks in `PlayerShooter.cs`.
+- [ ] **Celebration emotes / victory poses + quick taunt pins:** cheap low-poly animations/emojis after captures and on the Results screen. (Deferred to art/polish pass.)
+- [x] **Sound polish:** expanded `UISoundEffects.cs` with procedural fallbacks for hitmarker click, crit dink, escalating kill ding, per-weapon shot punch (Pistol/Rifle/Shotgun/Melee), low-HP heartbeat, and footsteps, respecting `SettingsStore` master/SFX volume.
 
 ### Retention & Progression Loops (Bring players back D1 / D7 / D30)
 - [ ] **Fast onboarding (D1):** first 1–2 Quick Play matches gently bot-assisted so new players get early kills, captures, and a win right away; keep queue times short (<10s).
@@ -80,6 +80,15 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-29 | Phase 9 — Private Room bot start fix, Combat & Balance, Game Feel & Juice | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (Medium)
+- Done:
+  1. Verified Phase 8b Steps 5 & 6 in Play Mode (Private Room, Settings, Scoreboard, Respawn, Mortar View, Pause/Confirm Leave popups).
+  2. Fixed `NetworkRoomState.CanStartMatch` so bots count toward the Private Room 3-player minimum (`Players.Count + BotsTeamA + BotsTeamB` when `BotsEnabled`). Verified with 1 human + 2 bots.
+  3. Implemented & verified Combat & Balance: auto-healing HP regen (`HealthSettings.cs`, `NetworkHealth.cs`: 4s delay, 20 HP/s, 0.5× flag carrier, off on dummies), raised player `maxHealth` `100 → 160` (`HealthSettings_Player.asset`), and distance damage falloff (`WeaponSettings.cs`, `PlayerShooter.cs`, `BotCombat.cs`: Pistol `12–35m / 0.45×`, Rifle `25–65m / 0.65×`, Shotgun `6–20m / 0.25×`, Melee off). Evaluated movement boost (keep unlimited sprint on Ruined Town; keep jetpacks map-specific for Sky Islands).
+  4. Implemented Game Feel & Juice (self-attaching, no prefab rebuild needed): `DamageNumberOverlay.cs` (pooled floating damage numbers + gold crit pop), `KillStreakTracker.cs` (multi-kills + streaks + escalating ding pitch), `ThirdPersonCamera.AddShake`/`AddRecoil`, shell casings + impact sparks (`PlayerShooter.cs`), damage shake (`NetworkHealth.cs`), and procedural SFX polish (`UISoundEffects.cs`, `GameHudUI.cs` heartbeat + footsteps). Guarded duplicate kill ding in `CrosshairUI.cs`.
+- Files changed: Assets/_Project/Scripts/Network/{NetworkRoomState,NetworkHealth}.cs, Assets/_Project/Scripts/Combat/{HealthSettings,WeaponSettings,PlayerShooter}.cs, Assets/_Project/Scripts/Bots/BotCombat.cs, Assets/_Project/Scripts/Player/ThirdPersonCamera.cs, Assets/_Project/Scripts/UI/{HudEvents,UISoundEffects,CrosshairUI}.cs, Assets/_Project/Scripts/UI/HUD/{GameHudUI,DamageNumberOverlay,KillStreakTracker}.cs, Assets/_Project/Settings/{HealthSettings_Player,HealthSettings_Dummy,WeaponSettings_Pistol,WeaponSettings_Rifle,WeaponSettings_Shotgun,WeaponSettings_Melee}.asset, docs/PROGRESS.md
+- Bugs/Notes: Combat & Balance and Private Room bot-start verified by Rishi. Game Feel & Juice Play Mode test pending (let Unity recompile first). 2-player MPPM check kept in backlog for MVP pass. Private Room UI layout tweaks skipped for now per Rishi (functional as-is).
 
 ### 2026-12-29 | Phase 11+ — Map 2 and Map 3 design specs (spec only) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done:

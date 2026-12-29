@@ -166,7 +166,10 @@ namespace FlagBandits.UI
 
         public static void TriggerKillMarker()
         {
-            UISoundEffects.PlayKillDing();
+            if (!HudEvents.IsGameHudActive)
+            {
+                UISoundEffects.PlayKillDing();
+            }
             if (Instance != null)
             {
                 Instance.ShowMarker(isKill: true);

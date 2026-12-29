@@ -18,6 +18,10 @@ MonoBehaviour:
   damage: 12
   fireRate: 1.25
   maxRange: 22
+  enableDamageFalloff: 1
+  falloffStartDistance: 6
+  falloffEndDistance: 20
+  minDamageMultiplier: 0.25
   pelletsPerShot: 8
   spreadAngleDegrees: 7.5
   meleeSweepRadius: 0.5

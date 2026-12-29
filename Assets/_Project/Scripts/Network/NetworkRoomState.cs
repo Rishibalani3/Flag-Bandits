@@ -216,9 +216,11 @@ namespace FlagBandits.Network
             if (Mode == RoomMode.PrivateRoom)
             {
                 int minPlayers = settings != null ? settings.minPlayersToStartPrivate : 3;
-                if (Players.Count < minPlayers)
+                int botCount = BotsEnabled ? (Mathf.Max(0, BotsTeamA) + Mathf.Max(0, BotsTeamB)) : 0;
+                int totalPlayers = Players.Count + botCount;
+                if (totalPlayers < minPlayers)
                 {
-                    reason = $"Need {minPlayers} players ({Players.Count}/{minPlayers})";
+                    reason = $"Need {minPlayers} players ({totalPlayers}/{minPlayers})";
                     return false;
                 }
                 if (!AreAllPlayersReady())

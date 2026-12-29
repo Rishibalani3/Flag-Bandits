@@ -16,6 +16,13 @@ namespace FlagBandits.UI
         public string VictimName;
     }
 
+    public struct DamagePopupInfo
+    {
+        public Vector3 WorldPosition;
+        public float Amount;
+        public bool IsCrit;
+    }
+
     /// <summary>
     /// Lightweight static event bridge connecting gameplay scripts to the active uGUI GameHUD
     /// without coupling Gameplay/Combat classes directly to scene HUD prefabs.
@@ -34,6 +41,7 @@ namespace FlagBandits.UI
 
         public static event Action<string> OnToastRequested;
         public static event Action<KillEventInfo> OnPlayerKilled;
+        public static event Action<DamagePopupInfo> OnDamageDealt;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -42,6 +50,7 @@ namespace FlagBandits.UI
             activePrompts.Clear();
             OnToastRequested = null;
             OnPlayerKilled = null;
+            OnDamageDealt = null;
         }
 
         public static void SetGameHudActive(bool active)
@@ -89,6 +98,17 @@ namespace FlagBandits.UI
         public static void NotifyKill(KillEventInfo info)
         {
             OnPlayerKilled?.Invoke(info);
+        }
+
+        public static void NotifyDamageDealt(Vector3 worldPos, float amount, bool isCrit = false)
+        {
+            if (amount <= 0.1f) return;
+            OnDamageDealt?.Invoke(new DamagePopupInfo
+            {
+                WorldPosition = worldPos,
+                Amount = amount,
+                IsCrit = isCrit
+            });
         }
     }
 }

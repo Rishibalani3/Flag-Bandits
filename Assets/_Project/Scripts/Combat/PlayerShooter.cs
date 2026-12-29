@@ -213,7 +213,7 @@ namespace FlagBandits.Combat
                             sampleHitByTarget[damageable] = gunHit;
                             hitTargetsOrder.Add(damageable);
                         }
-                        pendingDamageByTarget[damageable] += weaponSettings.damage;
+                        pendingDamageByTarget[damageable] += weaponSettings.EvaluateDamage(gunHit.distance);
                     }
 
                     Rigidbody rb = gunHit.collider.attachedRigidbody;
@@ -228,16 +228,18 @@ namespace FlagBandits.Combat
             }
 
             bool hitAnyDamageable = false;
+            bool hitAnyCrit = false;
             for (int i = 0; i < hitTargetsOrder.Count; i++)
             {
                 IDamageable target = hitTargetsOrder[i];
                 float totalDamage = pendingDamageByTarget[target];
                 NetworkHealth victimNetHealth = netHealthByTarget[target];
                 RaycastHit sampleHit = sampleHitByTarget[target];
+                bool dealt = false;
 
                 if (victimNetHealth != null && networkShooter != null)
                 {
-                    hitAnyDamageable |= networkShooter.SendDamageToVictim(
+                    dealt = networkShooter.SendDamageToVictim(
                         victimNetHealth,
                         totalDamage,
                         transform.position,
@@ -247,16 +249,29 @@ namespace FlagBandits.Combat
                 else
                 {
                     target.TakeDamage(totalDamage, sampleHit.point, sampleHit.normal);
+                    dealt = true;
+                }
+
+                if (dealt)
+                {
                     hitAnyDamageable = true;
+                    bool isCrit = totalDamage >= 45f;
+                    if (isCrit) hitAnyCrit = true;
+                    HudEvents.NotifyDamageDealt(sampleHit.point, totalDamage, isCrit);
+                    SpawnImpactSpark(sampleHit.point, sampleHit.normal);
                 }
             }
 
             if (hitAnyDamageable)
             {
                 CrosshairUI.TriggerHitMarker();
+                UISoundEffects.PlayHitMarker(hitAnyCrit);
             }
 
             SpawnMuzzleFlash(startPos, baseDirection);
+            SpawnShellCasing(startPos);
+            UISoundEffects.PlayWeaponShot(weaponSettings.weaponType);
+            ApplyShotCameraFeedback(weaponSettings.weaponType);
             weaponVisuals?.PlayFireKick(weaponSettings.weaponType);
             FlagBandits.UI.CrosshairUI.TriggerFireBloom(weaponSettings.weaponType == WeaponType.Shotgun ? 11f : 6f);
 
@@ -343,9 +358,17 @@ namespace FlagBandits.Combat
                     bestTarget.TakeDamage(weaponSettings.damage, bestHit.point, bestHit.normal);
                 }
 
-                if (dealtDamage) CrosshairUI.TriggerHitMarker();
+                if (dealtDamage)
+                {
+                    CrosshairUI.TriggerHitMarker();
+                    UISoundEffects.PlayHitMarker(true);
+                    HudEvents.NotifyDamageDealt(bestHit.point, weaponSettings.damage, true);
+                    SpawnImpactSpark(bestHit.point, bestHit.normal);
+                }
             }
 
+            UISoundEffects.PlayWeaponShot(WeaponType.Melee);
+            ApplyShotCameraFeedback(WeaponType.Melee);
             weaponVisuals?.PlayFireKick(WeaponType.Melee);
             FlagBandits.UI.CrosshairUI.TriggerFireBloom(8f);
             SpawnMeleeSlashEffect(swingOrigin, aimDir);
@@ -431,6 +454,84 @@ namespace FlagBandits.Combat
             }
 
             Destroy(slashObj, 0.1f);
+        }
+
+        private void ApplyShotCameraFeedback(WeaponType type)
+        {
+            switch (type)
+            {
+                case WeaponType.Shotgun:
+                    ThirdPersonCamera.AddShake(0.24f, 0.16f);
+                    ThirdPersonCamera.AddRecoil(1.9f);
+                    break;
+                case WeaponType.Rifle:
+                    ThirdPersonCamera.AddShake(0.07f, 0.08f);
+                    ThirdPersonCamera.AddRecoil(0.55f);
+                    break;
+                case WeaponType.Melee:
+                    ThirdPersonCamera.AddShake(0.11f, 0.10f);
+                    ThirdPersonCamera.AddRecoil(0.45f);
+                    break;
+                default:
+                    ThirdPersonCamera.AddShake(0.05f, 0.07f);
+                    ThirdPersonCamera.AddRecoil(0.35f);
+                    break;
+            }
+        }
+
+        private void SpawnShellCasing(Vector3 muzzlePos)
+        {
+            GameObject shell = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            shell.name = "ShellCasing";
+            Destroy(shell.GetComponent<Collider>());
+            shell.transform.position = muzzlePos - transform.forward * 0.2f + transform.right * 0.12f;
+            shell.transform.localScale = new Vector3(0.03f, 0.03f, 0.08f);
+            shell.transform.rotation = Random.rotation;
+
+            var rend = shell.GetComponent<MeshRenderer>();
+            if (rend != null && flashMaterial != null)
+            {
+                rend.material = flashMaterial;
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            StartCoroutine(AnimateShellCasing(shell.transform, transform.right * Random.Range(1.4f, 2.4f) + Vector3.up * Random.Range(1.5f, 2.3f) - transform.forward * Random.Range(0.1f, 0.6f)));
+        }
+
+        private IEnumerator AnimateShellCasing(Transform shell, Vector3 velocity)
+        {
+            float elapsed = 0f;
+            const float lifetime = 0.42f;
+            Vector3 spin = new Vector3(Random.Range(420f, 720f), Random.Range(240f, 540f), 0f);
+            while (elapsed < lifetime && shell != null)
+            {
+                float dt = Time.deltaTime;
+                elapsed += dt;
+                velocity.y -= 9.8f * dt;
+                shell.position += velocity * dt;
+                shell.Rotate(spin * dt);
+                yield return null;
+            }
+            if (shell != null) Destroy(shell.gameObject);
+        }
+
+        private void SpawnImpactSpark(Vector3 point, Vector3 normal)
+        {
+            GameObject spark = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            spark.name = "ImpactSpark";
+            Destroy(spark.GetComponent<Collider>());
+            spark.transform.position = point + normal * 0.05f;
+            spark.transform.rotation = Random.rotation;
+            spark.transform.localScale = Vector3.one * 0.14f;
+
+            var rend = spark.GetComponent<MeshRenderer>();
+            if (rend != null && flashMaterial != null)
+            {
+                rend.material = flashMaterial;
+                rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            Destroy(spark, 0.11f);
         }
 
         private void SpawnMuzzleFlash(Vector3 position, Vector3 direction)
