@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 10 (Mobile) — Android APK **installed & working on physical phone** (`Xiaomi 2412DPC0AI`, Android 16 / HyperOS 3.0)! Fixed missing `EventSystem` in `Map_RuinedTown.unity` (touch input now works), `Climb ladder` prompt overlap, `JUMP` arrow rotation, Mobile shadows OFF, and missing `▶` glyph. Drafted v1 Twin-Stick Aim+Fire joystick + dynamic Control Layout Editor (`0` compile errors, APK rebuild pending after Claude UX spec).
+- Phase: 10 (Mobile) — APK runs on a real phone (`Xiaomi 2412DPC0AI`). **Mobile Controls spec v2 written** (`docs/design/UI_DESIGN.md` §7): hybrid drag-aim + edge-turn Fire stick, auto-sprint follow-stick, touch aim assist with line-of-sight, grenade aim stick, Swap replaces Reload, presets (Thumbs/Claw/Lefty), layout editor v2, build steps A–F + acceptance checks.
 - Done: Phases 0–9 verified; Phase 10 first APK verified on real hardware + 5 mobile fixes rebuilt and confirmed working by Rishi; v1 `FireAimJoystickUI`, `MobileControlLayoutStore`, and `MobileLayoutEditorUI` implemented and compiling cleanly.
-- Next up: Phase 10 — Claude (Opus) to review/design the **mobile controls UX spec** in `docs/design/UI_DESIGN.md` (twin-stick aim+fire feel, ergonomics/presets, opacity/editor UX), then rebuild & test APK on phone.
+- Next up: Phase 10 Step A of `UI_DESIGN.md` §7.15 (MobileControlsSettings asset, ref-px look pipeline, move stick upgrades, stuck-input guards, jump buffer/coyote), then Step B (Fire/Aim stick).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: None! Note: HyperOS 3.0 blocks `adb install` (`INSTALL_FAILED_USER_RESTRICTED`) — fastest sideload is `adb push Builds\FlagBandits-test.apk /sdcard/Download/` and tap in File Manager.
@@ -14,8 +14,8 @@
 
 ## Next session
 
-- Task: Phase 10 — design/refine the mobile controls UX spec in `docs/design/UI_DESIGN.md` (Mini Militia–style aim+fire joystick curves/aim-assist, continuous move+fire ergonomics, 2-thumb vs claw defaults, opacity/grid/presets, and control layout editor UX) building on the compiling v1 scripts.
-- Tool: Claude Code → Opus, High effort (STRONG — design lead for UX, game feel values, and `docs/design/UI_DESIGN.md`).
+- Task: Phase 10 — implement `docs/design/UI_DESIGN.md` §7.15 Steps A then B (read §7.1–7.5, 7.13, 7.14 first). Phone-test after each step. Steps C–F follow in later sessions.
+- Tool: Antigravity → Flash, Medium effort (FAST — the spec has exact formulas and values). If the aim feel or assist (Step C) misbehaves on the phone, switch to Claude Code → Opus, High.
 
 ## Open Questions
 
@@ -73,6 +73,7 @@
 - 2026-12-19: Bot teamwork applies only to teams of 3+ (`BotSettings.teamworkMinTeamSize`); 1v1 and 2v2 keep the old behavior. Attackers group up before midfield, bots escort their carrier (human or bot), aim 4° worse at any carrier on the move, and no longer prefer the carrier over closer enemies.
 
 - 2026-12-29: Team B color is universally Red (`#F24040`, matching `FlagRedMat.mat`) across 3D and UI (`ORANGE` labels changed to `RED`). Internal field/GameObject names (`teamOrange`, `OrangeWing`, etc.) kept intact to preserve prefab references.
+- 2026-12-29: Mobile Controls spec v2 (`UI_DESIGN.md` §7): Fire stick = touch-to-fire + 1:1 drag aim + edge-turn spin (replaces v1 pure rate stick); auto-sprint at ≥0.8 stick deflection (parity with desktop Shift); Reload button removed (no magazines) → Swap; grenade becomes an aim stick with cancel; touch aim assist Off/Light/Strong with LOS (never through walls); presets Thumbs/Claw/Lefty; layout stored side-relative (`FB_MobileLayout_v2`). Mobile control sizes/positions live in `MobileControlsSettings.asset` (AGENTS.md UI rule updated).
 - 2026-12-29: Gitignored unused Photon sample folders (`Assets/Photon/FusionDemos/`, `Assets/Photon/FusionMenu/`). Removed `DevTestDummies` from `Map_RuinedTown.unity`.
 
 ## Log (newest first)
@@ -83,6 +84,13 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-29 | Phase 10 — Mobile Controls & HUD UX spec v2 (spec only) | Author: Rishi | Tool: Claude Code | Model: Opus 5.5
+- Done:
+  1. Reviewed the v1 mobile scripts and wrote `docs/design/UI_DESIGN.md` §7 (v2): feel goals, Thumbs default layout with hit radii, move stick (floating/fixed, follow, auto-sprint, axis snap), hybrid Fire/Aim stick (drag aim + edge turn, formulas + defaults), look zone, touch aim assist (friction/tracking/pull, LOS), grenade aim stick, Swap, context `mobileLabel`, state table, stuck-input guards, opacity/perf budget, layout editor v2 (validation, undo, grid, presets), Settings rows, `MobileControlsSettings` asset, file-by-file keep/replace table, build steps A–F, 10 acceptance checks.
+  2. Updated §5/§6 of UI_DESIGN.md to match; AGENTS.md UI rule now points mobile control sizes to `MobileControlsSettings.asset`.
+- Files changed: docs/design/UI_DESIGN.md, AGENTS.md, docs/PROGRESS.md
+- Bugs/Notes (v1 issues the spec fixes): sensitivity used device px (≈2× faster on wide phones); aim assist pulled through walls; Reload button did nothing; move zone overlapped the weapon dock; uGUI 10 px drag threshold delayed every stick; resize let buttons drop below 120 px; editor toolbar buttons 96 px; layout saved raw positions (drift on other aspect ratios); no release on app pause (stuck fire); mobile had no sprint (6 vs 9 m/s). No code changed or tested.
 
 ### 2026-12-29 | Phase 10 — Phone test, 5 mobile bug fixes & v1 twin-stick/layout editor | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
 - Done:

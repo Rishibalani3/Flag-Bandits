@@ -1,4 +1,4 @@
-# UI Design — Flag Bandits (spec v1, by Claude)
+# UI Design — Flag Bandits (spec v1, by Claude; §7 Mobile Controls v2)
 
 ## Principles
 1. **Thumb-first:** designed for a 5–6" phone in landscape, then
@@ -111,8 +111,8 @@ then [JOIN].
   is ready. Uneven teams are allowed.
 
 ### 5. Settings
-Tabs: **Controls** (sensitivity, invert Y, button layout editor
-later), **Audio** (master, music, SFX), **Graphics** (Low/Med/High,
+Tabs: **Controls** (desktop: mouse sensitivity, invert Y; touch: see
+§7.12 incl. [EDIT LAYOUT]), **Audio** (master, music, SFX), **Graphics** (Low/Med/High,
 FPS 30/60), **Account** (name).
 
 ### 6. In-Game HUD
@@ -124,8 +124,8 @@ FPS 30/60), **Account** (name).
 │                      +  ← crosshair          │
 │  ◄ off-screen flag arrows on screen edges ►  │
 │                                              │
-│  (joystick)      ████ 100 HP     [🔄] [💣]   │
-│                  Rifle 24/90     [⬆]  [🔫]   │
+│  (move stick)    ████ 100 HP   [ctx] 💣  ⇄   │
+│                  [1][2][3] dock     ⬆  (FIRE) │
 └──────────────────────────────────────────────┘
 ```
 - **Top center:** score + timer. Under each score, a flag status
@@ -134,22 +134,386 @@ FPS 30/60), **Account** (name).
 - **Off-screen arrows:** always point to both flags (team colored).
 - **Bottom center:** health bar (turns danger red below 30%) + weapon
   and ammo.
-- **Context button:** appears above Fire only when relevant: "Pick
-  up", "Climb", "Lock door", "Use mortar".
+- **Context button:** appears only when relevant ("Pick up", "Lock
+  door", "Use mortar", "Exit"). See §7.7 for touch; desktop shows the
+  text prompt.
 
-### 7. Mobile Controls
-| Control | Position | Behaviour |
-|---|---|---|
-| Move | Left half, floating joystick | Appears where the thumb lands |
-| Aim/look | Right half, drag | Drag anywhere not on a button |
-| Fire | Bottom right, 180px | Hold to fire; light aim assist |
-| Jump | Left of Fire | Tap |
-| Reload | Above Fire | Tap (auto-reloads when empty) |
-| Grenade | Above Jump | Tap = throw; hold = show arc |
-| Context | Above Reload | Only when available |
-- All buttons are semi-transparent (60%) and brighten on press.
-- Desktop: WASD, mouse, Space, R, G, E; key hints are shown only on
-  desktop.
+### 7. Mobile Controls (spec v2, Phase 10)
+
+This section replaces the v1 mobile table. Implement it exactly. Every
+number marked **[T]** is a tuning value: it lives in
+`Assets/_Project/Settings/MobileControlsSettings.asset` (7.13), never in code.
+
+#### 7.1 Feel goals
+1. **Your thumbs never let go.** The left thumb moves the whole match. The
+   right thumb aims and fires in one motion and never has to lift to keep
+   tracking a target.
+2. **Precise when small, fast when big.** A small drag gives fine aim, and
+   pulling to the edge spins the camera.
+3. **Effortless strafing.** Moving, sprinting, and firing at the same time
+   is the default state. It takes no extra input.
+4. **Your layout is yours.** Any control can be moved and resized, saved
+   per device, and it survives different screen shapes.
+
+#### 7.2 Default layout ("Thumbs" preset, reference 1920×1080)
+```
+┌────────────────────────────────────────────────────────────────┐
+│ kill feed            ◆ 2 [4:32] 1 ▲                     [⏸]    │
+│                                                                │
+│                                                                │
+│   MOVE ZONE                   +              LOOK ZONE         │
+│   (left 36%, bottom 72%)  (crosshair)   (drag = look only)     │
+│                                                                │
+│                                          [USE MORTAR]  (💣)  (⇄)│
+│      ( ◯ )            ████ HP ████                             │
+│    move stick        [1][2][3] dock          (⬆)      ( FIRE ) │
+└────────────────────────────────────────────────────────────────┘
+```
+Positions are the control **center**, in reference px, measured from the
+bottom edge and the named side edge of the SafeArea. The SafeArea already
+includes the 48 px edge padding.
+
+| Control | id | Side | x | y | Visual size | Hit radius |
+|---|---|---|---|---|---|---|
+| Move stick home | `move` | L | 260 | 230 | base 240, knob 100 | (whole move zone) |
+| Fire / Aim stick | `fire` | R | 190 | 190 | 200 | 140 |
+| Jump | `jump` | R | 420 | 110 | 140 | 90 |
+| Grenade stick | `grenade` | R | 380 | 340 | 130 | 85 |
+| Swap weapon | `swap` | R | 200 | 420 | 120 | 80 |
+| Context (pill) | `context` | R | 620 | 330 | 240×110 | rect + 20 |
+
+- **Hit radius** is what actually takes touches. It uses a circle raycast
+  filter (`ICanvasRaycastFilter`), not the square rect. Rule:
+  `hit = max(visualRadius × scale + 20, 60)`. The 60 keeps the
+  120 px minimum touch target even at 65% scale. Fire uses +40 instead of
+  +20.
+- The **Reload button is removed.** Weapons have no magazines (ammo is one
+  pool), so reload did nothing. **Swap** takes its place.
+- The move zone is the left 36% of the SafeArea, from the bottom to 72% of
+  its height (anchors `(0,0)–(0.36,0.72)`). It stays clear of the weapon dock
+  (bottom center), which v1 overlapped, and of the kill feed.
+- The look zone is the rest of the lower screen on the right
+  (`(0.36,0)–(1,0.85)`). It sits behind all buttons.
+- Protected zones (no control may overlap them; see 7.10): the crosshair
+  box (400×300 centered), the score header (700×200 top-center), and the
+  pause button (160×160 top-right).
+
+#### 7.3 Move stick (left thumb)
+| Behaviour | Value |
+|---|---|
+| Mode | **Floating** (default): the base appears where the thumb lands in the move zone. **Fixed**: the base stays at home and any touch in the zone drives it (Settings option). |
+| Max knob travel | 100 ref px **[T]** |
+| Dead zone | 0.12 **[T]** |
+| Speed | Past the dead zone you always move at full walk speed. No analog creep: this is an arcade game. |
+| **Auto-sprint** | Deflection ≥ 0.80 sprints (`sprintSpeed`, same as desktop Shift). Sprint stops below 0.70 (hysteresis). **[T]** Flag carriers never sprint (existing rule). |
+| Base follows thumb | If the thumb goes past max travel, the base slides after it so the knob stays on the rim. You never "fall off" the stick. The base stays inside the move zone. |
+| Direction snap | Within ±8° **[T]** of straight forward, back, left, or right, the input snaps to that axis, so straight runs don't drift. |
+| Release | Movement stops at once. The base fades back to the home ghost in 0.12 s. |
+| Rest look | A ghost ring at home at 50% of the control opacity, so new players see where to put their thumb. |
+| Sprint look | The knob turns `accent` and a small `»` chevron appears in the move direction. |
+
+- Every stick and the look zone set `eventData.useDragThreshold = false`
+  in `OnInitializePotentialDrag`. Otherwise uGUI's 10 px drag threshold adds
+  a dead start to every touch, which is a v1 bug.
+
+#### 7.4 Fire / Aim stick (right thumb), the core control
+One touch does both jobs. **Touch down = start firing at once. Drag =
+aim while firing.** Aiming has two layers that add together:
+
+**A. Drag aim (precision).** Every frame, the thumb's movement in
+reference px rotates the camera 1:1, like the look zone:
+```
+yaw   += Δx × lookDegPerPx × fireDragMul × userLookSens × assistFriction
+pitch += Δy × lookDegPerPx × pitchRatio × fireDragMul × userLookSens × assistFriction   (sign per Invert Y)
+```
+**B. Edge turn (big turns).** Let `o` be the touch-down point and `d` the
+thumb minus `o`, with `r = |d|`. When `r > edgeStart`:
+```
+t        = clamp01((r − edgeStart) / (edgeFull − edgeStart))
+yawRate  = (d.x / r) × edgeYawMax × t² × userTurnSpeed × assistFriction
+pitchRate= sign(d.y) × max(0, (|d.y|/r − 0.5) / 0.5) × edgePitchMax × t² × userTurnSpeed
+```
+(Pitch only turns when the pull is more vertical than 30° above or below
+horizontal, so a sideways spin doesn't drift up or down.)
+If `r > edgeFull`, the origin `o` is dragged along so `r = edgeFull`. Pulling
+back inward then slows the turn right away.
+
+| [T] value | Default |
+|---|---|
+| `lookDegPerPx` | 0.20 °/ref px (a 3 cm thumb drag is about 65°) |
+| `pitchRatio` | 0.75 |
+| `fireDragMul` | 0.85 (a bit steadier than the look zone while shooting) |
+| `edgeStart` / `edgeFull` | 90 / 170 ref px |
+| `edgeYawMax` / `edgePitchMax` | 180 / 60 °/s |
+
+- All touch deltas are converted to **reference px**
+  (`delta / canvas.scaleFactor`) before any gain is applied. v1 used raw
+  device pixels, so the same swipe turned about twice as far on a
+  2400-px-wide phone as on a 1280-px one.
+- No smoothing or filtering of drag aim (it adds lag). Edge turn is
+  rate-based and smooth by nature.
+- Release stops firing and edge turn on the same frame.
+- Semi-auto weapons (shotgun, knife) keep firing at their `fireRate`
+  while held (existing hold-to-fire rule).
+- **When firing is blocked** (climbing a ladder, match freeze), the stick
+  is dimmed to 25% but **still aims**. Only firing is off.
+- **Why a hybrid and not v1's pure rate stick:** Mini Militia is 2D, so
+  stick direction can be the aim direction there. In a 3D orbit camera,
+  a pure rate stick (deflection = turn speed) is hard to track with,
+  because you steer a velocity, not the crosshair. Drag aim gives
+  Mini Militia's "the thumb is the gun" directness. Edge turn gives the
+  "pull the stick and keep turning" feel for 180° turns.
+
+**Visuals**
+- At rest: a circle at `danger` fill, ring outline, and the **current
+  weapon's silhouette** (pistol, rifle, shotgun, knife). Under the icon:
+  special-weapon ammo (`24`). Nothing is shown for infinite ammo. The
+  ammo text turns `danger` at ≤ 25% of max.
+- Held: the button goes to 100% alpha. Centered on the **touch origin**:
+  an inner ring (radius `edgeStart`, white 35%), an outer ring (radius
+  `edgeFull`, `accent` 70%), a 72 px knob under the thumb, and a thin line
+  from the origin to the knob. While edge turn is on, the outer ring glows
+  (`accent` alpha 0.4 → 1.0 with `t`) and an arrow chevron sits on the ring
+  in the turn direction.
+- Each shot: the button pulses scale 1.0 → 1.06 → 1.0 over 0.08 s.
+
+#### 7.5 Look zone
+- Drag = look only (never fires). One pointer at a time. A tap does nothing.
+- Gain: `lookDegPerPx × userLookSens × assistFriction`, plus mild
+  acceleration for flick turns:
+  `gain × lerp(1.0, 1.35, InverseLerp(800, 2400, dragSpeed ref px/s))` **[T]**.
+  Acceleration is on the look zone only. The fire stick stays linear so
+  tracking is consistent.
+
+#### 7.6 Touch aim assist (`TouchAimAssist.cs`)
+Only on touch input. **Never** for mouse, never in mortar view, and never
+through walls or at teammates. Settings: **Off / Light (default) / Strong**.
+
+**Target pick (each frame a finger is on the fire stick, grenade stick, or look zone):**
+- Candidates: `NetworkPlayer.ActivePlayers` (bots included) that are on
+  the enemy team and alive.
+- Aim point = the target's collider `bounds.center` + 0.2 m up (chest).
+- Range ≤ the current weapon's `maxRange` (knife: 4 m).
+- Line of sight: one raycast from the camera to the aim point, ignoring
+  your own root and triggers. Anything else in the way = no target.
+- Assist cone half-angle `= clamp(atan(1.0 m / dist), 2°, 8°)` **[T]**.
+  Pick the candidate with the smallest angle off the crosshair.
+
+| Effect | When | Light | Strong |
+|---|---|---|---|
+| **Friction** (slowdown) | Target inside a 0.6 m-radius cone | sens × 0.60 | × 0.45 |
+| **Tracking** (follows target motion) | Firing or moving, target in the assist cone | adds 35% of the target's angular velocity | 55% |
+| **Pull** (gentle magnet) | Firing, target in the assist cone | ≤ 10 °/s toward the target | ≤ 18 °/s |
+
+- Tracking: angular velocity = the frame-to-frame change in the
+  camera→aim-point direction (yaw and pitch), clamped to 90 °/s. This
+  counters both the target's movement and your own strafing, and it is
+  what makes "walk and shoot" stick.
+- Pull is suppressed for 0.25 s after your own aim input passes 150 °/s, so
+  a deliberate flick away is never fought.
+- Replaces v1's `ApplyLightTouchAimAssist`, which pulled at an exponential
+  rate of 3.5/s with no line-of-sight check (it pulled toward enemies
+  behind walls).
+- **Crosshair feedback (all platforms):** `CrosshairUI` tints `danger`
+  while an enemy with line of sight sits inside the friction cone. Desktop
+  uses one center raycast for this.
+
+#### 7.7 Other controls
+| Control | Behaviour |
+|---|---|
+| **Jump** | Tap. Movement buffers jump input 0.12 s before landing and allows 0.10 s of coyote time after walking off a ledge (`PlayerSettings.jumpBufferTime`, `coyoteTime`, shared with desktop). On a ladder, jump = jump off. |
+| **Grenade stick** | **Quick tap** (released in < 0.18 s and moved < 20 px): throw straight along the crosshair. **Hold**: the arc preview shows at once, and dragging aims the camera exactly like the fire stick (drag aim + edge turn, no firing). **Release** throws. While held, a ✕ cancel chip (120 px, `danger`) appears 170 px above the button. Releasing on it cancels without throwing. Label = grenade count. Disabled (25%) with a lock icon at 0 grenades or while carrying the flag. |
+| **Swap** | Tap = `WeaponLoadout.CycleWeapon(+1)` (pistol → special → knife, skipping empty). The icon shows the weapon you **will switch to**. Locked (lock icon, 25%) while carrying the flag. Dock cards stay tappable too. |
+| **Context** | A pill that appears only when there is an action. It pops in (`panelPop`, 0.2 s). The label comes from the prompt's `mobileLabel` (7.14): `PICK UP`, `LOCK DOOR`, `UNLOCK DOOR`, `USE MORTAR`, `EXIT` (`danger` fill). Prompts without a `mobileLabel` (e.g. "Climb ladder") show no button. |
+
+#### 7.8 State rules
+| State | Move | Fire stick | Jump | Grenade | Swap | Context |
+|---|---|---|---|---|---|---|
+| Normal | ✓ | ✓ | ✓ | ✓ | ✓ | if prompt |
+| Flag carrier | ✓ (no sprint) | pistol only | ✓ | 🔒 | 🔒 | if prompt |
+| On ladder | climbs | aims only (dim) | jump off | 🔒 | ✓ | hidden |
+| Mortar | moves reticle | **tap = fire mortar**; drag moves the reticle (`delta × 0.6`, existing mortar gain); no edge turn | hidden | hidden | hidden | **EXIT** |
+| Dead / respawn | hidden | hidden | hidden | hidden | hidden | hidden |
+| Match ended | hidden | hidden | hidden | hidden | hidden | hidden |
+| Pause popup open | `MobileInputState.ReleaseAll()` when it opens; the popup scrim blocks touches | | | | | |
+| Layout editor | no gameplay input (existing `IsEditingLayout`) | | | | | |
+
+**Stuck-input guards (required):** call `ReleaseAll()` on
+`OnApplicationPause(true)` and `OnApplicationFocus(false)`. Every frame,
+each control checks that its `pointerId` is still a pressed touch on
+`Touchscreen.current`, and releases it if not. Pulling down the
+notification shade must never leave you firing or walking.
+
+#### 7.9 Opacity and look
+- One global **Controls opacity** setting: 20–100%, default 60%. This is the
+  rest alpha of every control. Pressed = 100%. Disabled = 25% of the rest
+  alpha. The move ghost = 50% of the rest alpha.
+- Colors come from UITheme: Fire `danger`, Jump `panelLight`,
+  Grenade/Swap `panel`, Context `accent` (EXIT `danger`), rings and knobs
+  `accent`/`text`.
+- Mobile controls get their **own nested Canvas + GraphicRaycaster**, so
+  knob motion every frame doesn't rebuild the HUD canvas. Budget: ≤ 6 draw
+  calls and **zero GC allocations per frame**.
+- On touch devices, hide the grenade card in the bottom weapon dock (the
+  grenade button shows the count). The dock keeps pistol, special, and knife.
+
+#### 7.10 Control layout editor (`MobileLayoutEditorUI`)
+**Entry points:** Settings → Controls → **[EDIT LAYOUT]** (main menu and
+in-game), and Pause → **EDIT CONTROLS** (existing). In a match the toolbar
+shows a small `danger` note: "Match is still running".
+
+```
+┌────────────────────────────────────────────────────────────────┐
+│ [↶ UNDO] [PRESET: Thumbs ▾] [GRID ▣]     [RESET] [CANCEL] [SAVE] │ ← all ≥120 px tall
+│                                                                │
+│   ┌ ─ move zone ─ ┐            ┌──────────────────────────┐    │
+│     ( ◯ home )                 │ FIRE / AIM               │    │ ← selection card:
+│   └ ─ ─ ─ ─ ─ ─ ─ ┘            │ Size  [−] ━━━●━━ [+] 110% │    │   opposite half from
+│                                │ Opacity (all) ━━●━━  60% │    │   the selected control
+│                     (💣) (⇄)   └──────────────────────────┘    │
+│                  (⬆)    ( FIRE )                                │
+└────────────────────────────────────────────────────────────────┘
+```
+- The backdrop dims to 50%, and the real controls show at full alpha with
+  a handle outline and a name tag. The Context pill is always shown here.
+- **Drag** moves a control with zero lag. **Grid** (on by default) snaps
+  centers to 20 px. When a center lines up within 8 px of another control's
+  center, it snaps and shows a thin `accent` guide line.
+- **Size:** a slider plus −/+ steps (5%), 65–160%. Pinching on the selected
+  control also resizes (step E polish). The hit radius never drops below
+  60 px (7.2).
+- **Opacity (all):** 20–100%, with a live preview.
+- **Validation (live):** a control turns red with a ⚠ when its hit area
+  overlaps another control's hit area, leaves the SafeArea, or touches a
+  protected zone (7.2). **SAVE is disabled while anything is red.** Tapping
+  it then shows the toast "Fix red controls first".
+- **Undo:** 20 steps (each drag end, size change, preset change).
+- **Preset dropdown:** Thumbs / Claw / Lefty / Custom (7.11). Choosing a
+  preset after edits asks first ("Replace your layout?").
+- **RESET** = the defaults of the preset you started from (asks first).
+  **CANCEL** = restore the snapshot taken on open. **SAVE** = persist, toast
+  "Controls saved".
+- Toolbar buttons are ≥ 120×120 px (v1's were 96 px tall, which broke the
+  minimum touch target).
+- The editor works without a match. The Main Menu instantiates the same
+  `MobileControls.prefab` in preview mode (7.14).
+
+**Storage:** PlayerPrefs key `FB_MobileLayout_v2`, JSON:
+`{ presetId, opacity, entries:[{ id, side(0=L,1=R), x, y, scale }] }`.
+`x` is the distance from the control's side edge, `y` from the bottom, in ref
+px, inside the SafeArea. At save time, `side` = the half its center is in.
+This keeps controls thumb-relative on 16:9, 20:9, and 4:3 screens (v1
+saved raw anchored positions, which drift on other aspect ratios). On load,
+clamp each control into the SafeArea. A control that is still invalid falls
+back to its preset default. Ignore and delete v1 data (`FB_MobileControlLayout_v1`,
+which never shipped).
+
+#### 7.11 Presets (data in `MobileControlsSettings.presets`)
+| id | Thumbs (default) | Claw (4-finger) | Lefty |
+|---|---|---|---|
+| move | L 260,230 | L 260,230 | R 260,230 |
+| fire | R 190,190 | R 220,220 | L 190,190 |
+| jump | R 420,110 | R 190,640 (right index) | L 420,110 |
+| grenade | R 380,340 | L 230,620 (left index) | L 380,340 |
+| swap | R 200,420 | R 420,640 | L 200,420 |
+| context | R 620,330 | L 470,620 | L 620,330 |
+
+- The move zone and look zone follow the `move` entry's side: Lefty puts
+  the move zone on the right 36% and the look zone on the left.
+- Editing any preset saves as **Custom** (one custom slot for MVP).
+
+#### 7.12 Settings → Controls tab (touch devices)
+| Row | Range | Default | Store key |
+|---|---|---|---|
+| Look sensitivity | 0.3–2.0× | 1.0 | `FB_TouchLookSens` |
+| Aim-stick turn speed | 0.5–1.5× | 1.0 | `FB_TouchTurnSpeed` |
+| Aim assist | Off / Light / Strong | Light | `FB_AimAssist` |
+| Move stick | Floating / Fixed | Floating | `FB_MoveStickMode` |
+| Controls opacity | 20–100% | 60% | (in layout JSON) |
+| Invert Y | toggle | off | `FB_InvertY` (shared) |
+| [EDIT LAYOUT] | button | | |
+
+Desktop keeps the existing mouse **Sensitivity** row. Touch rows are
+hidden on desktop and the mouse row on touch. All labels go in
+`UIStrings`.
+
+**First-match hints (touch, first 2 matches):** a coach bubble by the fire
+stick, "Hold & drag to aim + shoot", which disappears on the first shot. A
+second bubble by the move zone, "Push to the edge to sprint", disappears on
+the first sprint. Flag in PlayerPrefs `FB_TouchHintsShown`.
+
+#### 7.13 Tuning asset: `MobileControlsSettings` (ScriptableObject)
+`Assets/_Project/Settings/MobileControlsSettings.asset`, loaded like
+`UITheme` (a `Resources` fallback is allowed). It holds **every [T] value
+above**: move stick (travel, dead zone, sprint on/off thresholds, snap
+angle, home fade), fire/grenade stick (`lookDegPerPx`, `pitchRatio`,
+`fireDragMul`, edge start/full, edge yaw/pitch max), look acceleration
+(min/max speed, max gain), aim assist (per level: friction cone, friction
+mult, tracking share, pull rate; plus the cone formula, LOS, and the flick
+suppress threshold and time), grenade (quick-tap time and distance,
+cancel chip offset), visuals (sizes, hit padding, per-shot pulse,
+disabled alpha), and the preset table. Mobile control **sizes and
+positions** live here, not in UITheme. Colors and fonts still come from
+UITheme.
+
+#### 7.14 Architecture (what to keep from the v1 draft)
+| File | Action |
+|---|---|
+| `UI/Mobile/MobileInputState.cs` | **Keep, extend.** The look delta unit becomes **ref px**. Add `SprintHeld`, `EdgeTurn` (Vector2, already curved and signed), `ConsumeSwapPressed()`, `CancelGrenade()`, `ReleaseAll()`. Remove `AimStickVector`. |
+| `UI/Mobile/FloatingJoystickUI.cs` | **Keep, refine** per 7.3 (follow, fixed mode, sprint, snap, drag threshold off, ref px). |
+| `UI/Mobile/FireAimJoystickUI.cs` | **Replace** with `AimStickUI.cs` (`Kind = Fire \| Grenade`) per 7.4 / 7.7. Delete the old file and its .meta. It was only added at runtime, so no prefab references break. |
+| `UI/Mobile/TouchLookAreaUI.cs` | **Keep, refine** (ref px, acceleration, drag threshold off). |
+| `UI/Mobile/MobileActionButton.cs` | **Keep, refine:** circular hit filter, opacity from settings, lock icon, disabled alpha. |
+| `UI/Mobile/MobileControlsUI.cs` | **Keep, refine:** the state table (7.8), swap, context via `mobileLabel` (delete the string parsing in `IsActionablePrompt`/`ShortenContextLabel`), apply presets and side, stuck-input guards, preview mode for the menu editor. |
+| `UI/Mobile/MobileControlLayoutStore.cs` | **Keep, rewrite schema** to v2 (7.10). |
+| `UI/Mobile/MobileLayoutEditorUI.cs` | **Keep, extend** per 7.10. |
+| `Player/ThirdPersonCamera.cs` | Consume the ref-px look delta and `EdgeTurn` with the gains from settings. Call `TouchAimAssist`. Delete `ApplyLightTouchAimAssist`. |
+| `Player/TouchAimAssist.cs` | **New** (7.6). No allocations; `RaycastNonAlloc`. |
+| `Player/PlayerMovement.cs` | Mobile sprint from `SprintHeld`. Jump buffer and coyote time. |
+| `Player/PlayerSettings.cs` | Add `jumpBufferTime = 0.12`, `coyoteTime = 0.10`. |
+| `Combat/WeaponLoadout.cs` | Swap and grenade cancel. Remove the "AUTO-RELOAD ACTIVE" reload handler. |
+| `UI/HudEvents.cs` | `ReportPrompt(id, text, priority, mobileLabel = null)`. `NetworkDoor`, `NetworkPickup`, and `NetworkMortar` pass their labels. |
+| `UI/CrosshairUI.cs` | Enemy-under-crosshair tint (7.6). |
+| `UI/SettingsStore.cs`, `UI/Menu/SettingsPanelUI.cs`, `Editor/Step6UiSetup.cs` | Touch rows (7.12). |
+| `Editor/GameHudSetup.cs` | Build `Prefabs/UI/MobileControls.prefab` (nested Canvas) and nest it in GameHUD. New zone anchors. Hide the grenade dock card on touch. |
+| `UI/HUD/GameHudUI.cs` | `ReleaseAll()` when pause opens. Keep the EDIT CONTROLS button. |
+
+#### 7.15 Build order (Phase 10). Test on the phone after each step.
+- **A.** `MobileControlsSettings` + SettingsStore keys + ref-px look pipeline
+  + move stick (7.3) + stuck-input guards + jump buffer/coyote.
+- **B.** `AimStickUI` fire mode + camera edge turn + fire stick visuals (7.4).
+- **C.** `TouchAimAssist` + crosshair tint (7.6).
+- **D.** Grenade stick, Swap, context `mobileLabel`, state table, dock and ammo HUD tweaks (7.7–7.9).
+- **E.** Layout store v2, presets, editor rework, Settings Controls rows,
+  `MobileControls.prefab` split + menu preview, first-match hints (7.10–7.12).
+- **F.** APK, phone playtest, tuning pass (change values in the asset only).
+
+**Acceptance checks (phone):**
+1. Hold full move + fire for 30 s: input never drops, and you sprint while
+   firing (9 m/s; carrier 4.5 m/s walk).
+2. A 3 cm fire-stick drag turns about 65°. Holding the thumb at the outer
+   ring spins about 180°/s. Releasing stops firing and turning on the same
+   frame.
+3. Strafing while tracking a strafing bot at 15 m: Light keeps the
+   crosshair on it noticeably better than Off. A bot behind a wall gets no
+   pull and no tint.
+4. Pull the notification shade mid-fire: on return you are not firing or
+   moving.
+5. Editor: move Fire to the left, save, kill the app, relaunch: the layout
+   persists. Overlap → red and SAVE disabled. CANCEL restores. Lefty
+   mirrors the zones.
+6. Grenade: tap = quick throw. Hold and drag = aimed arc. Releasing on ✕ =
+   no throw.
+7. Swap cycles pistol → special → knife and is locked while carrying the flag.
+8. Mortar: tap fires, drag moves the reticle, Context = EXIT.
+9. Device Simulator 20:9 phone and 4:3 tablet: no control off-screen, and
+   every hit area is ≥ 120 ref px wide.
+10. Profiler: mobile controls ≤ 6 draw calls and 0 B GC per frame.
+
+#### 7.16 Desktop
+WASD, mouse, Shift, Space, G, E, 1/2/3 and scroll. Key hints show only on
+desktop. Touch controls stay hidden unless touch is detected (existing
+`ShouldShowTouchControls`).
 
 ### 8. Flag Carrier State
 - Screen border glows in the enemy flag's color.
