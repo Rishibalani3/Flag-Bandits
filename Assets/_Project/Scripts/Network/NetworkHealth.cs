@@ -169,7 +169,7 @@ namespace FlagBandits.Network
                 return attacker.DisplayName;
             }
             if (attackerTeam == Gameplay.Team.None) return "Self";
-            return attackerTeam == Gameplay.Team.TeamA ? "Blue" : "Orange";
+            return attackerTeam == Gameplay.Team.TeamA ? "Blue" : "Red";
         }
 
         /// <summary>

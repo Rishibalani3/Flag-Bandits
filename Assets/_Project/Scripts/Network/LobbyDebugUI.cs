@@ -198,7 +198,7 @@ namespace FlagBandits.Network
             GUILayout.BeginHorizontal();
             DrawTeamColumn(room, Team.TeamA, "BLUE ◆", "#2D8CFF");
             GUILayout.Space(12);
-            DrawTeamColumn(room, Team.TeamB, "ORANGE ▲", "#FF8A1F");
+            DrawTeamColumn(room, Team.TeamB, "RED ▲", "#F24040");
             GUILayout.EndHorizontal();
 
             GUILayout.Space(8);

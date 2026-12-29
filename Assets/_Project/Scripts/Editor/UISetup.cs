@@ -759,7 +759,7 @@ namespace FlagBandits.Editor
                 wTxt.rectTransform.sizeDelta = new Vector2(120f, 44f);
 
                 var vShape = CreateHudIcon("VictimShape", rt, theme.triangleSprite, theme.teamOrange, 28f);
-                var vTxt = CreateTmpText("VictimText", rt, theme.bodyExtraBoldFont, theme.minFontSize, theme.teamOrange, TextAlignmentOptions.MidlineLeft, "OrangeBot", theme.bodyExtraBoldOutlineMaterial);
+                var vTxt = CreateTmpText("VictimText", rt, theme.bodyExtraBoldFont, theme.minFontSize, theme.teamOrange, TextAlignmentOptions.MidlineLeft, "RedBot", theme.bodyExtraBoldOutlineMaterial);
                 vTxt.rectTransform.sizeDelta = new Vector2(170f, 44f);
 
                 WireFields(root.GetComponent<UIKillFeedItem>(),

@@ -436,7 +436,7 @@ namespace FlagBandits.Editor
             blueHdr.rectTransform.anchoredPosition = new Vector2(-340f, 240f);
             blueHdr.rectTransform.sizeDelta = new Vector2(640f, 56f);
 
-            var orangeHdr = UISetup.CreateTmpText("OrangeHeader", panelRt, theme.headingFont, 44f, theme.teamOrange, TextAlignmentOptions.MidlineLeft, "▲ ORANGE  —  0", theme.headingOutlineMaterial);
+            var orangeHdr = UISetup.CreateTmpText("OrangeHeader", panelRt, theme.headingFont, 44f, theme.teamOrange, TextAlignmentOptions.MidlineLeft, "▲ RED  —  0", theme.headingOutlineMaterial);
             orangeHdr.rectTransform.anchoredPosition = new Vector2(340f, 240f);
             orangeHdr.rectTransform.sizeDelta = new Vector2(640f, 56f);
 

@@ -486,7 +486,7 @@ namespace FlagBandits.Combat
             Destroy(shell.GetComponent<Collider>());
             shell.transform.position = muzzlePos - transform.forward * 0.2f + transform.right * 0.12f;
             shell.transform.localScale = new Vector3(0.03f, 0.03f, 0.08f);
-            shell.transform.rotation = Random.rotation;
+            shell.transform.rotation = UnityEngine.Random.rotation;
 
             var rend = shell.GetComponent<MeshRenderer>();
             if (rend != null && flashMaterial != null)
@@ -495,14 +495,14 @@ namespace FlagBandits.Combat
                 rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
-            StartCoroutine(AnimateShellCasing(shell.transform, transform.right * Random.Range(1.4f, 2.4f) + Vector3.up * Random.Range(1.5f, 2.3f) - transform.forward * Random.Range(0.1f, 0.6f)));
+            StartCoroutine(AnimateShellCasing(shell.transform, transform.right * UnityEngine.Random.Range(1.4f, 2.4f) + Vector3.up * UnityEngine.Random.Range(1.5f, 2.3f) - transform.forward * UnityEngine.Random.Range(0.1f, 0.6f)));
         }
 
         private IEnumerator AnimateShellCasing(Transform shell, Vector3 velocity)
         {
             float elapsed = 0f;
             const float lifetime = 0.42f;
-            Vector3 spin = new Vector3(Random.Range(420f, 720f), Random.Range(240f, 540f), 0f);
+            Vector3 spin = new Vector3(UnityEngine.Random.Range(420f, 720f), UnityEngine.Random.Range(240f, 540f), 0f);
             while (elapsed < lifetime && shell != null)
             {
                 float dt = Time.deltaTime;
@@ -521,7 +521,7 @@ namespace FlagBandits.Combat
             spark.name = "ImpactSpark";
             Destroy(spark.GetComponent<Collider>());
             spark.transform.position = point + normal * 0.05f;
-            spark.transform.rotation = Random.rotation;
+            spark.transform.rotation = UnityEngine.Random.rotation;
             spark.transform.localScale = Vector3.one * 0.14f;
 
             var rend = spark.GetComponent<MeshRenderer>();

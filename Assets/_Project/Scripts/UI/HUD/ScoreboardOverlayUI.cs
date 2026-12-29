@@ -124,7 +124,7 @@ namespace FlagBandits.UI
             if (orangeScoreHeaderText != null)
             {
                 int s = match != null ? match.TeamBScore : 0;
-                orangeScoreHeaderText.text = $"▲ ORANGE  —  {s}";
+                orangeScoreHeaderText.text = $"▲ RED  —  {s}";
             }
 
             var blueLines = new System.Text.StringBuilder();

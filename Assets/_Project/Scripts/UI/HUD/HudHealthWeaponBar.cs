@@ -125,7 +125,16 @@ namespace FlagBandits.UI
 
             if (heartBadgeCircle != null && theme != null)
             {
-                heartBadgeCircle.color = isLow ? theme.danger : theme.success;
+                if (localPlayer.IsDead)
+                {
+                    Color deadRed = theme.danger;
+                    deadRed.a = 0.55f;
+                    heartBadgeCircle.color = deadRed;
+                }
+                else
+                {
+                    heartBadgeCircle.color = isLow ? theme.danger : theme.success;
+                }
             }
 
             if (heartBadgeTransform != null)
