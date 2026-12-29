@@ -118,7 +118,8 @@ Default tool choice (saves quota):
   IMGUI for game UI.
 - Reuse prefabs in Assets/_Project/Prefabs/UI/ before making new ones.
 - Colors, fonts, and sizes come from Assets/_Project/Settings/UITheme.asset.
-  Never hardcode them.
+  Never hardcode them. Exception: mobile control sizes, positions, presets,
+  and feel values live in Assets/_Project/Settings/MobileControlsSettings.asset.
 - Min touch target 120×120 px at 1920×1080 reference.
 
 ---
