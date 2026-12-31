@@ -177,10 +177,8 @@ namespace FlagBandits.Bots
             foreach (var zone in FindObjectsByType<TeamBaseZone>(FindObjectsSortMode.None))
             {
                 if (zone.Team != team) continue;
-                int count = Mathf.Max(1, zone.SpawnPointCount);
-                Transform spawn = zone.GetSpawnPoint(count - 1 - botIndex % count);
-                position = spawn.position;
-                rotation = spawn.rotation;
+                int count = Mathf.Max(1, zone.SpawnSlotCount);
+                zone.GetSpawnPose(count - 1 - botIndex % count, out position, out rotation);
                 return true;
             }
 

@@ -57,6 +57,29 @@ namespace FlagBandits.Player
         [Tooltip("Obstacle layers that occlude the camera view")]
         public LayerMask cameraCollisionLayers = ~0;
 
+        [Header("Camera Collision")]
+        [Tooltip("Height above the player's center where the collision check starts. Must stay inside the body capsule")]
+        public float cameraHeadHeight = 0.5f;
+
+        [Tooltip("Minimum clearance (m) kept between the camera and walls. Raised automatically if the near plane needs more")]
+        [Min(0.05f)] public float cameraCollisionRadius = 0.2f;
+
+        [Tooltip("How quickly the camera eases back out after an obstacle clears (higher = faster). Pulling in is instant")]
+        [Min(0.1f)] public float cameraReturnSpeed = 6f;
+
+        [Tooltip("Near clip distance (m) applied at runtime when lower than the camera's own. 0 = leave the camera as is")]
+        [Min(0f)] public float cameraNearClip = 0.1f;
+
+        [Tooltip("The local character is hidden when the camera is closer than this (m) to the body's center line")]
+        [Min(0f)] public float cameraHideBodyDistance = 0.95f;
+
+        [Tooltip("Extra distance (m) before the character is shown again, to avoid flicker")]
+        [Min(0f)] public float cameraHideBodyHysteresis = 0.15f;
+
+        [Header("Mobile")]
+        [Tooltip("Touch stick and aim assist values. Code defaults are used when empty")]
+        public MobileControlsSettings mobileControls;
+
         [Header("Fall & Boundaries")]
         [Tooltip("Y-level below which the player resets back to spawn")]
         public float fallResetY = -10f;

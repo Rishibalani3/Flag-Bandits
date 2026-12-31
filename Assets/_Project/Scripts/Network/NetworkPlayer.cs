@@ -24,6 +24,8 @@ namespace FlagBandits.Network
 
         [Networked] public Team PlayerTeam { get; set; }
         [Networked] public NetworkString<_16> PlayerName { get; set; }
+        /// <summary>Owner's round trip to the Photon server in milliseconds. 0 = unknown.</summary>
+        [Networked] public int PingMs { get; set; }
 
         public bool IsDead => networkHealth != null && (bool)networkHealth.IsDead;
         public bool IsCarryingFlag { get; private set; }
@@ -114,6 +116,8 @@ namespace FlagBandits.Network
         private bool matchFrozen = false;
 
         private const float RespawnTeleportLeadTime = 0.25f;
+        private const float PingUpdateInterval = 1f;
+        private float nextPingUpdateTime;
 
         private void Awake()
         {
@@ -150,6 +154,7 @@ namespace FlagBandits.Network
             }
 
             changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
+            TeamView.OnChanged += RefreshTeamVisual;
 
             bool isLocal = HasStateAuthority || HasInputAuthority || (Object != null && Object.StateAuthority == Runner.LocalPlayer);
             Debug.Log($"[NetworkPlayer] Spawned! isLocal: {isLocal}, HasStateAuthority: {HasStateAuthority}, StateAuthority: {Object.StateAuthority}, LocalPlayer: {Runner.LocalPlayer}, Team: {PlayerTeam}, pos: {transform.position}, frame: {Time.frameCount}");
@@ -223,6 +228,8 @@ namespace FlagBandits.Network
         {
             if (IsBot || !HasStateAuthority) return;
 
+            UpdatePing();
+
             var match = NetworkMatchManager.Instance;
             if (match != null && match.Object != null && match.Object.IsValid)
             {
@@ -295,10 +302,23 @@ namespace FlagBandits.Network
                 {
                     if (change == nameof(PlayerTeam))
                     {
+                        if (LocalHumanPlayer == this) TeamView.SetLocalTeam(PlayerTeam);
                         ApplyTeamVisual(PlayerTeam);
                     }
                 }
             }
+        }
+
+        private void UpdatePing()
+        {
+            if (Time.unscaledTime < nextPingUpdateTime) return;
+            nextPingUpdateTime = Time.unscaledTime + PingUpdateInterval;
+            PingMs = Mathf.Max(1, Mathf.RoundToInt((float)(Runner.GetPlayerRtt(Runner.LocalPlayer) * 1000.0)));
+        }
+
+        private void RefreshTeamVisual()
+        {
+            ApplyTeamVisual(PlayerTeam);
         }
 
         public void ApplyTeamVisual(Team team)
@@ -311,9 +331,10 @@ namespace FlagBandits.Network
             }
         }
 
+        /// <summary>Colour for a real team as this viewer sees it: own team blue, enemy red.</summary>
         public static Color GetTeamColor(Team team)
         {
-            switch (team)
+            switch (TeamView.ToDisplay(team))
             {
                 case Team.TeamA:
                     return new Color(0.2f, 0.5f, 1f); // Blue
@@ -327,6 +348,7 @@ namespace FlagBandits.Network
         private void EnableLocalPlayer()
         {
             LocalHumanPlayer = this;
+            if (Object != null && Object.IsValid) TeamView.SetLocalTeam(PlayerTeam);
             if (playerInput == null) playerInput = GetComponent<PlayerInput>();
             if (playerMovement == null) playerMovement = GetComponent<PlayerMovement>();
             if (playerShooter == null) playerShooter = GetComponent<PlayerShooter>();
@@ -377,7 +399,12 @@ namespace FlagBandits.Network
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
-            if (LocalHumanPlayer == this) LocalHumanPlayer = null;
+            TeamView.OnChanged -= RefreshTeamVisual;
+            if (LocalHumanPlayer == this)
+            {
+                LocalHumanPlayer = null;
+                TeamView.SetLocalTeam(Team.None);
+            }
             activePlayers.Remove(this);
             IsCarryingFlag = false;
             if (playerMovement != null) playerMovement.SetCarryingFlag(false);
@@ -409,7 +436,7 @@ namespace FlagBandits.Network
 
         private System.Collections.IEnumerator FlashRoutine()
         {
-            Color flashCol = PlayerTeam == Team.TeamB ? new Color(1f, 0.95f, 0.2f) : Color.red;
+            Color flashCol = TeamView.ToDisplay(PlayerTeam) == Team.TeamB ? new Color(1f, 0.95f, 0.2f) : Color.red;
             SetRendererColor(flashCol);
             yield return new WaitForSeconds(0.12f);
             SetRendererColor(originalColor);
@@ -581,8 +608,9 @@ namespace FlagBandits.Network
             float y = Screen.height - barHeight - bottomMargin;
 
             // Team Badge
-            string teamLabel = PlayerTeam == Team.TeamA ? "TEAM BLUE" : (PlayerTeam == Team.TeamB ? "TEAM RED" : "UNASSIGNED");
-            Color badgeBg = PlayerTeam == Team.TeamA ? new Color(0.15f, 0.4f, 0.9f, 0.9f) : (PlayerTeam == Team.TeamB ? new Color(0.85f, 0.2f, 0.2f, 0.9f) : new Color(0.3f, 0.3f, 0.3f, 0.9f));
+            Team shownTeam = TeamView.ToDisplay(PlayerTeam);
+            string teamLabel = shownTeam == Team.TeamA ? "TEAM BLUE" : (shownTeam == Team.TeamB ? "TEAM RED" : "UNASSIGNED");
+            Color badgeBg = shownTeam == Team.TeamA ? new Color(0.15f, 0.4f, 0.9f, 0.9f) : (shownTeam == Team.TeamB ? new Color(0.85f, 0.2f, 0.2f, 0.9f) : new Color(0.3f, 0.3f, 0.3f, 0.9f));
             float badgeWidth = Mathf.Clamp(barWidth * 0.45f, 130f, 220f);
             float badgeHeight = Mathf.Clamp(barHeight * 0.75f, 20f, 32f);
             float badgeX = (Screen.width - badgeWidth) * 0.5f;

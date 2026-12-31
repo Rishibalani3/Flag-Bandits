@@ -277,6 +277,14 @@ back inward then slows the turn right away.
   in the turn direction.
 - Each shot: the button pulses scale 1.0 → 1.06 → 1.0 over 0.08 s.
 
+> **Built (2026-12-31, Rishi's decision, replaces A/B and the held visuals above):**
+> the Fire button drag is a plain look swipe, like CoD Mobile. The camera follows
+> the thumb with the same gain and Sensitivity as the look zone and stops when the
+> thumb stops. **No edge turn, no joystick ring or knob.** The button stays in place
+> and only brightens. Speed relative to a swipe: `fireDragMultiplier` (default 1.0)
+> × the player's **Fire drag** slider (0.3–2.0×). Rejected on the phone: v1 rate
+> stick (every version) and the edge turn from branch `phase10/mobile-controls-v2`.
+
 #### 7.5 Look zone
 - Drag = look only (never fires). One pointer at a time. A tap does nothing.
 - Gain: `lookDegPerPx × userLookSens × assistFriction`, plus mild
@@ -288,6 +296,11 @@ back inward then slows the turn right away.
 #### 7.6 Touch aim assist (`TouchAimAssist.cs`)
 Only on touch input. **Never** for mouse, never in mortar view, and never
 through walls or at teammates. Settings: **Off / Light (default) / Strong**.
+
+> **Tuned down (2026-12-30, Rishi: "aim assist too strong"):** pull ≤ 6 °/s,
+> cone 1.5–5°, max 35 m, line of sight required, paused 0.25 s after the
+> player's own aim passes 45 °/s. **No friction and no tracking.** Don't add
+> them back without asking Rishi. Values: `MobileControlsSettings`.
 
 **Target pick (each frame a finger is on the fire stick, grenade stick, or look zone):**
 - Candidates: `NetworkPlayer.ActivePlayers` (bots included) that are on
@@ -426,7 +439,7 @@ which never shipped).
 | Row | Range | Default | Store key |
 |---|---|---|---|
 | Look sensitivity | 0.3–2.0× | 1.0 | `FB_TouchLookSens` |
-| Aim-stick turn speed | 0.5–1.5× | 1.0 | `FB_TouchTurnSpeed` |
+| Fire drag (compared to a look swipe) | 0.3–2.0× | 1.0 | `FB_FireDragSpeed` |
 | Aim assist | Off / Light / Strong | Light | `FB_AimAssist` |
 | Move stick | Floating / Fixed | Floating | `FB_MoveStickMode` |
 | Controls opacity | 20–100% | 60% | (in layout JSON) |

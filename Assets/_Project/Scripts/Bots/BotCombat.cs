@@ -92,7 +92,7 @@ namespace FlagBandits.Bots
             trackedTime += deltaTime;
             TrackTargetVelocity(deltaTime);
 
-            if (trackedTime >= settings.reactionSeconds && Time.time >= nextShotTime)
+            if (trackedTime >= settings.reactionSeconds * GetHandicap(settings) && Time.time >= nextShotTime)
             {
                 // Right after losing sight, keep aiming but hold fire.
                 if (CanSee(target, settings.sightRange)) Fire(settings);
@@ -235,8 +235,8 @@ namespace FlagBandits.Bots
             float shotsPerSecond = Mathf.Max(0.1f, weapon.fireRate * settings.fireRateFraction);
             nextShotTime = Time.time + Random.Range(0.8f, 1.3f) / shotsPerSecond;
 
-            float settle = Mathf.Clamp01((trackedTime - settings.reactionSeconds) / Mathf.Max(0.01f, settings.aimSettleSeconds));
-            float errorDegrees = Mathf.Lerp(settings.aimErrorStart, settings.aimErrorSettled, settle);
+            float settle = Mathf.Clamp01((trackedTime - settings.reactionSeconds * GetHandicap(settings)) / Mathf.Max(0.01f, settings.aimSettleSeconds));
+            float errorDegrees = Mathf.Lerp(settings.aimErrorStart, settings.aimErrorSettled, settle) * GetHandicap(settings);
             if (IsTargetRunningWithFlag(settings)) errorDegrees += settings.movingCarrierAimError;
 
             Vector3 eye = transform.position + EyeOffset;
@@ -269,6 +269,19 @@ namespace FlagBandits.Bots
 
             shooter.OnLocalShot(transform.TransformPoint(MuzzleLocalOffset), hitPoint, weapon.weaponType, shotSeed);
             loadout.ConsumeShot(weapon);
+        }
+
+        // Above 1 only for a new player alone with bots. Bots run on that player's own client.
+        private static float GetHandicap(BotSettings settings)
+        {
+            if (MatchHistory.CompletedMatches >= settings.easierFirstMatches) return 1f;
+
+            int humans = 0;
+            foreach (var p in NetworkPlayer.ActivePlayers)
+            {
+                if (p != null && !p.IsBot) humans++;
+            }
+            return humans <= 1 ? Mathf.Max(1f, settings.easierMultiplier) : 1f;
         }
 
         private void HandleHealthChanged(float current, float max)

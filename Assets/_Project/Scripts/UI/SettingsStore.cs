@@ -10,6 +10,7 @@ namespace FlagBandits.UI
     public static class SettingsStore
     {
         private const string KeyMouseSens = "FB_MouseSensitivity";
+        private const string KeyFireDrag = "FB_FireDragSpeed";
         private const string KeyInvertY = "FB_InvertY";
         private const string KeyMasterVol = "FB_MasterVolume";
         private const string KeyMusicVol = "FB_MusicVolume";
@@ -18,6 +19,11 @@ namespace FlagBandits.UI
         private const string KeyTargetFps = "FB_TargetFps";
 
         public static float MouseSensitivity { get; private set; } = 1.0f;
+        /// <summary>Fire button drag speed compared to a normal look swipe (1 = same).</summary>
+        public static float FireDragSpeed { get; private set; } = 1.0f;
+        public const float MinFireDragSpeed = 0.3f;
+        public const float MaxFireDragSpeed = 2.0f;
+
         public static bool InvertY { get; private set; }
         public static float MasterVolume { get; private set; } = 1.0f;
         public static float MusicVolume { get; private set; } = 0.7f;
@@ -39,6 +45,7 @@ namespace FlagBandits.UI
         public static void Load()
         {
             MouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(KeyMouseSens, 1.0f), 0.2f, 3.0f);
+            FireDragSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(KeyFireDrag, 1.0f), MinFireDragSpeed, MaxFireDragSpeed);
             InvertY = PlayerPrefs.GetInt(KeyInvertY, 0) != 0;
             MasterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(KeyMasterVol, 1.0f));
             MusicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(KeyMusicVol, 0.7f));
@@ -57,6 +64,14 @@ namespace FlagBandits.UI
         {
             MouseSensitivity = Mathf.Clamp(value, 0.2f, 3.0f);
             PlayerPrefs.SetFloat(KeyMouseSens, MouseSensitivity);
+            PlayerPrefs.Save();
+            OnSettingsChanged?.Invoke();
+        }
+
+        public static void SetFireDragSpeed(float value)
+        {
+            FireDragSpeed = Mathf.Clamp(value, MinFireDragSpeed, MaxFireDragSpeed);
+            PlayerPrefs.SetFloat(KeyFireDrag, FireDragSpeed);
             PlayerPrefs.Save();
             OnSettingsChanged?.Invoke();
         }

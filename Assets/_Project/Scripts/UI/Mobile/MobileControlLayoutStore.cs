@@ -5,33 +5,26 @@ using UnityEngine;
 namespace FlagBandits.UI
 {
     /// <summary>
-    /// Persistent per-control position & scale overrides for mobile touch controls.
-    /// Saved as a single JSON entry in PlayerPrefs so players can customize their HUD layout.
+    /// Persistent per-control placement overrides for the mobile touch controls, saved as one JSON
+    /// entry in PlayerPrefs. Controls without an entry use MobileControlCatalog defaults.
     /// </summary>
     public static class MobileControlLayoutStore
     {
-        private const string PrefsKey = "FB_MobileControlLayout_v1";
+        private const string PrefsKey = "FB_MobileLayout_v2";
+        private const string LegacyPrefsKey = "FB_MobileControlLayout_v1";
         public const float MinScale = 0.65f;
         public const float MaxScale = 1.60f;
 
         [Serializable]
-        public struct ControlEntry
-        {
-            public string id;
-            public float x;
-            public float y;
-            public float scale;
-        }
-
-        [Serializable]
         private class LayoutData
         {
-            public List<ControlEntry> entries = new List<ControlEntry>();
+            public List<MobileControlPlacement> entries = new List<MobileControlPlacement>();
         }
 
-        private static readonly Dictionary<string, ControlEntry> Entries = new Dictionary<string, ControlEntry>();
+        private static readonly Dictionary<string, MobileControlPlacement> Entries = new Dictionary<string, MobileControlPlacement>();
         private static bool loaded;
 
+        /// <summary>Raised after a layout is saved.</summary>
         public static event Action OnLayoutChanged;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -48,23 +41,23 @@ namespace FlagBandits.UI
             loaded = true;
             Entries.Clear();
 
+            // v1 stored raw anchored positions, which drift between aspect ratios.
+            if (PlayerPrefs.HasKey(LegacyPrefsKey)) PlayerPrefs.DeleteKey(LegacyPrefsKey);
+
             string json = PlayerPrefs.GetString(PrefsKey, string.Empty);
             if (string.IsNullOrEmpty(json)) return;
 
             try
             {
                 LayoutData data = JsonUtility.FromJson<LayoutData>(json);
-                if (data != null && data.entries != null)
+                if (data == null || data.entries == null) return;
+                for (int i = 0; i < data.entries.Count; i++)
                 {
-                    for (int i = 0; i < data.entries.Count; i++)
-                    {
-                        ControlEntry e = data.entries[i];
-                        if (!string.IsNullOrEmpty(e.id))
-                        {
-                            e.scale = Mathf.Clamp(e.scale <= 0f ? 1f : e.scale, MinScale, MaxScale);
-                            Entries[e.id] = e;
-                        }
-                    }
+                    MobileControlPlacement entry = data.entries[i];
+                    if (MobileControlCatalog.Find(entry.id) == null || !IsFinite(entry)) continue;
+                    entry.side = entry.side == MobileControlPlacement.Left ? MobileControlPlacement.Left : MobileControlPlacement.Right;
+                    entry.scale = Mathf.Clamp(entry.scale <= 0f ? 1f : entry.scale, MinScale, MaxScale);
+                    Entries[entry.id] = entry;
                 }
             }
             catch (Exception ex)
@@ -73,74 +66,35 @@ namespace FlagBandits.UI
             }
         }
 
-        public static bool TryGet(string id, out Vector2 anchoredPos, out float scale)
+        public static MobileControlPlacement GetOrDefault(MobileControlSpec spec)
         {
             EnsureLoaded();
-            if (Entries.TryGetValue(id, out ControlEntry e))
-            {
-                anchoredPos = new Vector2(e.x, e.y);
-                scale = Mathf.Clamp(e.scale, MinScale, MaxScale);
-                return true;
-            }
-            anchoredPos = Vector2.zero;
-            scale = 1f;
-            return false;
+            return Entries.TryGetValue(spec.Id, out MobileControlPlacement entry) ? entry : spec.Default;
         }
 
-        public static void Set(string id, Vector2 anchoredPos, float scale, bool notify = false)
+        /// <summary>Sets one control in memory. Call Save() to persist. Default placements are not stored.</summary>
+        public static void Set(MobileControlSpec spec, MobileControlPlacement placement)
         {
             EnsureLoaded();
-            if (string.IsNullOrEmpty(id)) return;
-            Entries[id] = new ControlEntry
-            {
-                id = id,
-                x = anchoredPos.x,
-                y = anchoredPos.y,
-                scale = Mathf.Clamp(scale, MinScale, MaxScale)
-            };
-            if (notify) OnLayoutChanged?.Invoke();
+            placement.id = spec.Id;
+            placement.scale = Mathf.Clamp(placement.scale, MinScale, MaxScale);
+            if (placement.Approximately(spec.Default)) Entries.Remove(spec.Id);
+            else Entries[spec.Id] = placement;
         }
 
         public static void Save()
         {
             EnsureLoaded();
             var data = new LayoutData();
-            foreach (var kv in Entries)
-            {
-                data.entries.Add(kv.Value);
-            }
+            data.entries.AddRange(Entries.Values);
             PlayerPrefs.SetString(PrefsKey, JsonUtility.ToJson(data));
             PlayerPrefs.Save();
             OnLayoutChanged?.Invoke();
         }
 
-        public static void ResetAll()
+        private static bool IsFinite(MobileControlPlacement p)
         {
-            EnsureLoaded();
-            Entries.Clear();
-            PlayerPrefs.DeleteKey(PrefsKey);
-            PlayerPrefs.Save();
-            OnLayoutChanged?.Invoke();
-        }
-
-        public static Dictionary<string, ControlEntry> Snapshot()
-        {
-            EnsureLoaded();
-            return new Dictionary<string, ControlEntry>(Entries);
-        }
-
-        public static void RestoreSnapshot(Dictionary<string, ControlEntry> snapshot)
-        {
-            EnsureLoaded();
-            Entries.Clear();
-            if (snapshot != null)
-            {
-                foreach (var kv in snapshot)
-                {
-                    Entries[kv.Key] = kv.Value;
-                }
-            }
-            OnLayoutChanged?.Invoke();
+            return float.IsFinite(p.x) && float.IsFinite(p.y) && float.IsFinite(p.scale);
         }
     }
 }

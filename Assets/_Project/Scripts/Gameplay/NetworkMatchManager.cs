@@ -166,6 +166,8 @@ namespace FlagBandits.Gameplay
 
             Debug.Log($"[NetworkMatchManager] CAPTURE by {scoringTeam} ({(scorer != null ? scorer.name : "unknown")})! Score: Blue {TeamAScore} - Red {TeamBScore}");
 
+            PlayerStats.Report(scorer, StatEvent.FlagCaptured);
+
             if (TeamAScore >= ScoreToWin || TeamBScore >= ScoreToWin)
             {
                 EndMatch(scoringTeam);

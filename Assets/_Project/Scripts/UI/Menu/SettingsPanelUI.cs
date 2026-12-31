@@ -33,6 +33,8 @@ namespace FlagBandits.UI
         [SerializeField] private Slider sensitivitySlider;
         [SerializeField] private TMP_Text sensitivityValueText;
         [SerializeField] private UIToggle invertYToggle;
+        [Tooltip("Optional. Built at runtime under the Controls page when empty.")]
+        [SerializeField] private Button editControlsButton;
 
         [Header("Audio")]
         [SerializeField] private Slider masterVolumeSlider;
@@ -54,6 +56,13 @@ namespace FlagBandits.UI
         [SerializeField] private UIButtonWidget saveNameButton;
         [SerializeField] private UIToast toast;
 
+        // Controls page rows on touch devices: distance from the middle of the page
+        private const float TouchSensitivityRowY = 124f;
+        private const float TouchFireDragRowY = 20f;
+        private const float TouchInvertYRowY = -92f;
+
+        private Slider fireDragSlider;
+        private TMP_Text fireDragValueText;
         private Coroutine popTween;
         private int activeTab;
 
@@ -98,6 +107,89 @@ namespace FlagBandits.UI
             if (fps60Button != null) fps60Button.BindClick(() => { SettingsStore.SetTargetFps(60); RefreshGraphicsButtons(); });
 
             if (saveNameButton != null) saveNameButton.BindClick(HandleSaveNameClicked);
+
+            EnsureFireDragRow();
+            EnsureEditControlsButton();
+            MobileControlLayoutStore.OnLayoutChanged += HandleLayoutSaved;
+        }
+
+        private void OnDisable()
+        {
+            MobileControlLayoutStore.OnLayoutChanged -= HandleLayoutSaved;
+        }
+
+        /// <summary>Touch only: copies the sensitivity row, so it always looks the same.</summary>
+        private void EnsureFireDragRow()
+        {
+            if (fireDragSlider != null || sensitivitySlider == null || sensitivityValueText == null) return;
+            if (!MobileInputState.ShouldShowTouchControls) return;
+
+            Transform sensitivityRow = sensitivitySlider.transform.parent;
+            GameObject row = Instantiate(sensitivityRow.gameObject, sensitivityRow.parent);
+            row.name = "FireDragRow";
+            fireDragSlider = row.GetComponentInChildren<Slider>(true);
+            foreach (TMP_Text text in row.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (text.name == sensitivityValueText.name) fireDragValueText = text;
+                else text.text = "Fire drag";
+            }
+
+            fireDragSlider.onValueChanged.RemoveAllListeners();
+            fireDragSlider.minValue = SettingsStore.MinFireDragSpeed;
+            fireDragSlider.maxValue = SettingsStore.MaxFireDragSpeed;
+            fireDragSlider.onValueChanged.AddListener(v =>
+            {
+                SettingsStore.SetFireDragSpeed(v);
+                ShowFireDragValue();
+            });
+
+            SetRowY(sensitivityRow, TouchSensitivityRowY);
+            SetRowY(row.transform, TouchFireDragRowY);
+            if (invertYToggle != null) SetRowY(invertYToggle.transform, TouchInvertYRowY);
+        }
+
+        private static void SetRowY(Transform row, float y)
+        {
+            var rect = (RectTransform)row;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, y);
+        }
+
+        private void ShowFireDragValue()
+        {
+            if (fireDragValueText != null) fireDragValueText.text = $"{SettingsStore.FireDragSpeed:0.0}x";
+        }
+
+        private void EnsureEditControlsButton()
+        {
+            if (editControlsButton == null && controlsPage != null)
+            {
+                UITheme uiTheme = MobileUiFactory.ResolveTheme(theme);
+                Vector2 mid = new Vector2(0.5f, 0.5f);
+                RectTransform rt = MobileUiFactory.CreateRect("EditControlsButton", controlsPage.transform, mid, mid, mid,
+                    new Vector2(0f, -236f), new Vector2(460f, uiTheme.standardButtonSize.y));
+                editControlsButton = MobileUiFactory.AddPillButton(rt, uiTheme, "EDIT CONTROLS", uiTheme.accent, uiTheme.darkTextOnAccent, null);
+            }
+            if (editControlsButton == null) return;
+
+            editControlsButton.onClick.RemoveListener(HandleEditControlsClicked);
+            editControlsButton.onClick.AddListener(HandleEditControlsClicked);
+            editControlsButton.gameObject.SetActive(MobileInputState.ShouldShowTouchControls);
+        }
+
+        private void HandleEditControlsClicked()
+        {
+            // In a match the live controls are edited, so get out of their way. In the menu the preview
+            // covers the screen and settings are still here when it closes.
+            if (MobileControlsUI.Instance != null) Close();
+            if (!MobileLayoutEditorUI.OpenEditorAnywhere() && toast != null)
+            {
+                toast.Show("Can't edit controls right now");
+            }
+        }
+
+        private void HandleLayoutSaved()
+        {
+            if (toast != null) toast.Show("Controls saved");
         }
 
         public void Open(int initialTab = 0)
@@ -145,6 +237,11 @@ namespace FlagBandits.UI
             {
                 sensitivitySlider.SetValueWithoutNotify(SettingsStore.MouseSensitivity);
                 if (sensitivityValueText != null) sensitivityValueText.text = $"{SettingsStore.MouseSensitivity:0.0}x";
+            }
+            if (fireDragSlider != null)
+            {
+                fireDragSlider.SetValueWithoutNotify(SettingsStore.FireDragSpeed);
+                ShowFireDragValue();
             }
             if (invertYToggle != null)
             {
@@ -210,6 +307,12 @@ namespace FlagBandits.UI
         private void HandleSaveNameClicked()
         {
             if (nameInput == null || RoomManager.Instance == null) return;
+            string problem = MenuController.GetNameProblem(nameInput.text);
+            if (problem != null)
+            {
+                AppDialogs.ShowToast(problem);
+                return;
+            }
             RoomManager.Instance.SetPlayerName(nameInput.text);
             if (toast != null) toast.Show("Name saved");
         }

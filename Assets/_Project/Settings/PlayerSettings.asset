@@ -15,6 +15,7 @@ MonoBehaviour:
   walkSpeed: 6
   sprintSpeed: 9
   flagCarrierSpeedMultiplier: 0.75
+  ladderClimbSpeed: 3.5
   jumpHeight: 1.8
   gravity: -20
   groundedGravity: -2
@@ -29,4 +30,11 @@ MonoBehaviour:
   cameraCollisionLayers:
     serializedVersion: 2
     m_Bits: 4294967295
+  cameraHeadHeight: 0.5
+  cameraCollisionRadius: 0.2
+  cameraReturnSpeed: 6
+  cameraNearClip: 0.1
+  cameraHideBodyDistance: 0.95
+  cameraHideBodyHysteresis: 0.15
+  mobileControls: {fileID: 11400000, guid: da830508f9ac7724ea041807ed1b72c2, type: 2}
   fallResetY: -10

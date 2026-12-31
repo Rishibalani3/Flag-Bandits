@@ -112,14 +112,16 @@ namespace FlagBandits.UI
         {
             if (cachedFallback == null)
             {
-                cachedFallback = Resources.Load<UITheme>("UITheme");
+                var locator = UIThemeLocator.Load();
+                cachedFallback = locator != null ? locator.theme : null;
             }
             return cachedFallback;
         }
 
+        /// <summary>Takes the real team. Returns the colour this viewer sees: own team blue, enemy red.</summary>
         public Color GetTeamColor(Team team)
         {
-            switch (team)
+            switch (TeamView.ToDisplay(team))
             {
                 case Team.TeamA: return teamBlue;
                 case Team.TeamB: return teamOrange;
@@ -127,9 +129,10 @@ namespace FlagBandits.UI
             }
         }
 
+        /// <summary>Takes the real team. Returns the shape this viewer sees: own team diamond, enemy triangle.</summary>
         public Sprite GetTeamShapeSprite(Team team)
         {
-            switch (team)
+            switch (TeamView.ToDisplay(team))
             {
                 case Team.TeamA: return diamondSprite;
                 case Team.TeamB: return triangleSprite;
@@ -153,8 +156,9 @@ namespace FlagBandits.UI
             if (scaler == null) return;
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = referenceResolution;
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = canvasMatchWidthOrHeight;
+            // Expand never gives a screen less room than the 1920x1080 design. Matching width and height
+            // halfway cost tall phones 10% of the height, which made panels overlap.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         }
     }
 }

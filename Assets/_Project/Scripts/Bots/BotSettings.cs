@@ -127,6 +127,13 @@ namespace FlagBandits.Bots
         [Tooltip("Seconds between searches for a pickup")]
         public float pickupSearchInterval = 1f;
 
+        [Header("New Player Help")]
+        [Tooltip("Bots are easier for this many of a player's first matches, only while they are the only human. 0 = off")]
+        public int easierFirstMatches = 2;
+
+        [Tooltip("Reaction time and aim error are multiplied by this in those matches")]
+        public float easierMultiplier = 1.8f;
+
         [Header("Combat: Spotting Enemies")]
         [Tooltip("Max distance (m) at which a bot can see and shoot an enemy")]
         public float sightRange = 32f;

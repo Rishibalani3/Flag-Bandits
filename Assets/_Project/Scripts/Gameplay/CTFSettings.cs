@@ -54,6 +54,14 @@ namespace FlagBandits.Gameplay
         [Tooltip("Rotation speed (deg/sec) around Y while flag is Dropped")]
         public float droppedRotateSpeed = 90f;
 
+        [Header("Player Score")]
+        public int pointsPerKill = 100;
+        [Tooltip("Added on top of a kill when the victim was carrying a flag")]
+        public int pointsCarrierKillBonus = 50;
+        [Tooltip("Taking the enemy flag from its base (picking up a dropped flag gives nothing)")]
+        public int pointsPerFlagTaken = 50;
+        public int pointsPerCapture = 300;
+
         [Header("Match Rules (Step 3.3)")]
         [Tooltip("Captures needed to win a match")]
         public int scoreToWin = 3;
@@ -62,6 +70,6 @@ namespace FlagBandits.Gameplay
         public float matchDurationSeconds = 360f;
 
         [Tooltip("Seconds to show the match result banner before starting a new round")]
-        public float matchRestartDelay = 5f;
+        public float matchRestartDelay = 10f;
     }
 }

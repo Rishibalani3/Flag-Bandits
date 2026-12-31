@@ -18,6 +18,7 @@ MonoBehaviour:
   maxInteractionHeightDiff: 2.5
   flagDroppedReturnDelay: 10
   flagPickupCooldownAfterDrop: 0.5
+  postRespawnPickupDelay: 0.5
   touchOwnDroppedFlagToReturn: 1
   requireOwnFlagAtBaseToScore: 1
   flagCarryOffset: {x: 0, y: 1.35, z: -0.45}
@@ -25,5 +26,10 @@ MonoBehaviour:
   droppedBobAmplitude: 0.12
   droppedBobSpeed: 3
   droppedRotateSpeed: 90
+  pointsPerKill: 100
+  pointsCarrierKillBonus: 50
+  pointsPerFlagTaken: 50
+  pointsPerCapture: 300
   scoreToWin: 3
   matchDurationSeconds: 360
+  matchRestartDelay: 10

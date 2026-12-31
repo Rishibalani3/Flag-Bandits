@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using FlagBandits.Combat;
 using FlagBandits.Gameplay;
@@ -12,7 +13,7 @@ namespace FlagBandits.UI
     /// Grenade (tap = throw, hold = show arc), and contextual action button.
     /// Hidden automatically on non-touch desktop unless forceShowInEditor is enabled.
     /// </summary>
-    public class MobileControlsUI : MonoBehaviour
+    public class MobileControlsUI : MonoBehaviour, IMobileLayoutHost
     {
         [Header("Visibility")]
         [SerializeField] private bool forceShowInEditor = false;
@@ -38,15 +39,23 @@ namespace FlagBandits.UI
         private float grenadeHoldElapsed;
         private bool wasControlsVisible;
         private bool layoutEditPreview;
-        private bool defaultsCaptured;
+        private bool layoutDirty;
+        private bool zonesCaptured;
+        private bool matchEndedAtEditStart;
 
-        private Vector2 defFirePos, defJumpPos, defReloadPos, defGrenadePos, defContextPos, defJoyPos;
         private MobileLayoutEditorUI layoutEditor;
+        private Vector2 moveZoneMin, moveZoneMax, lookZoneMin, lookZoneMax;
+        private readonly List<(CanvasGroup group, float alpha)> editedAlphas = new List<(CanvasGroup, float)>();
+        private Canvas editLayer;
+
+        public bool IsLiveMatch => true;
 
         private void Awake()
         {
             Instance = this;
-            CaptureDefaultPositions();
+            if (fireButton != null) fireButton.ShowIconOnly();
+            if (jumpButton != null) jumpButton.ShowIconOnly();
+            if (reloadButton != null) reloadButton.SetLabel("SWAP");
             EnsureAimFireJoystick();
             EnsureLayoutEditor();
             ApplySavedLayout();
@@ -57,19 +66,10 @@ namespace FlagBandits.UI
             if (Instance == this) Instance = null;
         }
 
-        private void CaptureDefaultPositions()
+        private void OnRectTransformDimensionsChange()
         {
-            if (defaultsCaptured) return;
-            defaultsCaptured = true;
-            if (fireButton != null) defFirePos = (fireButton.transform as RectTransform).anchoredPosition;
-            if (jumpButton != null) defJumpPos = (jumpButton.transform as RectTransform).anchoredPosition;
-            if (reloadButton != null) defReloadPos = (reloadButton.transform as RectTransform).anchoredPosition;
-            if (grenadeButton != null) defGrenadePos = (grenadeButton.transform as RectTransform).anchoredPosition;
-            if (contextButton != null) defContextPos = (contextButton.transform as RectTransform).anchoredPosition;
-            if (moveJoystick != null && moveJoystick.JoystickBase != null)
-            {
-                defJoyPos = moveJoystick.JoystickBase.anchoredPosition;
-            }
+            // The safe area is not final during Awake, and it changes when the phone is flipped.
+            layoutDirty = true;
         }
 
         private void EnsureAimFireJoystick()
@@ -81,89 +81,160 @@ namespace FlagBandits.UI
             }
         }
 
+        private RectTransform GetTarget(string id)
+        {
+            switch (id)
+            {
+                case MobileControlCatalog.Fire: return GetRect(fireButton);
+                case MobileControlCatalog.Jump: return GetRect(jumpButton);
+                case MobileControlCatalog.Reload: return GetRect(reloadButton);
+                case MobileControlCatalog.Grenade: return GetRect(grenadeButton);
+                case MobileControlCatalog.Context: return GetRect(contextButton);
+                case MobileControlCatalog.Joystick: return moveJoystick != null ? moveJoystick.JoystickBase : null;
+                default: return null;
+            }
+        }
+
+        private static RectTransform GetRect(Component component)
+        {
+            return component != null ? component.transform as RectTransform : null;
+        }
+
         private void EnsureLayoutEditor()
         {
             if (layoutEditor != null) return;
             layoutEditor = GetComponent<MobileLayoutEditorUI>();
             if (layoutEditor == null) layoutEditor = gameObject.AddComponent<MobileLayoutEditorUI>();
 
-            var items = new System.Collections.Generic.List<(string, string, RectTransform, Vector2)>();
-            if (fireButton != null) items.Add(("fire", "FIRE / AIM", fireButton.transform as RectTransform, defFirePos));
-            if (jumpButton != null) items.Add(("jump", "JUMP", jumpButton.transform as RectTransform, defJumpPos));
-            if (reloadButton != null) items.Add(("reload", "RELOAD", reloadButton.transform as RectTransform, defReloadPos));
-            if (grenadeButton != null) items.Add(("grenade", "GRENADE", grenadeButton.transform as RectTransform, defGrenadePos));
-            if (contextButton != null) items.Add(("context", "ACTION", contextButton.transform as RectTransform, defContextPos));
-            if (moveJoystick != null && moveJoystick.JoystickBase != null)
+            var items = new List<(MobileControlSpec, RectTransform)>();
+            for (int i = 0; i < MobileControlCatalog.All.Count; i++)
             {
-                items.Add(("joystick", "MOVE STICK", moveJoystick.JoystickBase, defJoyPos));
+                MobileControlSpec spec = MobileControlCatalog.All[i];
+                items.Add((spec, GetTarget(spec.Id)));
             }
-
             layoutEditor.Initialize(this, transform as RectTransform, items);
         }
 
         public void OpenLayoutEditor()
         {
+            TryOpenLayoutEditor();
+        }
+
+        /// <summary>Opens the editor on the live controls. Returns false if they cannot be shown.</summary>
+        public bool TryOpenLayoutEditor()
+        {
+            if (!isActiveAndEnabled || controlsRoot == null) return false;
             EnsureLayoutEditor();
-            layoutEditor?.Open();
+            return layoutEditor.Open();
         }
 
         public void SetLayoutEditPreview(bool active)
         {
+            if (active == layoutEditPreview) return;
             layoutEditPreview = active;
-            if (active && controlsRoot != null)
+
+            var aimStick = fireButton != null ? fireButton.GetComponent<FireAimJoystickUI>() : null;
+            if (active)
             {
+                matchEndedAtEditStart = IsMatchEnded();
                 controlsRoot.SetActive(true);
-                if (jumpButton != null) jumpButton.gameObject.SetActive(true);
-                if (reloadButton != null) reloadButton.gameObject.SetActive(true);
-                if (grenadeButton != null) grenadeButton.gameObject.SetActive(true);
-                if (contextButton != null)
-                {
-                    contextButton.gameObject.SetActive(true);
-                    contextButton.SetLabel("ACTION");
-                }
-                if (moveJoystick != null && moveJoystick.JoystickBase != null)
-                {
-                    var cg = moveJoystick.JoystickBase.GetComponent<CanvasGroup>();
-                    if (cg != null) cg.alpha = 0.72f;
-                }
+                if (moveJoystick != null) moveJoystick.CancelTouch();
+                if (aimStick != null) aimStick.enabled = false; // drops a held trigger
+
+                ShowForEditing(fireButton);
+                ShowForEditing(jumpButton);
+                ShowForEditing(reloadButton);
+                ShowForEditing(grenadeButton);
+                ShowForEditing(contextButton);
+                if (contextButton != null) contextButton.SetLabel("ACTION");
+                if (moveJoystick != null) ShowAtFullAlpha(moveJoystick.JoystickBase);
+
+                grenadeButtonDown = false;
+                grenadeHoldElapsed = 0f;
+
+                // Lift the real controls above the dimmed HUD. Without a raycaster they take no touches.
+                editLayer = MobileUiFactory.AddLayer(controlsRoot, MobileLayoutEditorUI.ControlsOrder, receivesTouches: false);
             }
-            else if (!active && moveJoystick != null && moveJoystick.JoystickBase != null)
+            else
             {
-                moveJoystick.RefreshHomeVisual();
-                var cg = moveJoystick.JoystickBase.GetComponent<CanvasGroup>();
-                if (cg != null) cg.alpha = 0.24f;
+                if (editLayer != null) Destroy(editLayer);
+                editLayer = null;
+
+                for (int i = 0; i < editedAlphas.Count; i++)
+                {
+                    if (editedAlphas[i].group != null) editedAlphas[i].group.alpha = editedAlphas[i].alpha;
+                }
+                editedAlphas.Clear();
+                if (aimStick != null) aimStick.enabled = true;
             }
+        }
+
+        private void ShowForEditing(MobileActionButton button)
+        {
+            if (button == null) return;
+            button.gameObject.SetActive(true);
+            button.CancelPress();
+            ShowAtFullAlpha(button);
+        }
+
+        private void ShowAtFullAlpha(Component control)
+        {
+            if (control == null || !control.TryGetComponent(out CanvasGroup group)) return;
+            editedAlphas.Add((group, group.alpha));
+            group.alpha = 1f;
         }
 
         public void ApplySavedLayout()
         {
-            CaptureDefaultPositions();
-            ApplyControl("fire", fireButton != null ? fireButton.transform as RectTransform : null, defFirePos);
-            ApplyControl("jump", jumpButton != null ? jumpButton.transform as RectTransform : null, defJumpPos);
-            ApplyControl("reload", reloadButton != null ? reloadButton.transform as RectTransform : null, defReloadPos);
-            ApplyControl("grenade", grenadeButton != null ? grenadeButton.transform as RectTransform : null, defGrenadePos);
-            ApplyControl("context", contextButton != null ? contextButton.transform as RectTransform : null, defContextPos);
-
-            if (moveJoystick != null && moveJoystick.JoystickBase != null)
+            for (int i = 0; i < MobileControlCatalog.All.Count; i++)
             {
-                ApplyControl("joystick", moveJoystick.JoystickBase, defJoyPos);
-                moveJoystick.SetHomePosition(moveJoystick.JoystickBase.anchoredPosition);
+                MobileControlSpec spec = MobileControlCatalog.All[i];
+                PlaceControl(spec.Id, MobileControlLayoutStore.GetOrDefault(spec));
             }
         }
 
-        private static void ApplyControl(string id, RectTransform rt, Vector2 defaultPos)
+        public void PlaceControl(string id, MobileControlPlacement placement)
         {
-            if (rt == null) return;
-            if (MobileControlLayoutStore.TryGet(id, out Vector2 savedPos, out float scale))
+            RectTransform target = GetTarget(id);
+            if (target == null) return;
+
+            bool isJoystick = id == MobileControlCatalog.Joystick;
+            if (isJoystick) SetMoveZoneSide(placement.side);
+            MobileLayoutMath.Place(target, transform as RectTransform, placement, MobileControlCatalog.Find(id));
+            if (isJoystick) moveJoystick.SetHomePosition(target.anchoredPosition);
+        }
+
+        /// <summary>Swaps the move and look zones when the stick lives on the right, so it still gets touches there.</summary>
+        private void SetMoveZoneSide(int side)
+        {
+            RectTransform moveZone = GetRect(moveJoystick);
+            RectTransform lookZone = GetRect(lookArea);
+            if (moveZone == null || lookZone == null) return;
+
+            if (!zonesCaptured)
             {
-                rt.anchoredPosition = savedPos;
-                rt.localScale = Vector3.one * scale;
+                zonesCaptured = true;
+                moveZoneMin = moveZone.anchorMin;
+                moveZoneMax = moveZone.anchorMax;
+                lookZoneMin = lookZone.anchorMin;
+                lookZoneMax = lookZone.anchorMax;
             }
-            else
-            {
-                rt.anchoredPosition = defaultPos;
-                rt.localScale = Vector3.one;
-            }
+
+            bool mirrored = side == MobileControlPlacement.Right;
+            SetZoneAnchors(moveZone, moveZoneMin, moveZoneMax, mirrored);
+            SetZoneAnchors(lookZone, lookZoneMin, lookZoneMax, mirrored);
+        }
+
+        private static void SetZoneAnchors(RectTransform zone, Vector2 min, Vector2 max, bool mirrored)
+        {
+            zone.anchorMin = mirrored ? new Vector2(1f - max.x, min.y) : min;
+            zone.anchorMax = mirrored ? new Vector2(1f - min.x, max.y) : max;
+        }
+
+        private static bool IsMatchEnded()
+        {
+            var match = NetworkMatchManager.Instance;
+            return match != null && match.Object != null && match.Object.IsValid && match.State == MatchState.Ended;
         }
 
         private void OnEnable()
@@ -245,17 +316,23 @@ namespace FlagBandits.UI
 
             if (layoutEditPreview)
             {
-                if (controlsRoot != null && !controlsRoot.activeSelf) controlsRoot.SetActive(true);
+                // Dying does not close the editor. The end of the match does, so the results can be seen.
+                MobileUiFactory.EnsureLayer(editLayer, MobileLayoutEditorUI.ControlsOrder);
+                if (!matchEndedAtEditStart && IsMatchEnded()) layoutEditor.CloseForInterruption();
                 return;
             }
 
+            if (layoutDirty)
+            {
+                layoutDirty = false;
+                ApplySavedLayout();
+            }
+
             NetworkPlayer localPlayer = NetworkPlayer.LocalHumanPlayer;
-            var match = NetworkMatchManager.Instance;
-            bool matchEnded = match != null && match.State == MatchState.Ended;
             bool shouldShow = MobileInputState.ShouldShowTouchControls
                 && localPlayer != null
                 && !localPlayer.IsDead
-                && !matchEnded;
+                && !IsMatchEnded();
 
             if (controlsRoot != null && controlsRoot.activeSelf != shouldShow)
             {

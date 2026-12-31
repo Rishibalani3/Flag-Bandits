@@ -25,6 +25,7 @@ GameObject:
   - component: {fileID: 4665465230756303399}
   - component: {fileID: 5719604463163387010}
   - component: {fileID: 2851283163369253448}
+  - component: {fileID: 8449395124234624415}
   m_Layer: 0
   m_Name: Bot
   m_TagString: Untagged
@@ -153,6 +154,7 @@ MonoBehaviour:
   - {fileID: 2549267398613140434}
   - {fileID: 4665465230756303399}
   - {fileID: 2851283163369253448}
+  - {fileID: 8449395124234624415}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &3213917425515448580
 MonoBehaviour:
@@ -208,6 +210,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Network.NetworkPlayer
   _PlayerTeam: 0
+  _PlayerName:
+    _length: 0
+    _data:
+      Data: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+  _PingMs: 0
 --- !u!114 &3447235873220425556
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -358,3 +365,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Bots.NetworkBot
   settings: {fileID: 11400000, guid: 57e394fae2780f54bbec2a332b8ec1c0, type: 2}
   _BotIndex: 0
+--- !u!114 &8449395124234624415
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4403521564433614207}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66319721884ad6f44b41606bd76d84bb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Gameplay.PlayerStats
+  settings: {fileID: 11400000, guid: 177f1f2654f461e4bb06c23f62b0e81b, type: 2}
+  _Kills: 0
+  _CarrierKills: 0
+  _Deaths: 0
+  _FlagsTaken: 0
+  _Captures: 0

@@ -28,6 +28,7 @@ namespace FlagBandits.UI
         private bool isInteractable = true;
         private bool isPressed;
         private Coroutine scaleTween;
+        private float baseScale = 1f;
 
         public event Action OnPressedDown;
         public event Action OnReleased;
@@ -45,27 +46,50 @@ namespace FlagBandits.UI
 
         private void OnDisable()
         {
-            if (isPressed)
-            {
-                isPressed = false;
-                activePointerId = int.MinValue;
-                OnReleased?.Invoke();
-            }
-            transform.localScale = Vector3.one;
+            CancelPress();
+        }
+
+        /// <summary>
+        /// Sets the player's chosen size. Press animations scale relative to it, and the touch area
+        /// never drops below the theme's minimum target even when the button is drawn smaller.
+        /// </summary>
+        public void SetBaseScale(float scale)
+        {
+            baseScale = Mathf.Max(0.1f, scale);
+            if (!isPressed) RestoreScale();
+
+            if (backgroundImage == null) return;
+            Vector2 minTarget = MobileUiFactory.ResolveTheme(theme).minTouchTarget / baseScale;
+            Vector2 grow = Vector2.Max(Vector2.zero, minTarget - backgroundImage.rectTransform.rect.size) * 0.5f;
+            backgroundImage.raycastPadding = new Vector4(-grow.x, -grow.y, -grow.x, -grow.y);
+        }
+
+        /// <summary>Lets go of the button as if the finger had lifted.</summary>
+        public void CancelPress()
+        {
+            bool wasPressed = isPressed;
+            isPressed = false;
+            activePointerId = int.MinValue;
+            RestoreScale();
             ApplyVisualState();
+            if (wasPressed) OnReleased?.Invoke();
+        }
+
+        private void RestoreScale()
+        {
+            if (scaleTween != null)
+            {
+                StopCoroutine(scaleTween);
+                scaleTween = null;
+            }
+            transform.localScale = Vector3.one * baseScale;
         }
 
         public void SetInteractable(bool interactable)
         {
             if (isInteractable == interactable) return;
             isInteractable = interactable;
-            if (!interactable && isPressed)
-            {
-                isPressed = false;
-                activePointerId = int.MinValue;
-                OnReleased?.Invoke();
-                transform.localScale = Vector3.one;
-            }
+            if (!interactable && isPressed) CancelPress();
             ApplyVisualState();
         }
 
@@ -75,6 +99,14 @@ namespace FlagBandits.UI
             {
                 labelText.text = text;
             }
+        }
+
+        /// <summary>Drops the caption and centres the icon, for buttons whose icon says it all.</summary>
+        public void ShowIconOnly()
+        {
+            if (iconImage == null) return;
+            if (labelText != null) labelText.gameObject.SetActive(false);
+            iconImage.rectTransform.anchoredPosition = Vector2.zero;
         }
 
         public void SetIcon(Sprite sprite)
@@ -96,7 +128,7 @@ namespace FlagBandits.UI
 
             float scale = theme != null ? theme.buttonPressScale : 0.92f;
             float dur = theme != null ? theme.buttonPressDuration : 0.08f;
-            UITween.ScaleTo(this, ref scaleTween, transform, transform.localScale, Vector3.one * scale, dur, overshoot: false);
+            UITween.ScaleTo(this, ref scaleTween, transform, transform.localScale, Vector3.one * (baseScale * scale), dur, overshoot: false);
 
             OnPressedDown?.Invoke();
         }
@@ -110,7 +142,7 @@ namespace FlagBandits.UI
             ApplyVisualState();
 
             float dur = theme != null ? theme.buttonPressDuration : 0.08f;
-            UITween.ScaleTo(this, ref scaleTween, transform, transform.localScale, Vector3.one, dur, overshoot: true);
+            UITween.ScaleTo(this, ref scaleTween, transform, transform.localScale, Vector3.one * baseScale, dur, overshoot: true);
 
             OnReleased?.Invoke();
         }

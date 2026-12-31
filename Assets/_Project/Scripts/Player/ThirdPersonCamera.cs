@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using FlagBandits.Network;
@@ -20,6 +21,24 @@ namespace FlagBandits.Player
         private bool hasExternalViewOverride;
         private Vector3 externalViewPos;
         private Quaternion externalViewRot;
+
+        // Collision state: current length of each camera leg (up, sideways, back)
+        private const int MaxHitBuffer = 256;
+        private const float LegClearanceStep = 0.02f;
+        private const float NearPlaneMargin = 0.01f;
+        private RaycastHit[] collisionHits = new RaycastHit[32];
+        private float currentLift;
+        private float currentShoulder;
+        private float currentDistance;
+        private float currentClearance;
+        private Vector3 unshakenPosition;
+        private PlayerSettings fallbackSettings;
+
+        // Target renderers hidden while the camera is too close to the body
+        private readonly List<Renderer> hiddenRenderers = new List<Renderer>();
+        private bool isTargetHidden;
+
+        private readonly TouchAimAssist aimAssist = new TouchAimAssist();
 
         // Micro screen shake & recoil state
         private static float shakeIntensity;
@@ -60,7 +79,9 @@ namespace FlagBandits.Player
             get => target;
             set
             {
+                if (target != value) SetTargetHidden(false);
                 target = value;
+                if (target != null) yaw = target.eulerAngles.y; // start looking where the player faces
                 SnapBehindTarget();
             }
         }
@@ -68,7 +89,21 @@ namespace FlagBandits.Player
         public PlayerSettings Settings
         {
             get => settings;
-            set => settings = value;
+            set
+            {
+                settings = value;
+                ApplySettings();
+            }
+        }
+
+        private PlayerSettings Config
+        {
+            get
+            {
+                if (settings != null) return settings;
+                if (fallbackSettings == null) fallbackSettings = ScriptableObject.CreateInstance<PlayerSettings>();
+                return fallbackSettings;
+            }
         }
 
         public bool IsCursorLocked => isCursorLocked;
@@ -81,8 +116,31 @@ namespace FlagBandits.Player
                 cam = Camera.main;
             }
 
+            ApplySettings();
             ResolveTarget();
             SnapBehindTarget();
+        }
+
+        private void OnDisable()
+        {
+            SetTargetHidden(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (fallbackSettings != null) Destroy(fallbackSettings);
+        }
+
+        private void ApplySettings()
+        {
+            MobileControlsSettings.SetActive(settings != null ? settings.mobileControls : null);
+
+            // cam is only set at runtime, so editor setup scripts never change the scene camera here.
+            if (cam == null || settings == null) return;
+            if (settings.cameraNearClip > 0f && settings.cameraNearClip < cam.nearClipPlane)
+            {
+                cam.nearClipPlane = settings.cameraNearClip;
+            }
         }
 
         private void Start()
@@ -123,20 +181,7 @@ namespace FlagBandits.Player
         public void SnapBehindTarget()
         {
             if (target == null) return;
-
-            float pivotHeight = settings != null ? settings.cameraPivotHeight : 1.6f;
-            float maxDistance = settings != null ? settings.cameraDistance : 4.5f;
-            Vector2 shoulderOffset = settings != null ? settings.cameraShoulderOffset : new Vector2(0.4f, 0.1f);
-
-            Vector3 pivot = target.position + Vector3.up * pivotHeight;
-            Quaternion cameraRotation = Quaternion.Euler(pitch, yaw, 0f);
-
-            Vector3 offsetVector = cameraRotation * Vector3.right * shoulderOffset.x + Vector3.up * shoulderOffset.y;
-            Vector3 adjustedPivot = pivot + offsetVector;
-            Vector3 backwardDir = cameraRotation * -Vector3.forward;
-
-            transform.position = adjustedPivot + backwardDir * maxDistance;
-            transform.rotation = cameraRotation;
+            UpdateOrbit(true);
         }
 
         private void Update()
@@ -182,9 +227,7 @@ namespace FlagBandits.Player
             }
 
             Vector2 lookDelta = MobileInputState.ConsumeLookDelta() * 0.45f;
-            Vector2 aimStick = MobileInputState.AimStickVector;
             bool hasTouchLook = lookDelta.sqrMagnitude > 0.0001f;
-            bool hasAimStick = aimStick.sqrMagnitude > 0.0001f;
 
             if (isCursorLocked)
             {
@@ -202,7 +245,7 @@ namespace FlagBandits.Player
                     }
                 }
             }
-            else if (!hasTouchLook && !hasAimStick && !MobileInputState.IsFirePressed)
+            else if (!hasTouchLook && !MobileInputState.IsFirePressed)
             {
                 return;
             }
@@ -213,77 +256,27 @@ namespace FlagBandits.Player
             float minPitch = settings != null ? settings.minPitch : -35f;
             float maxPitch = settings != null ? settings.maxPitch : 65f;
 
-            yaw += lookDelta.x * sensitivity * 0.1f;
-            pitch += (invertY ? 1f : -1f) * lookDelta.y * sensitivity * 0.1f;
+            float pitchSign = invertY ? 1f : -1f;
+            float yawInput = lookDelta.x * sensitivity * 0.1f;
+            float pitchInput = pitchSign * lookDelta.y * sensitivity * 0.1f;
 
-            // Mini Militia-style aim+fire joystick continuous turn rate
-            if (hasAimStick)
-            {
-                float aimYawSpeed = 135f * sensitivity * 0.65f;
-                float aimPitchSpeed = 80f * sensitivity * 0.65f;
-                yaw += aimStick.x * aimYawSpeed * Time.deltaTime;
-                pitch += (invertY ? 1f : -1f) * aimStick.y * aimPitchSpeed * Time.deltaTime;
-            }
+            yaw += yawInput;
+            pitch = Mathf.Clamp(pitch + pitchInput, minPitch, maxPitch);
 
-            pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
-
+            MobileControlsSettings mobile = MobileControlsSettings.Active;
+            float degreesTurned = Mathf.Sqrt(yawInput * yawInput + pitchInput * pitchInput);
+            aimAssist.TrackPlayerAim(degreesTurned, Time.deltaTime, mobile);
             if (MobileInputState.ShouldShowTouchControls && MobileInputState.IsFirePressed)
             {
-                ApplyLightTouchAimAssist(minPitch, maxPitch);
+                aimAssist.ApplyPull(unshakenPosition, ref yaw, ref pitch, minPitch, maxPitch, Time.deltaTime, mobile);
             }
-        }
-
-        private void ApplyLightTouchAimAssist(float minPitch, float maxPitch)
-        {
-            NetworkPlayer local = NetworkPlayer.LocalHumanPlayer;
-            if (local == null || local.IsDead) return;
-
-            Transform camTf = transform;
-            Vector3 camPos = camTf.position;
-            Vector3 camFwd = camTf.forward;
-            float maxAngle = 7.5f;
-            float maxDist = 45f;
-            Transform bestTarget = null;
-            float bestAngle = maxAngle;
-
-            var allPlayers = NetworkPlayer.ActivePlayers;
-            for (int i = 0; i < allPlayers.Count; i++)
-            {
-                var p = allPlayers[i];
-                if (p == null || p == local || p.IsDead) continue;
-                if (local.PlayerTeam != Gameplay.Team.None && p.PlayerTeam == local.PlayerTeam) continue;
-
-                Vector3 aimPoint = p.transform.position + Vector3.up * 0.35f;
-                Vector3 toTarget = aimPoint - camPos;
-                float dist = toTarget.magnitude;
-                if (dist < 1f || dist > maxDist) continue;
-
-                float angle = Vector3.Angle(camFwd, toTarget / dist);
-                if (angle < bestAngle)
-                {
-                    bestAngle = angle;
-                    bestTarget = p.transform;
-                }
-            }
-
-            if (bestTarget == null) return;
-
-            Vector3 dir = (bestTarget.position + Vector3.up * 0.35f - camPos).normalized;
-            Quaternion desired = Quaternion.LookRotation(dir, Vector3.up);
-            Vector3 euler = desired.eulerAngles;
-            float desiredYaw = euler.y;
-            float desiredPitch = euler.x > 180f ? euler.x - 360f : euler.x;
-            desiredPitch = Mathf.Clamp(desiredPitch, minPitch, maxPitch);
-
-            float pull = 1f - Mathf.Exp(-3.5f * Time.deltaTime);
-            yaw = Mathf.LerpAngle(yaw, desiredYaw, pull);
-            pitch = Mathf.Lerp(pitch, desiredPitch, pull);
         }
 
         private void LateUpdate()
         {
             if (hasExternalViewOverride)
             {
+                SetTargetHidden(false);
                 float t = 1f - Mathf.Exp(-10f * Time.deltaTime);
                 transform.position = Vector3.Lerp(transform.position, externalViewPos, t);
                 transform.rotation = Quaternion.Slerp(transform.rotation, externalViewRot, t);
@@ -292,42 +285,12 @@ namespace FlagBandits.Player
 
             if (target == null)
             {
+                SetTargetHidden(false);
                 ResolveTarget();
                 if (target == null) return;
             }
 
-            float pivotHeight = settings != null ? settings.cameraPivotHeight : 1.6f;
-            float maxDistance = settings != null ? settings.cameraDistance : 4.5f;
-            Vector2 shoulderOffset = settings != null ? settings.cameraShoulderOffset : new Vector2(0.4f, 0.1f);
-            LayerMask collisionMask = settings != null ? settings.cameraCollisionLayers : ~0;
-
-            Vector3 pivot = target.position + Vector3.up * pivotHeight;
-            Quaternion cameraRotation = Quaternion.Euler(pitch, yaw, 0f);
-
-            Vector3 offsetVector = cameraRotation * Vector3.right * shoulderOffset.x + Vector3.up * shoulderOffset.y;
-            Vector3 adjustedPivot = pivot + offsetVector;
-
-            Vector3 backwardDir = cameraRotation * -Vector3.forward;
-            float actualDistance = maxDistance;
-
-            // Sphere cast from pivot backwards to check for geometry collision
-            RaycastHit[] hits = Physics.SphereCastAll(adjustedPivot, 0.2f, backwardDir, maxDistance, collisionMask);
-            for (int i = 0; i < hits.Length; i++)
-            {
-                RaycastHit hit = hits[i];
-                if (hit.collider.isTrigger) continue;
-                if (hit.transform.root == target.root) continue;
-                if (hit.distance < 0.05f) continue;
-
-                float hitDist = Mathf.Clamp(hit.distance - 0.15f, 1.5f, maxDistance);
-                if (hitDist < actualDistance)
-                {
-                    actualDistance = hitDist;
-                }
-            }
-
-            transform.position = adjustedPivot + backwardDir * actualDistance;
-            transform.rotation = cameraRotation;
+            UpdateOrbit(false);
 
             // Apply smooth decaying recoil kick + micro screen shake
             if (pendingRecoilPitch > 0.001f)
@@ -343,8 +306,143 @@ namespace FlagBandits.Player
                 float falloff = shakeDuration > 0f ? (shakeRemaining / shakeDuration) : 0f;
                 float amp = shakeIntensity * falloff * falloff;
                 Vector3 shakeOffset = Random.insideUnitSphere * amp;
-                transform.position += shakeOffset;
+                float shakeLength = shakeOffset.magnitude;
+                if (shakeLength > 0.0001f)
+                {
+                    Vector3 shakeDir = shakeOffset / shakeLength;
+                    transform.position += shakeDir * SweepClearLength(transform.position, shakeDir, shakeLength, currentClearance);
+                }
             }
+        }
+
+        /// <summary>
+        /// Places the camera by sweeping a sphere from inside the player's head up to the pivot, sideways to
+        /// the shoulder, then backwards. Each leg starts where the previous one ended, so no point of the
+        /// path can be inside or behind a wall.
+        /// </summary>
+        private void UpdateOrbit(bool snap)
+        {
+            PlayerSettings config = Config;
+            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+            float ease = snap ? 1f : 1f - Mathf.Exp(-config.cameraReturnSpeed * Time.deltaTime);
+
+            // Every leg uses a slightly smaller sphere than the one before, so it never starts touching a wall.
+            currentClearance = GetCameraClearance(config);
+            float lift = config.cameraPivotHeight + config.cameraShoulderOffset.y - config.cameraHeadHeight;
+
+            Vector3 position = target.position + Vector3.up * config.cameraHeadHeight;
+            position = MoveAlongLeg(position, Vector3.up, lift,
+                currentClearance + LegClearanceStep * 3f, ease, ref currentLift);
+            position = MoveAlongLeg(position, rotation * Vector3.right, config.cameraShoulderOffset.x,
+                currentClearance + LegClearanceStep * 2f, ease, ref currentShoulder);
+            position = MoveAlongLeg(position, rotation * Vector3.back, config.cameraDistance,
+                currentClearance + LegClearanceStep, ease, ref currentDistance);
+
+            unshakenPosition = position;
+            transform.SetPositionAndRotation(position, rotation);
+            UpdateTargetVisibility(position, config);
+        }
+
+        /// <summary>Moves along one leg. Shortens instantly when blocked and eases back out when clear.</summary>
+        private Vector3 MoveAlongLeg(Vector3 start, Vector3 direction, float length, float radius, float ease, ref float current)
+        {
+            if (length < 0f)
+            {
+                direction = -direction;
+                length = -length;
+            }
+
+            float clear = SweepClearLength(start, direction, length, radius);
+            current = clear <= current ? clear : Mathf.Lerp(current, clear, ease);
+            return start + direction * current;
+        }
+
+        private float SweepClearLength(Vector3 start, Vector3 direction, float length, float radius)
+        {
+            if (length <= 0.0001f) return 0f;
+
+            LayerMask mask = Config.cameraCollisionLayers;
+            int count = Physics.SphereCastNonAlloc(
+                start, radius, direction, collisionHits, length, mask, QueryTriggerInteraction.Ignore);
+
+            // A full buffer may have dropped the nearest wall: grow it and repeat (rare).
+            while (count == collisionHits.Length && collisionHits.Length < MaxHitBuffer)
+            {
+                collisionHits = new RaycastHit[collisionHits.Length * 2];
+                count = Physics.SphereCastNonAlloc(
+                    start, radius, direction, collisionHits, length, mask, QueryTriggerInteraction.Ignore);
+            }
+
+            float clear = length;
+            Transform ownRoot = target != null ? target.root : null;
+            for (int i = 0; i < count; i++)
+            {
+                Collider hitCollider = collisionHits[i].collider;
+                if (hitCollider is CharacterController) continue;
+                if (hitCollider.transform.root == ownRoot) continue;
+
+                float hitDistance = collisionHits[i].distance;
+                // Distance 0 means the sphere already overlaps this collider at the start.
+                if (hitDistance <= 0f && IsMovingAway(hitCollider, start, direction)) continue;
+
+                clear = Mathf.Min(clear, hitDistance);
+            }
+            return clear;
+        }
+
+        /// <summary>
+        /// True when moving along direction cannot go deeper into an overlapped convex collider.
+        /// Unknown shapes count as blocking.
+        /// </summary>
+        private static bool IsMovingAway(Collider other, Vector3 point, Vector3 direction)
+        {
+            bool isConvex = other is BoxCollider || other is SphereCollider || other is CapsuleCollider
+                || (other is MeshCollider mesh && mesh.convex);
+            if (!isConvex) return false;
+
+            Vector3 away = point - other.ClosestPoint(point);
+            return away.sqrMagnitude > 0.000001f && Vector3.Dot(away, direction) >= 0f;
+        }
+
+        /// <summary>Sphere radius that keeps all four near plane corners out of walls.</summary>
+        private float GetCameraClearance(PlayerSettings config)
+        {
+            if (cam == null) return config.cameraCollisionRadius;
+
+            float near = cam.nearClipPlane;
+            float halfHeight = near * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfWidth = halfHeight * cam.aspect;
+            float cornerDistance = Mathf.Sqrt(near * near + halfHeight * halfHeight + halfWidth * halfWidth);
+            return Mathf.Max(config.cameraCollisionRadius, cornerDistance + NearPlaneMargin);
+        }
+
+        private void UpdateTargetVisibility(Vector3 cameraPosition, PlayerSettings config)
+        {
+            // Distance to the vertical center line of the body
+            Vector3 offset = cameraPosition - target.position;
+            float halfLine = Mathf.Abs(config.cameraHeadHeight);
+            offset.y -= Mathf.Clamp(offset.y, -halfLine, halfLine);
+
+            float limit = config.cameraHideBodyDistance + (isTargetHidden ? config.cameraHideBodyHysteresis : 0f);
+            SetTargetHidden(offset.sqrMagnitude < limit * limit);
+        }
+
+        /// <summary>
+        /// Uses forceRenderingOff (local, separate from Renderer.enabled) so death/respawn visuals stay in control.
+        /// </summary>
+        private void SetTargetHidden(bool hidden)
+        {
+            if (isTargetHidden == hidden) return;
+            isTargetHidden = hidden;
+
+            if (hidden) target.GetComponentsInChildren(true, hiddenRenderers);
+
+            for (int i = 0; i < hiddenRenderers.Count; i++)
+            {
+                if (hiddenRenderers[i] != null) hiddenRenderers[i].forceRenderingOff = hidden;
+            }
+
+            if (!hidden) hiddenRenderers.Clear();
         }
 
         private void OnApplicationFocus(bool hasFocus)

@@ -336,20 +336,18 @@ namespace FlagBandits.Network
             Vector3 pos = Vector3.zero;
             Quaternion rot = Quaternion.identity;
             bool foundTeamSpawn = false;
-            int teamSlot = (assignedTeam == Team.TeamA) ? teamACount : teamBCount;
+            // The lobby order gives everyone a different spot even when they all load in together.
+            int teamSlot = RoomLaunchContext.HasActiveSession && RoomLaunchContext.LocalTeamSlot >= 0
+                ? RoomLaunchContext.LocalTeamSlot
+                : (assignedTeam == Team.TeamA ? teamACount : teamBCount);
 
             foreach (var zone in FindObjectsByType<TeamBaseZone>(FindObjectsSortMode.None))
             {
                 if (zone != null && zone.Team == assignedTeam)
                 {
-                    Transform spawn = zone.GetSpawnPoint(teamSlot);
-                    if (spawn != null)
-                    {
-                        pos = spawn.position;
-                        rot = spawn.rotation;
-                        foundTeamSpawn = true;
-                        break;
-                    }
+                    zone.GetSpawnPose(teamSlot, out pos, out rot);
+                    foundTeamSpawn = true;
+                    break;
                 }
             }
 

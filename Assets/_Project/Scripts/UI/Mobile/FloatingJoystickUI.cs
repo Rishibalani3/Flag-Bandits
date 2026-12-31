@@ -20,6 +20,8 @@ namespace FlagBandits.UI
         [SerializeField] private float deadZone = 0.08f;
         [SerializeField] private float idleAlpha = 0.24f;
         [SerializeField] private float activeAlpha = 0.78f;
+        [Tooltip("Minimum rest alpha, so players can see where their stick's home is.")]
+        [SerializeField] private float homeGhostAlpha = 0.24f;
 
         private int activePointerId = int.MinValue;
         private Vector2 originLocalPos;
@@ -52,19 +54,17 @@ namespace FlagBandits.UI
             }
         }
 
-        public void RefreshHomeVisual()
-        {
-            if (joystickBase != null && activePointerId == int.MinValue)
-            {
-                homeAnchoredPos = joystickBase.anchoredPosition;
-            }
-        }
-
-        private void OnDisable()
+        /// <summary>Lets go of the stick as if the finger had lifted.</summary>
+        public void CancelTouch()
         {
             activePointerId = int.MinValue;
             MobileInputState.SetMoveVector(Vector2.zero);
             ResetVisual();
+        }
+
+        private void OnDisable()
+        {
+            CancelTouch();
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -79,7 +79,8 @@ namespace FlagBandits.UI
                 originLocalPos = localPoint;
                 if (joystickBase != null)
                 {
-                    joystickBase.anchoredPosition = originLocalPos;
+                    // localPosition, because the base may be anchored to a corner of the zone
+                    joystickBase.localPosition = originLocalPos;
                 }
             }
 
@@ -130,9 +131,7 @@ namespace FlagBandits.UI
         public void OnPointerUp(PointerEventData eventData)
         {
             if (eventData.pointerId != activePointerId) return;
-            activePointerId = int.MinValue;
-            MobileInputState.SetMoveVector(Vector2.zero);
-            ResetVisual();
+            CancelTouch();
         }
 
         private void ResetVisual()
@@ -149,7 +148,7 @@ namespace FlagBandits.UI
 
             if (joystickVisualGroup != null)
             {
-                joystickVisualGroup.alpha = idleAlpha;
+                joystickVisualGroup.alpha = Mathf.Max(idleAlpha, homeGhostAlpha);
             }
         }
     }

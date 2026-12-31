@@ -39,6 +39,7 @@ namespace FlagBandits.Network
         [Header("Match Defaults")]
         public int defaultMatchTimeMinutes = 6;
         public int defaultCapturesToWin = 3;
+        [Tooltip("Quick Play team size, and the starting team size of a new Private Room.")]
         public int defaultTeamSize = 5;
         public bool defaultBotsEnabled = true;
 
@@ -51,17 +52,31 @@ namespace FlagBandits.Network
         public int minCapturesToWin = 1;
         public int maxCapturesToWin = 10;
         public int minTeamSize = 2;
-        public int maxTeamSize = 5;
+        [Tooltip("Largest team a Private Room host can pick. NetworkRoomState.MaxPlayers must be at least twice this.")]
+        public int maxTeamSize = 8;
 
         [Header("Lobby Start Rules")]
-        [Tooltip("Minimum players required to start a private room match (spec: 3).")]
-        public int minPlayersToStartPrivate = 3;
+        [Tooltip("Minimum players required to start a private room match (bots count).")]
+        public int minPlayersToStartPrivate = 2;
 
         [Tooltip("Minimum players required to start Quick Play (1 while bots are pending in Phase 7.2).")]
         public int minPlayersToStartQuickPlay = 1;
 
-        [Tooltip("Countdown seconds in Quick Play lobby before loading the match.")]
+        [Tooltip("Countdown seconds in Quick Play lobby once at least two players are in.")]
         public float quickPlayCountdownSeconds = 3.0f;
+
+        [Tooltip("Seconds a lone Quick Play player waits for others before starting against bots.")]
+        public float quickPlaySoloWaitSeconds = 8.0f;
+
+        [Tooltip("Fixed-name Quick Play rooms tried first so simultaneous players always meet. Extra players use random matching.")]
+        public int quickPlaySharedRooms = 2;
+
+        [Header("Connection")]
+        [Tooltip("Silent extra tries when Photon refuses or times out a connection, before showing the error popup.")]
+        [Min(0)] public int connectRetries = 2;
+
+        [Tooltip("Seconds between those tries.")]
+        [Min(0f)] public float connectRetryDelaySeconds = 1f;
 
         [Header("Player Profile")]
         public string playerNamePrefsKey = "FlagBandits_PlayerName";
@@ -69,6 +84,9 @@ namespace FlagBandits.Network
 
         public int ClampTimeMinutes(int value) => Mathf.Clamp(value, minMatchTimeMinutes, maxMatchTimeMinutes);
         public int ClampCaptures(int value) => Mathf.Clamp(value, minCapturesToWin, maxCapturesToWin);
+        public int QuickPlayMaxPlayers => defaultTeamSize * 2;
+        public int PrivateRoomMaxPlayers => maxTeamSize * 2;
+
         public int ClampTeamSize(int value) => Mathf.Clamp(value, minTeamSize, maxTeamSize);
 
         public int ClampMapIndex(int index)

@@ -34,10 +34,11 @@ namespace FlagBandits.UI
 
             if (teamLabel != null)
             {
+                Team shown = TeamView.ToDisplay(team);
                 teamLabel.gameObject.SetActive(showLabel && team != Team.None);
                 teamLabel.text = strings != null
                     ? strings.GetTeamName(team)
-                    : (team == Team.TeamA ? "BLUE" : team == Team.TeamB ? "RED" : string.Empty);
+                    : (shown == Team.TeamA ? "BLUE" : shown == Team.TeamB ? "RED" : string.Empty);
                 if (theme != null) teamLabel.color = theme.text;
             }
         }

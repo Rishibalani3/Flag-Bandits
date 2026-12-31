@@ -17,6 +17,8 @@ namespace FlagBandits.UI
 
         public event Action<string> OnCodeChanged;
         public event Action<string> OnCodeComplete;
+        /// <summary>Raised when the player types or pastes something that is not a letter.</summary>
+        public event Action OnInvalidCharacter;
 
         public string Code
         {
@@ -42,8 +44,17 @@ namespace FlagBandits.UI
                 int index = i;
                 box.characterLimit = 5; // Allow pasting a full 5-letter code into any box
                 box.contentType = TMP_InputField.ContentType.Alphanumeric;
+                box.onValidateInput = ValidateCharacter;
                 box.onValueChanged.AddListener(val => HandleBoxChanged(index, val));
             }
+        }
+
+        private char ValidateCharacter(string text, int charIndex, char added)
+        {
+            if (IsCodeLetter(added)) return char.ToUpperInvariant(added);
+            if (added == '\n') return added; // the phone keyboard's Done key
+            if (!char.IsWhiteSpace(added) && !char.IsControl(added)) OnInvalidCharacter?.Invoke();
+            return '\0';
         }
 
         private void Update()
@@ -142,13 +153,18 @@ namespace FlagBandits.UI
             if (code.Length == boxes.Length) OnCodeComplete?.Invoke(code);
         }
 
+        private static bool IsCodeLetter(char c)
+        {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        }
+
         private static string SanitizeLetters(string input)
         {
             if (string.IsNullOrEmpty(input)) return string.Empty;
             var sb = new StringBuilder(input.Length);
             foreach (char c in input)
             {
-                if (char.IsLetter(c)) sb.Append(char.ToUpperInvariant(c));
+                if (IsCodeLetter(c)) sb.Append(char.ToUpperInvariant(c));
             }
             return sb.ToString();
         }

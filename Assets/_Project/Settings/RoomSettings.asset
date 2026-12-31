@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aed2c493be894294098dcb41fce480f8, type: 3}
   m_Name: RoomSettings
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Network.RoomSettings
-  fixedRegion: asia
+  fixedRegion: in
   quickPlayModeTag: quick
   privateModeTag: private
   roomCodeLength: 5
@@ -31,9 +31,13 @@ MonoBehaviour:
   minCapturesToWin: 1
   maxCapturesToWin: 10
   minTeamSize: 2
-  maxTeamSize: 5
-  minPlayersToStartPrivate: 3
+  maxTeamSize: 8
+  minPlayersToStartPrivate: 2
   minPlayersToStartQuickPlay: 1
   quickPlayCountdownSeconds: 3
+  quickPlaySoloWaitSeconds: 8
+  quickPlaySharedRooms: 2
+  connectRetries: 2
+  connectRetryDelaySeconds: 1
   playerNamePrefsKey: FlagBandits_PlayerName
   maxPlayerNameLength: 14

@@ -735,6 +735,11 @@ namespace FlagBandits.Gameplay
                     bool isTeammate = !isSelf && firingTeam != Team.None && victimNetPlayer.PlayerTeam == firingTeam;
                     if (isTeammate) continue;
 
+                    if (victimNetHealth != null)
+                    {
+                        damage = GetPlayerDamage(dist, radius, minDmg, victimNetHealth.MaxHealth);
+                    }
+
                     if (isSelf)
                     {
                         damage *= selfMult;
@@ -765,6 +770,16 @@ namespace FlagBandits.Gameplay
             {
                 CrosshairUI.TriggerHitMarker();
             }
+        }
+
+        // A direct hit is scaled to the victim's max health, so it stays "last HP" when health is retuned.
+        private float GetPlayerDamage(float dist, float radius, float minDmg, float victimMaxHealth)
+        {
+            float directRadius = settings != null ? settings.directHitRadius : 1f;
+            float healthLeft = settings != null ? settings.directHitHealthLeft : 1f;
+            float directDamage = Mathf.Max(minDmg, victimMaxHealth - healthLeft);
+            float t = Mathf.InverseLerp(Mathf.Min(directRadius, radius), radius, dist);
+            return Mathf.Lerp(directDamage, minDmg, t);
         }
 
         private static bool HasLineOfSight(Vector3 explosionCenter, Collider targetCol, LayerMask mask)

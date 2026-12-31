@@ -46,6 +46,29 @@ namespace FlagBandits.Gameplay
             return transform;
         }
 
+        // Four more spots around the two outermost spawn points, so 8v8 teams don't spawn inside each other.
+        private const int ExtraSpawnSlots = 4;
+        private const float ExtraSpawnSideStep = 2.5f;
+        private const float ExtraSpawnForwardStep = 1.8f;
+
+        public int SpawnSlotCount => SpawnPointCount >= 3 ? SpawnPointCount + ExtraSpawnSlots : SpawnPointCount;
+
+        /// <summary>Spawn position for a team slot. Slots past the placed spawn points use the extra spots.</summary>
+        public void GetSpawnPose(int slot, out Vector3 position, out Quaternion rotation)
+        {
+            int slots = Mathf.Max(1, SpawnSlotCount);
+            slot = slot >= 0 ? slot % slots : 0;
+
+            int extra = slot - SpawnPointCount;
+            Transform spawn = GetSpawnPoint(extra < 0 ? slot : SpawnPointCount - 2 + extra % 2);
+            position = spawn.position;
+            rotation = spawn.rotation;
+            if (extra < 0) return;
+
+            if (extra < 2) position += (spawn.position - GetSpawnPoint(0).position).normalized * ExtraSpawnSideStep;
+            else position += spawn.forward * ExtraSpawnForwardStep;
+        }
+
         private void OnDrawGizmos()
         {
             Gizmos.color = team == Team.TeamA

@@ -43,7 +43,9 @@ namespace FlagBandits.UI
 
         private void EnsureCrosshairHierarchy()
         {
-            Canvas canvas = Object.FindAnyObjectByType<Canvas>();
+            // Only ever attach to the match HUD, never to a popup or menu canvas that happens to be open.
+            GameHudUI hud = Object.FindAnyObjectByType<GameHudUI>();
+            Canvas canvas = hud != null ? hud.GetComponentInParent<Canvas>() : null;
             if (canvas == null)
             {
                 ownsCanvas = true;
@@ -146,6 +148,11 @@ namespace FlagBandits.UI
             if (reticleBars[1] != null) reticleBars[1].rectTransform.anchoredPosition = new Vector2(0f, -d);
             if (reticleBars[2] != null) reticleBars[2].rectTransform.anchoredPosition = new Vector2(-d, 0f);
             if (reticleBars[3] != null) reticleBars[3].rectTransform.anchoredPosition = new Vector2(d, 0f);
+        }
+
+        public static void SetVisible(bool visible)
+        {
+            if (Instance != null && Instance.crosshairRoot != null) Instance.crosshairRoot.gameObject.SetActive(visible);
         }
 
         public static void TriggerFireBloom(float kick = 7f)

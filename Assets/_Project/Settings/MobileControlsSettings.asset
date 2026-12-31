@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4cd6473fa94c06243b44d2aaa1000c33, type: 3}
+  m_Name: MobileControlsSettings
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Player.MobileControlsSettings
+  fireDragMultiplier: 1
+  aimAssistEnabled: 1
+  aimAssistPullSpeed: 6
+  aimAssistMaxRange: 35
+  aimAssistTargetRadius: 0.8
+  aimAssistMinConeAngle: 1.5
+  aimAssistMaxConeAngle: 5
+  aimAssistAimHeight: 0.2
+  aimAssistSuppressSpeed: 45
+  aimAssistSuppressTime: 0.25
+  aimAssistSightLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  clawPreset:
+  - id: joystick
+    side: 0
+    x: 260
+    y: 250
+    scale: 1
+  - id: fire
+    side: 1
+    x: 220
+    y: 220
+    scale: 1
+  - id: jump
+    side: 1
+    x: 190
+    y: 620
+    scale: 1
+  - id: reload
+    side: 1
+    x: 420
+    y: 620
+    scale: 1
+  - id: grenade
+    side: 0
+    x: 230
+    y: 620
+    scale: 1
+  - id: context
+    side: 0
+    x: 450
+    y: 620
+    scale: 1

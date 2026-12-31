@@ -10,6 +10,20 @@ namespace FlagBandits.Network
         PrivateRoom = 2
     }
 
+    /// <summary>Why joining or staying in a room failed. The UI turns this into a friendly message.</summary>
+    public enum RoomFailure
+    {
+        None = 0,
+        NoInternet = 1,
+        RoomNotFound = 2,
+        RoomFull = 3,
+        RoomClosed = 4,
+        TimedOut = 5,
+        ConnectionLost = 6,
+        InvalidCode = 7,
+        Other = 8
+    }
+
     public struct LobbyPlayerInfo : INetworkStruct
     {
         public NetworkString<_16> PlayerName;
@@ -43,10 +57,13 @@ namespace FlagBandits.Network
         public static bool HasActiveSession { get; private set; }
         public static MatchConfig ActiveConfig { get; private set; }
         public static Team LocalAssignedTeam { get; private set; } = Team.None;
+        /// <summary>This player's place in their team (0 = first), or -1 when unknown. Picks a free spawn point.</summary>
+        public static int LocalTeamSlot { get; private set; } = -1;
         public static string LocalPlayerName { get; private set; } = "Bandit";
 
-        public static void SetActive(MatchConfig config, Team localTeam, string playerName)
+        public static void SetActive(MatchConfig config, Team localTeam, int teamSlot, string playerName)
         {
+            LocalTeamSlot = teamSlot;
             HasActiveSession = true;
             ActiveConfig = config;
             LocalAssignedTeam = localTeam;
@@ -61,6 +78,7 @@ namespace FlagBandits.Network
             HasActiveSession = false;
             ActiveConfig = default;
             LocalAssignedTeam = Team.None;
+            LocalTeamSlot = -1;
         }
     }
 }

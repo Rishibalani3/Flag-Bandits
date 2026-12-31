@@ -95,7 +95,7 @@ namespace FlagBandits.Combat
 
             HandleSwitchingInput();
             HandleGrenadeInput();
-            HandleReloadInput();
+            HandleMobileSwapInput();
             UpdateGrenadeArcPreview();
 
             if (flagLockWarningTimer > 0f)
@@ -327,11 +327,12 @@ namespace FlagBandits.Combat
             return true;
         }
 
-        private void HandleReloadInput()
+        // Weapons have no magazines, so the touch reload button switches weapon instead.
+        private void HandleMobileSwapInput()
         {
             if (FlagBandits.UI.MobileInputState.ConsumeReloadPressed())
             {
-                FlagBandits.UI.HudEvents.ShowToast("AUTO-RELOAD ACTIVE");
+                CycleWeapon(1);
             }
         }
 

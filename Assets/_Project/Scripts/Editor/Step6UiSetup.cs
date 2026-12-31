@@ -125,7 +125,7 @@ namespace FlagBandits.Editor
             title.rectTransform.sizeDelta = new Vector2(480f, 72f);
 
             var closeBtn = UISetup.InstantiateChildWidget<UIButtonWidget>("SecondaryButton", cardRt, "CloseButton");
-            closeBtn.SetText("✕");
+            closeBtn.SetText("X");
             var closeRt = closeBtn.GetComponent<RectTransform>();
             closeRt.anchorMin = new Vector2(1f, 1f);
             closeRt.anchorMax = new Vector2(1f, 1f);
@@ -339,7 +339,7 @@ namespace FlagBandits.Editor
             warnBg.sprite = theme.pillSprite;
             warnBg.type = Image.Type.Sliced;
             warnBg.color = theme.danger;
-            var warnTxt = UISetup.CreateTmpText("WarningText", warnRt, theme.headingFont, 34f, theme.text, TextAlignmentOptions.Center, "⚠ ENEMY NEARBY!", theme.headingOutlineMaterial);
+            var warnTxt = UISetup.CreateTmpText("WarningText", warnRt, theme.headingFont, 34f, theme.text, TextAlignmentOptions.Center, "ENEMY NEARBY!", theme.headingOutlineMaterial);
             UISetup.StretchFull(warnTxt.rectTransform, 0f);
             warnRt.gameObject.SetActive(false);
 
@@ -402,7 +402,7 @@ namespace FlagBandits.Editor
             timerTxt.rectTransform.anchoredPosition = new Vector2(0f, -38f);
             timerTxt.rectTransform.sizeDelta = new Vector2(600f, 52f);
 
-            var baseBtn = CreateOptionBtn(choiceRt, "🏠 Base", new Vector2(-340f, -36f), 320f);
+            var baseBtn = CreateOptionBtn(choiceRt, "Base", new Vector2(-340f, -36f), 320f);
             var mate1Btn = CreateOptionBtn(choiceRt, "Teammate 1", new Vector2(0f, -36f), 320f);
             var mate2Btn = CreateOptionBtn(choiceRt, "Teammate 2", new Vector2(340f, -36f), 320f);
             choiceRt.gameObject.SetActive(false);
@@ -432,11 +432,11 @@ namespace FlagBandits.Editor
             bg.type = Image.Type.Sliced;
             bg.color = theme.bg;
 
-            var blueHdr = UISetup.CreateTmpText("BlueHeader", panelRt, theme.headingFont, 44f, theme.teamBlue, TextAlignmentOptions.MidlineLeft, "◆ BLUE  —  0", theme.headingOutlineMaterial);
+            var blueHdr = UISetup.CreateTmpText("BlueHeader", panelRt, theme.headingFont, 44f, theme.teamBlue, TextAlignmentOptions.MidlineLeft, "BLUE  —  0", theme.headingOutlineMaterial);
             blueHdr.rectTransform.anchoredPosition = new Vector2(-340f, 240f);
             blueHdr.rectTransform.sizeDelta = new Vector2(640f, 56f);
 
-            var orangeHdr = UISetup.CreateTmpText("OrangeHeader", panelRt, theme.headingFont, 44f, theme.teamOrange, TextAlignmentOptions.MidlineLeft, "▲ RED  —  0", theme.headingOutlineMaterial);
+            var orangeHdr = UISetup.CreateTmpText("OrangeHeader", panelRt, theme.headingFont, 44f, theme.teamOrange, TextAlignmentOptions.MidlineLeft, "RED  —  0", theme.headingOutlineMaterial);
             orangeHdr.rectTransform.anchoredPosition = new Vector2(340f, 240f);
             orangeHdr.rectTransform.sizeDelta = new Vector2(640f, 56f);
 

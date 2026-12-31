@@ -38,9 +38,30 @@ namespace FlagBandits.Network
         public string ActiveRoomCode { get; private set; } = string.Empty;
         public RoomMode ActiveMode { get; private set; } = RoomMode.None;
 
+        public RoomFailure LastFailure { get; private set; } = RoomFailure.None;
+        public bool CanRetry => lastAction != null;
+
         public event Action OnStateChanged;
 
+        /// <summary>An established lobby or match dropped unexpectedly. The manager is already Idle.</summary>
+        public event Action<RoomFailure> OnConnectionLost;
+        /// <summary>Display name of a remote player who entered or left, in the lobby or in a match.</summary>
+        public event Action<string> OnPlayerJoinedRoom;
+        public event Action<string> OnPlayerLeftRoom;
+
+        private const string QuickPlayRoomPrefix = "QUICK-";
+        private const float RosterPollInterval = 0.5f;
+
         private NetworkRunner runner;
+        // Holds the runner. Fusion destroys the runner's whole GameObject when a session ends or drops,
+        // so the runner must never sit on this manager.
+        private GameObject runnerHost;
+        private Action lastAction;
+        private int connectAttempt; // bumped by every connect or leave, so a cancelled attempt cannot report back
+        private float nextRosterPollTime;
+        private bool rosterPrimed;
+        private readonly Dictionary<PlayerRef, string> roster = new Dictionary<PlayerRef, string>();
+        private readonly List<PlayerRef> rosterLeavers = new List<PlayerRef>();
 
         private void Awake()
         {
@@ -59,6 +80,112 @@ namespace FlagBandits.Network
             }
 
             LoadPlayerName();
+        }
+
+        private void Update()
+        {
+            bool established = State == RoomConnectionState.InLobby || State == RoomConnectionState.InMatch;
+            if (!established) return;
+
+            if (runner == null || !runner.IsRunning)
+            {
+                HandleConnectionLost();
+                return;
+            }
+
+            if (Time.unscaledTime < nextRosterPollTime) return;
+            nextRosterPollTime = Time.unscaledTime + RosterPollInterval;
+            PollRoster();
+        }
+
+        // Runs after the session is gone without the player asking for it.
+        private void HandleConnectionLost()
+        {
+            connectAttempt++;
+            runner = null;
+            if (runnerHost != null) Destroy(runnerHost);
+            runnerHost = null;
+            Debug.LogWarning("[RoomManager] Connection to the room was lost.");
+
+            RoomLaunchContext.Clear();
+            ResetRoster();
+            ActiveMode = RoomMode.None;
+            ActiveRoomCode = string.Empty;
+            SetState(RoomConnectionState.Idle, string.Empty);
+
+            bool offline = Application.internetReachability == NetworkReachability.NotReachable;
+            OnConnectionLost?.Invoke(offline ? RoomFailure.NoInternet : RoomFailure.ConnectionLost);
+        }
+
+        // Compares the active players with the last poll. Names replicate a moment after a player
+        // connects, so someone new is announced only once their name is known.
+        private void PollRoster()
+        {
+            rosterLeavers.Clear();
+            foreach (var known in roster)
+            {
+                bool stillHere = false;
+                foreach (var p in runner.ActivePlayers)
+                {
+                    if (p == known.Key) { stillHere = true; break; }
+                }
+                if (!stillHere) rosterLeavers.Add(known.Key);
+            }
+
+            foreach (var left in rosterLeavers)
+            {
+                string name = roster[left];
+                roster.Remove(left);
+                OnPlayerLeftRoom?.Invoke(name);
+            }
+
+            foreach (var p in runner.ActivePlayers)
+            {
+                if (p == runner.LocalPlayer || roster.ContainsKey(p) || !TryGetDisplayName(p, out string name)) continue;
+                roster[p] = name;
+                // Players who were already in the room when we arrived are not news.
+                if (rosterPrimed) OnPlayerJoinedRoom?.Invoke(name);
+            }
+
+            if (roster.Count >= CountRemotePlayers()) rosterPrimed = true;
+        }
+
+        private int CountRemotePlayers()
+        {
+            int count = 0;
+            foreach (var p in runner.ActivePlayers)
+            {
+                if (p != runner.LocalPlayer) count++;
+            }
+            return count;
+        }
+
+        private static bool TryGetDisplayName(PlayerRef player, out string name)
+        {
+            name = null;
+            var room = NetworkRoomState.Instance;
+            if (room != null && room.Object != null && room.Object.IsValid && room.Players.TryGet(player, out var info))
+            {
+                name = info.PlayerName.ToString();
+            }
+            else if (NetworkPlayer.TryGetPlayer(player, out var netPlayer))
+            {
+                name = netPlayer.PlayerName.ToString();
+            }
+            return !string.IsNullOrEmpty(name);
+        }
+
+        private void ResetRoster()
+        {
+            roster.Clear();
+            rosterPrimed = false;
+            nextRosterPollTime = 0f;
+        }
+
+        /// <summary>Repeats the last Quick Play, create or join request.</summary>
+        public void RetryLastAction()
+        {
+            lastAction?.Invoke();
         }
 
         private void OnDestroy()
@@ -99,12 +226,13 @@ namespace FlagBandits.Network
         {
             if (State == RoomConnectionState.Connecting) return;
 
+            lastAction = StartQuickPlay;
             ClearError();
             ActiveMode = RoomMode.QuickPlay;
             ActiveRoomCode = string.Empty;
             SetState(RoomConnectionState.Connecting, "Finding players...");
 
-            int maxPlayers = settings != null ? settings.defaultTeamSize * 2 : 10;
+            int maxPlayers = settings != null ? settings.QuickPlayMaxPlayers : 10;
             string modeTag = settings != null ? settings.quickPlayModeTag : "quick";
 
             var sessionProps = new Dictionary<string, SessionProperty>
@@ -112,12 +240,26 @@ namespace FlagBandits.Network
                 { "mode", modeTag }
             };
 
-            bool ok = await ConnectAsync(
-                sessionName: null, // Fusion Shared Mode auto-matches an open session or creates one.
-                isVisible: true,
-                enableCreation: true,
-                maxPlayers: maxPlayers,
-                sessionProperties: sessionProps);
+            // Joining a fixed name is atomic on the Photon server, so players who press PLAY at the same
+            // moment always meet. Random matching alone lets each of them create a separate room.
+            // Once the shared rooms are full, random matching has plenty of open rooms to pick from.
+            int sharedRooms = settings != null ? Mathf.Max(0, settings.quickPlaySharedRooms) : 2;
+            bool ok = false;
+            for (int i = 1; i <= sharedRooms + 1; i++)
+            {
+                bool isLastTry = i > sharedRooms;
+                var result = await ConnectAsync(
+                    sessionName: isLastTry ? null : QuickPlayRoomPrefix + i,
+                    isVisible: true,
+                    enableCreation: true,
+                    maxPlayers: maxPlayers,
+                    sessionProperties: sessionProps,
+                    reportRoomUnavailable: isLastTry);
+
+                if (result == ConnectResult.RoomUnavailable) continue;
+                ok = result == ConnectResult.Connected;
+                break;
+            }
 
             if (ok)
             {
@@ -130,13 +272,14 @@ namespace FlagBandits.Network
         {
             if (State == RoomConnectionState.Connecting) return;
 
+            lastAction = CreatePrivateRoom;
             ClearError();
             string code = GenerateRoomCode();
             ActiveMode = RoomMode.PrivateRoom;
             ActiveRoomCode = code;
             SetState(RoomConnectionState.Connecting, $"Creating room {code}...");
 
-            int maxPlayers = settings != null ? settings.defaultTeamSize * 2 : 10;
+            int maxPlayers = settings != null ? settings.PrivateRoomMaxPlayers : 16;
             string modeTag = settings != null ? settings.privateModeTag : "private";
 
             var sessionProps = new Dictionary<string, SessionProperty>
@@ -144,14 +287,14 @@ namespace FlagBandits.Network
                 { "mode", modeTag }
             };
 
-            bool ok = await ConnectAsync(
+            var result = await ConnectAsync(
                 sessionName: code,
                 isVisible: false,
                 enableCreation: true,
                 maxPlayers: maxPlayers,
                 sessionProperties: sessionProps);
 
-            if (ok)
+            if (result == ConnectResult.Connected)
             {
                 SetState(RoomConnectionState.InLobby, $"Room {code} ready");
             }
@@ -161,12 +304,14 @@ namespace FlagBandits.Network
         {
             if (State == RoomConnectionState.Connecting) return;
 
+            lastAction = () => JoinPrivateRoom(rawCode);
             ClearError();
             string code = NormalizeCode(rawCode);
             int expectedLen = settings != null ? settings.roomCodeLength : 5;
             if (code.Length != expectedLen)
             {
-                SetError($"Enter a {expectedLen}-letter room code.");
+                ActiveMode = RoomMode.PrivateRoom;
+                SetError(RoomFailure.InvalidCode, $"Enter a {expectedLen}-letter room code.");
                 return;
             }
 
@@ -174,16 +319,16 @@ namespace FlagBandits.Network
             ActiveRoomCode = code;
             SetState(RoomConnectionState.Connecting, $"Joining room {code}...");
 
-            int maxPlayers = settings != null ? settings.defaultTeamSize * 2 : 10;
+            int maxPlayers = settings != null ? settings.PrivateRoomMaxPlayers : 16;
 
-            bool ok = await ConnectAsync(
+            var result = await ConnectAsync(
                 sessionName: code,
                 isVisible: false,
                 enableCreation: false,
                 maxPlayers: maxPlayers,
                 sessionProperties: null);
 
-            if (ok)
+            if (result == ConnectResult.Connected)
             {
                 SetState(RoomConnectionState.InLobby, $"Joined room {code}");
             }
@@ -191,28 +336,20 @@ namespace FlagBandits.Network
 
         public async void LeaveRoom(bool returnToLobbyScene = false)
         {
+            connectAttempt++;
             RoomLaunchContext.Clear();
-
-            if (runner != null)
-            {
-                var toShutdown = runner;
-                runner = null;
-                await toShutdown.Shutdown();
-                if (toShutdown != null)
-                {
-                    Destroy(toShutdown);
-                }
-            }
-
-            var sceneMgr = GetComponent<NetworkSceneManagerDefault>();
-            if (sceneMgr != null)
-            {
-                Destroy(sceneMgr);
-            }
-
+            ResetRoster();
+            // Leave the established state first, so the shutdown below is not mistaken for a lost connection.
             ActiveMode = RoomMode.None;
             ActiveRoomCode = string.Empty;
             SetState(RoomConnectionState.Idle, string.Empty);
+
+            // Detach both now: a new connect may start while the old runner is still shutting down.
+            var oldRunner = runner;
+            var oldHost = runnerHost;
+            runner = null;
+            runnerHost = null;
+            await ShutdownRunner(oldRunner, oldHost);
 
             if (returnToLobbyScene)
             {
@@ -262,23 +399,77 @@ namespace FlagBandits.Network
             OnStateChanged?.Invoke();
         }
 
-        private async Task<bool> ConnectAsync(
+        private enum ConnectResult
+        {
+            Connected,
+            RoomUnavailable, // full or closed, and the caller wants to try another room
+            Failed,
+            Cancelled
+        }
+
+        private async Task<ConnectResult> ConnectAsync(
+            string sessionName,
+            bool isVisible,
+            bool enableCreation,
+            int maxPlayers,
+            Dictionary<string, SessionProperty> sessionProperties,
+            bool reportRoomUnavailable = true)
+        {
+            int attempt = ++connectAttempt;
+            int retriesLeft = settings != null ? settings.connectRetries : 2;
+            float retryDelay = settings != null ? settings.connectRetryDelaySeconds : 1f;
+
+            while (true)
+            {
+                var (result, failure) = await TryConnectAsync(
+                    attempt, sessionName, isVisible, enableCreation, maxPlayers, sessionProperties);
+                if (result != ConnectResult.Failed) return result;
+
+                bool unavailable = failure == RoomFailure.RoomFull || failure == RoomFailure.RoomClosed;
+                if (unavailable && !reportRoomUnavailable) return ConnectResult.RoomUnavailable;
+
+                // Photon sometimes drops a new connection for no lasting reason. A quick retry normally works.
+                bool canRetry = failure == RoomFailure.Other || failure == RoomFailure.TimedOut;
+                if (!canRetry || retriesLeft <= 0)
+                {
+                    SetError(failure, DescribeFailure(failure));
+                    return ConnectResult.Failed;
+                }
+
+                retriesLeft--;
+                float retryAt = Time.realtimeSinceStartup + retryDelay;
+                while (Time.realtimeSinceStartup < retryAt) await Task.Yield();
+                if (attempt != connectAttempt) return ConnectResult.Cancelled;
+            }
+        }
+
+        // One connection attempt. Reports the reason instead of showing it, so the caller can retry.
+        private async Task<(ConnectResult result, RoomFailure failure)> TryConnectAsync(
+            int attempt,
             string sessionName,
             bool isVisible,
             bool enableCreation,
             int maxPlayers,
             Dictionary<string, SessionProperty> sessionProperties)
         {
-            await CleanupExistingRunner();
+            if (Application.internetReachability == NetworkReachability.NotReachable)
+            {
+                return (ConnectResult.Failed, RoomFailure.NoInternet);
+            }
 
-            runner = gameObject.AddComponent<NetworkRunner>();
+            await CleanupExistingRunner();
+            if (attempt != connectAttempt) return (ConnectResult.Cancelled, RoomFailure.None);
+            ResetRoster();
+
+            var newHost = new GameObject("RoomNetworkRunner");
+            DontDestroyOnLoad(newHost);
+            runnerHost = newHost;
+
+            var newRunner = newHost.AddComponent<NetworkRunner>();
+            runner = newRunner;
             runner.ProvideInput = false;
 
-            var sceneMgr = gameObject.GetComponent<NetworkSceneManagerDefault>();
-            if (sceneMgr == null)
-            {
-                sceneMgr = gameObject.AddComponent<NetworkSceneManagerDefault>();
-            }
+            var sceneMgr = newHost.AddComponent<NetworkSceneManagerDefault>();
 
             FusionAppSettings customSettings = null;
             if (PhotonAppSettings.TryGetGlobal(out var globalSettings) && globalSettings != null && globalSettings.AppSettings != null)
@@ -303,17 +494,20 @@ namespace FlagBandits.Network
                 SceneManager = sceneMgr
             };
 
-            StartGameResult result = await runner.StartGame(args);
+            StartGameResult result = await newRunner.StartGame(args);
+            if (attempt != connectAttempt)
+            {
+                // The player pressed cancel or started something else while this was connecting.
+                await ShutdownRunner(newRunner, newHost);
+                return (ConnectResult.Cancelled, RoomFailure.None);
+            }
+
             if (!result.Ok)
             {
                 Debug.LogWarning($"[RoomManager] StartGame failed: {result.ShutdownReason} {result.ErrorMessage}");
                 await CleanupExistingRunner();
-
-                string friendly = result.ShutdownReason == ShutdownReason.GameNotFound
-                    ? "Room not found. Check the 5-letter code."
-                    : $"Connection failed: {result.ShutdownReason}";
-                SetError(friendly);
-                return false;
+                if (attempt != connectAttempt) return (ConnectResult.Cancelled, RoomFailure.None);
+                return (ConnectResult.Failed, ToFailure(result.ShutdownReason));
             }
 
             if (runner.IsSharedModeMasterClient)
@@ -321,7 +515,36 @@ namespace FlagBandits.Network
                 EnsureRoomStateSpawned();
             }
 
-            return true;
+            return (ConnectResult.Connected, RoomFailure.None);
+        }
+
+        private static RoomFailure ToFailure(ShutdownReason reason)
+        {
+            if (Application.internetReachability == NetworkReachability.NotReachable) return RoomFailure.NoInternet;
+            switch (reason)
+            {
+                case ShutdownReason.GameNotFound: return RoomFailure.RoomNotFound;
+                case ShutdownReason.GameIsFull: return RoomFailure.RoomFull;
+                case ShutdownReason.GameClosed: return RoomFailure.RoomClosed;
+                case ShutdownReason.ConnectionTimeout:
+                case ShutdownReason.OperationTimeout:
+                case ShutdownReason.PhotonCloudTimeout: return RoomFailure.TimedOut;
+                default: return RoomFailure.Other;
+            }
+        }
+
+        // Short fallback text; the themed popups use ConnectionMessages.
+        private static string DescribeFailure(RoomFailure failure)
+        {
+            switch (failure)
+            {
+                case RoomFailure.NoInternet: return "No internet connection.";
+                case RoomFailure.RoomNotFound: return "Room not found. Check the code.";
+                case RoomFailure.RoomFull: return "That room is full.";
+                case RoomFailure.RoomClosed: return "That match has already started.";
+                case RoomFailure.TimedOut: return "The connection timed out.";
+                default: return "Could not connect. Please try again.";
+            }
         }
 
         private void EnsureRoomStateSpawned()
@@ -351,13 +574,25 @@ namespace FlagBandits.Network
 
         private async Task CleanupExistingRunner()
         {
-            if (runner != null)
+            var oldRunner = runner;
+            var oldHost = runnerHost;
+            runner = null;
+            runnerHost = null;
+            await ShutdownRunner(oldRunner, oldHost);
+        }
+
+        // Never throws: leaving must always finish, even when the connection is already broken.
+        private static async Task ShutdownRunner(NetworkRunner oldRunner, GameObject oldHost)
+        {
+            try
             {
-                var old = runner;
-                runner = null;
-                await old.Shutdown();
-                if (old != null) Destroy(old);
+                if (oldRunner != null && !oldRunner.IsShutdown) await oldRunner.Shutdown();
             }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[RoomManager] Shutdown failed: {e.Message}");
+            }
+            if (oldHost != null) Destroy(oldHost);
         }
 
         public void MarkInMatch()
@@ -372,8 +607,9 @@ namespace FlagBandits.Network
             OnStateChanged?.Invoke();
         }
 
-        private void SetError(string message)
+        private void SetError(RoomFailure failure, string message)
         {
+            LastFailure = failure;
             LastError = message;
             StatusMessage = message;
             State = RoomConnectionState.Error;
@@ -383,6 +619,7 @@ namespace FlagBandits.Network
         public void ClearError()
         {
             LastError = string.Empty;
+            LastFailure = RoomFailure.None;
         }
     }
 }

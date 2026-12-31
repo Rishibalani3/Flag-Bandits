@@ -26,6 +26,7 @@ namespace FlagBandits.UI
 
         public void OnDrag(PointerEventData eventData)
         {
+            if (MobileInputState.IsEditingLayout) return;
             if (eventData.pointerId != activePointerId) return;
             MobileInputState.AddLookDelta(eventData.delta * sensitivityMultiplier);
         }

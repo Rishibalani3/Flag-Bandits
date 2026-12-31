@@ -72,9 +72,6 @@ namespace FlagBandits.UI
         [SerializeField] private UIButtonWidget startButton;
         [SerializeField] private TMP_Text lobbyStatusText;
 
-        [Header("Feedback")]
-        [SerializeField] private UIToast toast;
-
         public event Action OnClosed;
 
         private SubScreen currentScreen = SubScreen.Hidden;
@@ -82,6 +79,13 @@ namespace FlagBandits.UI
         private bool dropdownOptionsInitialized;
         private float nextRefreshTime;
         private bool wasConnecting;
+
+        // Match the LobbyPanel team columns in MainMenuCanvas.prefab.
+        private const int PrefabCardsPerTeam = 5;
+        private const float LobbyCardTop = -88f;
+        private const float LobbyCardPitch = 68f;
+        private string lastCode = string.Empty;
+        private bool showingJoinProblem;
 
         private void Awake()
         {
@@ -92,10 +96,10 @@ namespace FlagBandits.UI
         {
             if (createRoomButton != null) createRoomButton.BindClick(HandleCreateClicked);
             if (joinRoomCardButton != null) joinRoomCardButton.BindClick(HandleOpenJoinScreen);
-            if (choiceBackButton != null) choiceBackButton.BindClick(Close);
+            if (choiceBackButton != null) choiceBackButton.BindClick(HandleBack);
 
             if (joinConfirmButton != null) joinConfirmButton.BindClick(HandleJoinConfirmClicked);
-            if (joinBackButton != null) joinBackButton.BindClick(ShowChoiceScreen);
+            if (joinBackButton != null) joinBackButton.BindClick(HandleBack);
 
             if (codeInput != null)
             {
@@ -103,11 +107,13 @@ namespace FlagBandits.UI
                 codeInput.OnCodeChanged += HandleCodeChanged;
                 codeInput.OnCodeComplete -= HandleCodeComplete;
                 codeInput.OnCodeComplete += HandleCodeComplete;
+                codeInput.OnInvalidCharacter -= HandleInvalidCharacter;
+                codeInput.OnInvalidCharacter += HandleInvalidCharacter;
             }
 
             if (copyCodeButton != null) copyCodeButton.BindClick(HandleCopyClicked);
             if (shareCodeButton != null) shareCodeButton.BindClick(HandleShareClicked);
-            if (leaveLobbyButton != null) leaveLobbyButton.BindClick(HandleLeaveClicked);
+            if (leaveLobbyButton != null) leaveLobbyButton.BindClick(AskLeaveRoom);
             if (swapTeamButton != null) swapTeamButton.BindClick(HandleSwapTeamClicked);
             if (readyButton != null) readyButton.BindClick(HandleReadyClicked);
             if (startButton != null) startButton.BindClick(HandleStartClicked);
@@ -167,11 +173,41 @@ namespace FlagBandits.UI
         public void Close()
         {
             currentScreen = SubScreen.Hidden;
+            wasConnecting = false;
             if (rootPanel != null) rootPanel.SetActive(false);
             if (choicePanel != null) choicePanel.SetActive(false);
             if (joinCodePanel != null) joinCodePanel.SetActive(false);
             if (lobbyPanel != null) lobbyPanel.SetActive(false);
             OnClosed?.Invoke();
+        }
+
+        /// <summary>
+        /// On-screen BACK, Android back and Escape: cancels a connection attempt first, then goes one screen back.
+        /// </summary>
+        public void HandleBack()
+        {
+            var mgr = RoomManager.Instance;
+            if (mgr != null && mgr.State == RoomConnectionState.Connecting)
+            {
+                mgr.LeaveRoom(false);
+                if (currentScreen == SubScreen.JoinCode) ShowJoinPrompt();
+                else ShowChoiceScreen();
+                return;
+            }
+
+            switch (currentScreen)
+            {
+                case SubScreen.JoinCode:
+                    ShowChoiceScreen();
+                    break;
+                case SubScreen.Lobby:
+                    if (mapDropdown != null && mapDropdown.IsExpanded) mapDropdown.Hide();
+                    else AskLeaveRoom();
+                    break;
+                default:
+                    Close();
+                    break;
+            }
         }
 
         private void Update()
@@ -185,13 +221,17 @@ namespace FlagBandits.UI
             if (isConnecting != wasConnecting)
             {
                 wasConnecting = isConnecting;
-                RefreshConnectionInteractivity(mgr, isConnecting);
+                RefreshConnectionInteractivity(isConnecting);
             }
 
             if (isConnecting)
             {
                 string status = string.IsNullOrEmpty(mgr.StatusMessage) ? "Connecting..." : mgr.StatusMessage;
-                if (currentScreen == SubScreen.Choice && choiceStatusText != null) choiceStatusText.text = status;
+                if (currentScreen == SubScreen.Choice && choiceStatusText != null)
+                {
+                    choiceStatusText.color = theme != null ? theme.accent : Color.yellow;
+                    choiceStatusText.text = status;
+                }
                 if (currentScreen == SubScreen.JoinCode && joinErrorText != null)
                 {
                     joinErrorText.color = theme != null ? theme.accent : Color.yellow;
@@ -200,22 +240,20 @@ namespace FlagBandits.UI
                 return;
             }
 
-            if (mgr.State == RoomConnectionState.Error && mgr.ActiveMode == RoomMode.PrivateRoom)
+            if (mgr.State == RoomConnectionState.Error && MenuController.TryTakeFailure(mgr, out RoomFailure failure))
             {
-                string err = string.IsNullOrEmpty(mgr.LastError) ? "Could not connect to room." : mgr.LastError;
-                if (currentScreen == SubScreen.JoinCode && joinErrorText != null)
+                string shortText = ConnectionMessages.GetTitle(failure);
+                if (currentScreen == SubScreen.JoinCode)
                 {
-                    joinErrorText.color = theme != null ? theme.danger : Color.red;
-                    joinErrorText.text = err;
+                    ShowJoinProblem(shortText);
                 }
                 else if (currentScreen == SubScreen.Choice && choiceStatusText != null)
                 {
                     choiceStatusText.color = theme != null ? theme.danger : Color.red;
-                    choiceStatusText.text = err;
+                    choiceStatusText.text = shortText;
                 }
-                ShowToast(err);
-                mgr.ClearError();
-                RefreshConnectionInteractivity(mgr, false);
+                RefreshConnectionInteractivity(false);
+                ConnectionMessages.Show(failure, MenuController.RetryConnection, null);
                 return;
             }
 
@@ -243,23 +281,35 @@ namespace FlagBandits.UI
             currentScreen = SubScreen.Choice;
             SetPanels(choice: true, join: false, lobby: false);
             if (choiceStatusText != null) choiceStatusText.text = string.Empty;
-            RefreshConnectionInteractivity(RoomManager.Instance, false);
+            RefreshConnectionInteractivity(false);
         }
 
         private void HandleOpenJoinScreen()
         {
             currentScreen = SubScreen.JoinCode;
             SetPanels(choice: false, join: true, lobby: false);
-            if (joinErrorText != null)
-            {
-                joinErrorText.color = theme != null ? theme.textDim : Color.gray;
-                joinErrorText.text = strings != null ? strings.enterCodePrompt : "Enter 5-letter room code";
-            }
+            ShowJoinPrompt();
             if (codeInput != null)
             {
                 codeInput.Clear();
             }
             UpdateJoinButtonState();
+        }
+
+        private void ShowJoinPrompt()
+        {
+            showingJoinProblem = false;
+            if (joinErrorText == null) return;
+            joinErrorText.color = theme != null ? theme.textDim : Color.gray;
+            joinErrorText.text = strings != null ? strings.enterCodePrompt : "Enter 5-letter room code";
+        }
+
+        private void ShowJoinProblem(string problem)
+        {
+            showingJoinProblem = true;
+            if (joinErrorText == null) return;
+            joinErrorText.color = theme != null ? theme.danger : Color.red;
+            joinErrorText.text = problem;
         }
 
         private void ShowLobbyScreen()
@@ -278,17 +328,12 @@ namespace FlagBandits.UI
             if (lobbyPanel != null) lobbyPanel.SetActive(lobby);
         }
 
-        private void RefreshConnectionInteractivity(RoomManager mgr, bool isConnecting)
+        private void RefreshConnectionInteractivity(bool isConnecting)
         {
             if (createRoomButton != null) createRoomButton.SetInteractable(!isConnecting);
             if (joinRoomCardButton != null) joinRoomCardButton.SetInteractable(!isConnecting);
-            if (joinBackButton != null) joinBackButton.SetInteractable(!isConnecting);
-            if (joinConfirmButton != null)
-            {
-                int expected = mgr != null && mgr.Settings != null ? mgr.Settings.roomCodeLength : 5;
-                int len = codeInput != null ? codeInput.Code.Length : 0;
-                joinConfirmButton.SetInteractable(!isConnecting && len == expected);
-            }
+            if (joinConfirmButton != null) joinConfirmButton.SetInteractable(!isConnecting);
+            UpdateJoinButtonState();
         }
 
         private void HandleCreateClicked()
@@ -306,11 +351,15 @@ namespace FlagBandits.UI
         private void HandleCodeChanged(string code)
         {
             UpdateJoinButtonState();
-            if (joinErrorText != null && theme != null && joinErrorText.color == theme.danger)
-            {
-                joinErrorText.color = theme.textDim;
-                joinErrorText.text = strings != null ? strings.enterCodePrompt : "Enter 5-letter room code";
-            }
+            // Phone keyboards also report a change after a rejected character. Keep the explanation then.
+            if (code == lastCode) return;
+            lastCode = code;
+            if (showingJoinProblem) ShowJoinPrompt();
+        }
+
+        private void HandleInvalidCharacter()
+        {
+            ShowJoinProblem("Room codes use letters only");
         }
 
         private void HandleCodeComplete(string code)
@@ -320,18 +369,48 @@ namespace FlagBandits.UI
 
         private void UpdateJoinButtonState()
         {
-            if (joinConfirmButton == null) return;
-            int expected = RoomManager.Instance != null && RoomManager.Instance.Settings != null
-                ? RoomManager.Instance.Settings.roomCodeLength
-                : 5;
-            int len = codeInput != null ? codeInput.Code.Length : 0;
-            joinConfirmButton.SetInteractable(len == expected);
+            // Stays tappable when the code is incomplete, so a tap can explain what is missing.
+            SetLooksReady(joinConfirmButton, codeInput != null && codeInput.Code.Length == RoomCodeLength);
+        }
+
+        private void SetLooksReady(UIButtonWidget button, bool ready)
+        {
+            if (button == null || theme == null) return;
+            button.SetColors(ready ? theme.accent : theme.panelLight, ready ? theme.darkTextOnAccent : theme.textDim);
+        }
+
+        private static int RoomCodeLength
+        {
+            get
+            {
+                var mgr = RoomManager.Instance;
+                return mgr != null && mgr.Settings != null ? mgr.Settings.roomCodeLength : 5;
+            }
+        }
+
+        // Null when the code can be sent.
+        private static string GetCodeProblem(string code, RoomSettings settings)
+        {
+            if (code.Length < RoomCodeLength) return $"Enter all {RoomCodeLength} letters ({code.Length}/{RoomCodeLength})";
+            if (settings == null || string.IsNullOrEmpty(settings.roomCodeAlphabet)) return null;
+            foreach (char c in code)
+            {
+                if (settings.roomCodeAlphabet.IndexOf(c) < 0) return $"Codes never use the letter {c}. Check it again.";
+            }
+            return null;
         }
 
         private void HandleJoinConfirmClicked()
         {
             var mgr = RoomManager.Instance;
             if (mgr == null || codeInput == null) return;
+
+            string problem = GetCodeProblem(codeInput.Code, mgr.Settings);
+            if (problem != null)
+            {
+                ShowJoinProblem(problem);
+                return;
+            }
             mgr.JoinPrivateRoom(codeInput.Code);
         }
 
@@ -340,7 +419,7 @@ namespace FlagBandits.UI
             var mgr = RoomManager.Instance;
             if (mgr == null) return;
             mgr.CopyRoomCodeToClipboard();
-            ShowToast(strings != null ? strings.codeCopiedToast : "Code copied");
+            AppDialogs.ShowToast(strings != null ? strings.codeCopiedToast : "Code copied");
         }
 
         private void HandleShareClicked()
@@ -349,10 +428,15 @@ namespace FlagBandits.UI
             if (mgr == null || string.IsNullOrEmpty(mgr.ActiveRoomCode)) return;
             string shareMsg = $"Join my Flag Bandits room! Code: {mgr.ActiveRoomCode}";
             GUIUtility.systemCopyBuffer = shareMsg;
-            ShowToast("Share message copied");
+            AppDialogs.ShowToast("Share message copied");
         }
 
-        private void HandleLeaveClicked()
+        private void AskLeaveRoom()
+        {
+            AppDialogs.ShowPopup("Leave room?", "You will leave this room and go back to the menu.", "LEAVE", LeaveRoom, "STAY");
+        }
+
+        private void LeaveRoom()
         {
             RoomManager.Instance?.LeaveRoom(false);
             Close();
@@ -360,7 +444,21 @@ namespace FlagBandits.UI
 
         private void HandleSwapTeamClicked()
         {
-            NetworkRoomState.Instance?.RequestSwapTeam();
+            var room = NetworkRoomState.Instance;
+            var runner = RoomManager.ActiveRunner;
+            if (room == null || room.Object == null || !room.Object.IsValid || runner == null) return;
+
+            if (room.Players.TryGet(runner.LocalPlayer, out var me))
+            {
+                Team target = me.AssignedTeam == Team.TeamA ? Team.TeamB : Team.TeamA;
+                room.GetTeamCounts(out int teamA, out int teamB);
+                if ((target == Team.TeamA ? teamA : teamB) >= room.TeamSize)
+                {
+                    AppDialogs.ShowToast("The other team is full");
+                    return;
+                }
+            }
+            room.RequestSwapTeam();
         }
 
         private void HandleReadyClicked()
@@ -379,7 +477,15 @@ namespace FlagBandits.UI
 
         private void HandleStartClicked()
         {
-            NetworkRoomState.Instance?.RequestStartMatch();
+            var room = NetworkRoomState.Instance;
+            if (room == null || room.Object == null || !room.Object.IsValid) return;
+
+            if (!room.CanStartMatch(out string reason))
+            {
+                AppDialogs.ShowToast(string.IsNullOrEmpty(reason) ? "The match cannot start yet" : reason);
+                return;
+            }
+            room.RequestStartMatch();
         }
 
         private void RefreshLobbyUI()
@@ -398,19 +504,22 @@ namespace FlagBandits.UI
             string codePrefix = strings != null ? strings.roomCodePrefix : "Room code:";
             if (roomCodeText != null) roomCodeText.text = $"{codePrefix} {room.RoomCode}";
 
-            // Populate teams
+            // Real teams behind the two columns: the viewer's own team is always the blue one.
+            MenuController.SyncTeamView(room);
+            Team blueSide = TeamView.ToDisplay(Team.TeamA);
+            Team orangeSide = TeamView.ToDisplay(Team.TeamB);
             var bluePlayers = new List<LobbyPlayerInfo>();
             var orangePlayers = new List<LobbyPlayerInfo>();
             foreach (var kvp in room.Players)
             {
-                if (kvp.Value.AssignedTeam == Team.TeamA) bluePlayers.Add(kvp.Value);
-                else if (kvp.Value.AssignedTeam == Team.TeamB) orangePlayers.Add(kvp.Value);
+                if (kvp.Value.AssignedTeam == blueSide) bluePlayers.Add(kvp.Value);
+                else if (kvp.Value.AssignedTeam == orangeSide) orangePlayers.Add(kvp.Value);
             }
 
-            int blueBots = room.BotsEnabled ? Mathf.Max(0, room.BotsTeamA) : 0;
-            int orangeBots = room.BotsEnabled ? Mathf.Max(0, room.BotsTeamB) : 0;
-            FillLobbyTeamSlots(blueSlotCards, bluePlayers, blueBots, room.TeamSize, Team.TeamA);
-            FillLobbyTeamSlots(orangeSlotCards, orangePlayers, orangeBots, room.TeamSize, Team.TeamB);
+            int blueBots = room.BotsEnabled ? Mathf.Max(0, GetBots(room, blueSide)) : 0;
+            int orangeBots = room.BotsEnabled ? Mathf.Max(0, GetBots(room, orangeSide)) : 0;
+            FillLobbyTeamSlots(ref blueSlotCards, bluePlayers, blueBots, room.TeamSize, blueSide);
+            FillLobbyTeamSlots(ref orangeSlotCards, orangePlayers, orangeBots, room.TeamSize, orangeSide);
 
             // Host settings
             if (hostSettingsTitleText != null)
@@ -459,21 +568,21 @@ namespace FlagBandits.UI
             if (botCountsRow != null) botCountsRow.SetActive(room.BotsEnabled);
             if (room.BotsEnabled)
             {
-                int maxA = room.GetMaxBotsForTeam(Team.TeamA);
-                int maxB = room.GetMaxBotsForTeam(Team.TeamB);
+                int maxBlue = room.GetMaxBotsForTeam(blueSide);
+                int maxOrange = room.GetMaxBotsForTeam(orangeSide);
                 if (totalBotsText != null)
                 {
                     string lbl = strings != null ? strings.totalBotsLabel : "Total bots";
-                    totalBotsText.text = $"{lbl}: {room.BotsTeamA + room.BotsTeamB}/{maxA + maxB}";
+                    totalBotsText.text = $"{lbl}: {room.BotsTeamA + room.BotsTeamB}/{maxBlue + maxOrange}";
                 }
                 if (blueBotsStepper != null)
                 {
-                    blueBotsStepper.Configure(strings != null ? strings.blueBotsLabel : "Blue bots", 0, maxA, 1, room.BotsTeamA);
+                    blueBotsStepper.Configure(strings != null ? strings.blueBotsLabel : "Blue bots", 0, maxBlue, 1, GetBots(room, blueSide));
                     blueBotsStepper.SetInteractable(isHost);
                 }
                 if (orangeBotsStepper != null)
                 {
-                    orangeBotsStepper.Configure(strings != null ? strings.orangeBotsLabel : "Red bots", 0, maxB, 1, room.BotsTeamB);
+                    orangeBotsStepper.Configure(strings != null ? strings.orangeBotsLabel : "Red bots", 0, maxOrange, 1, GetBots(room, orangeSide));
                     orangeBotsStepper.SetInteractable(isHost);
                 }
             }
@@ -504,7 +613,7 @@ namespace FlagBandits.UI
             {
                 startButton.gameObject.SetActive(isHost);
                 bool canStart = room.CanStartMatch(out string reason);
-                startButton.SetInteractable(canStart);
+                SetLooksReady(startButton, canStart); // still tappable: a tap explains why it cannot start
                 if (lobbyStatusText != null)
                 {
                     if (isHost)
@@ -521,9 +630,15 @@ namespace FlagBandits.UI
             }
         }
 
-        private void FillLobbyTeamSlots(UIPlayerCard[] cards, List<LobbyPlayerInfo> humans, int botCount, int teamSize, Team team)
+        private static int GetBots(NetworkRoomState room, Team team)
+        {
+            return team == Team.TeamA ? room.BotsTeamA : room.BotsTeamB;
+        }
+
+        private void FillLobbyTeamSlots(ref UIPlayerCard[] cards, List<LobbyPlayerInfo> humans, int botCount, int teamSize, Team team)
         {
             if (cards == null) return;
+            FitCards(ref cards, teamSize);
             int shownCount = Mathf.Clamp(teamSize, 2, cards.Length);
 
             for (int i = 0; i < cards.Length; i++)
@@ -547,6 +662,34 @@ namespace FlagBandits.UI
                 {
                     cards[i].SetData(string.Empty, team, isHost: false, isReady: false, isBot: false, isEmpty: true, strings: strings);
                 }
+            }
+        }
+
+        // The prefab has five cards per team. Bigger teams get copies, and all cards shrink to fit the column.
+        private static void FitCards(ref UIPlayerCard[] cards, int teamSize)
+        {
+            if (cards.Length < 2 || cards[0] == null || cards[1] == null) return;
+
+            var first = (RectTransform)cards[0].transform;
+            if (cards.Length < teamSize)
+            {
+                int existing = cards.Length;
+                Array.Resize(ref cards, teamSize);
+                for (int i = existing; i < teamSize; i++)
+                {
+                    cards[i] = Instantiate(cards[0], first.parent);
+                    cards[i].name = $"Slot_{i + 1}";
+                }
+            }
+
+            float scale = Mathf.Min(1f, (float)PrefabCardsPerTeam / teamSize);
+            float top = LobbyCardTop + first.sizeDelta.y * 0.5f;
+            for (int i = 0; i < cards.Length; i++)
+            {
+                if (cards[i] == null) continue;
+                var rt = (RectTransform)cards[i].transform;
+                rt.localScale = Vector3.one * scale;
+                rt.anchoredPosition = new Vector2(first.anchoredPosition.x, top - (first.sizeDelta.y * 0.5f + i * LobbyCardPitch) * scale);
             }
         }
 
@@ -576,8 +719,14 @@ namespace FlagBandits.UI
         private void HandleTimeChanged(int val) => PushHostSettings(timeMinutes: val);
         private void HandleCapturesChanged(int val) => PushHostSettings(captures: val);
         private void HandleTeamSizeChanged(int val) => PushHostSettings(teamSize: val);
-        private void HandleBlueBotsChanged(int val) => PushHostSettings(botsA: val);
-        private void HandleOrangeBotsChanged(int val) => PushHostSettings(botsB: val);
+        private void HandleBlueBotsChanged(int val) => PushBots(TeamView.ToDisplay(Team.TeamA), val);
+        private void HandleOrangeBotsChanged(int val) => PushBots(TeamView.ToDisplay(Team.TeamB), val);
+
+        private void PushBots(Team realTeam, int count)
+        {
+            if (realTeam == Team.TeamA) PushHostSettings(botsA: count);
+            else PushHostSettings(botsB: count);
+        }
 
         private void HandleBotsToggled(bool enabled)
         {
@@ -618,14 +767,6 @@ namespace FlagBandits.UI
                 botsA ?? room.BotsTeamA,
                 botsB ?? room.BotsTeamB,
                 mapIdx ?? room.MapIndex);
-        }
-
-        private void ShowToast(string message)
-        {
-            if (toast != null && !string.IsNullOrEmpty(message))
-            {
-                toast.Show(message);
-            }
         }
     }
 }
