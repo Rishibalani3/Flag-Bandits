@@ -49,6 +49,8 @@ MonoBehaviour:
   defenderMaxDetour: 60
   lowAmmoFraction: 0.2
   pickupSearchInterval: 1
+  easierFirstMatches: 2
+  easierMultiplier: 1.8
   sightRange: 32
   fieldOfView: 150
   hearingRange: 7

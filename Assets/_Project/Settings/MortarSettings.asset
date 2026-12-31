@@ -20,6 +20,8 @@ MonoBehaviour:
   arcApexHeight: 20
   skyRaycastHeight: 45
   maxDamage: 95
+  directHitRadius: 1
+  directHitHealthLeft: 1
   minDamage: 25
   selfDamageMultiplier: 0.5
   explosionImpulse: 550

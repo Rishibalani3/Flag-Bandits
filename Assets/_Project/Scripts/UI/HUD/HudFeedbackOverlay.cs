@@ -153,7 +153,8 @@ namespace FlagBandits.UI
                 homeBaseArrowPivot.gameObject.SetActive(carrying);
                 if (carrying && Camera.main != null && localPlayer != null)
                 {
-                    NetworkFlag ownFlag = localPlayer.PlayerTeam == Team.TeamA ? blueFlag : orangeFlag;
+                    // blueFlag is the flag on the blue display side, so compare display teams.
+                    NetworkFlag ownFlag = TeamView.ToDisplay(localPlayer.PlayerTeam) == Team.TeamA ? blueFlag : orangeFlag;
                     if (ownFlag != null)
                     {
                         Vector3 toBase = ownFlag.BasePosition - Camera.main.transform.position;

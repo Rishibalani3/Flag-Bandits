@@ -51,6 +51,23 @@ namespace FlagBandits.UI
             }
         }
 
+        private void OnEnable()
+        {
+            TeamView.OnChanged += HandleTeamViewChanged;
+            HandleTeamViewChanged();
+        }
+
+        private void OnDisable()
+        {
+            TeamView.OnChanged -= HandleTeamViewChanged;
+        }
+
+        private void HandleTeamViewChanged()
+        {
+            // Forces the badge to pick up the new display colour on the next Refresh.
+            lastTeam = (Team)(-1);
+        }
+
         public void Refresh(NetworkPlayer localPlayer)
         {
             if (theme == null) theme = UITheme.LoadFallback();
@@ -68,6 +85,11 @@ namespace FlagBandits.UI
                 lastTeam = localPlayer.PlayerTeam;
                 if (teamBadge != null) teamBadge.SetTeam(lastTeam, strings, showLabel: true);
             }
+
+            // Touch screens already have a grenade button, and your own team is always blue.
+            bool showExtras = !MobileInputState.ShouldShowTouchControls;
+            if (grenadeCard != null && grenadeCard.gameObject.activeSelf != showExtras) grenadeCard.gameObject.SetActive(showExtras);
+            if (teamBadge != null && teamBadge.gameObject.activeSelf != showExtras) teamBadge.gameObject.SetActive(showExtras);
 
             RefreshHealth(localPlayer);
             RefreshWeaponDock(localPlayer);
@@ -227,22 +249,14 @@ namespace FlagBandits.UI
 
             if (grenadeCard != null)
             {
-                bool showGrenadeDockCard = !MobileInputState.ShouldShowTouchControls;
-                if (grenadeCard.gameObject.activeSelf != showGrenadeDockCard)
-                {
-                    grenadeCard.gameObject.SetActive(showGrenadeDockCard);
-                }
-                if (showGrenadeDockCard)
-                {
-                    bool hasNades = loadout.GrenadeCount > 0;
-                    grenadeCard.SetState(
-                        "G",
-                        theme.grenadeSprite,
-                        $"{loadout.GrenadeCount}/{loadout.MaxGrenades}",
-                        isActive: false,
-                        isAvailable: hasNades,
-                        isLockedByFlag: carrying);
-                }
+                bool hasNades = loadout.GrenadeCount > 0;
+                grenadeCard.SetState(
+                    "G",
+                    theme.grenadeSprite,
+                    $"{loadout.GrenadeCount}/{loadout.MaxGrenades}",
+                    isActive: false,
+                    isAvailable: hasNades,
+                    isLockedByFlag: carrying);
             }
         }
 

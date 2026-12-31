@@ -4,9 +4,9 @@
 
 ## Current Status
 
-- Phase: 10 (Mobile) — **Mobile Controls v2 (Steps A–E) implemented & built into APK** (`Builds/FlagBandits-test.apk`, `41.87 MB`, `0` errors, pushed to phone `/sdcard/Download/`).
-- Done: Phases 0–9 verified; Phase 10 first APK verified + 5 mobile fixes; `UI_DESIGN.md` §7 Steps A–E implemented (`MobileControlsSettings.asset`, ref-px look pipeline, move stick v2 + auto-sprint, hybrid `AimStickUI` Fire/Grenade sticks, LOS `TouchAimAssist` + crosshair tint, Swap replacing Reload, context `mobileLabel`, layout store v2 + presets, editor v2, Settings touch rows, first-match hints, stuck-input guards, jump buffer/coyote time).
-- Next up: Phase 10 Step F — full phone playtest against §7.15 acceptance checks (1–10), tune `MobileControlsSettings.asset` values, and optionally split `MobileControls.prefab` for Main Menu `EDIT LAYOUT` preview.
+- Phase: 10 (Mobile). First phone test of the 2026-12-30 APK done (`Xiaomi 2412DPC0AI`); its fixes (frozen match, Leave, fire drag) need a second phone test.
+- Done: Phases 0–9 verified; Phase 10: lag, Quick Play, camera, touch controls, layout editor with presets, pop-ups, team colours, ping, player stats, 8v8 private rooms (tested in the editor, see the log).
+- Next up: fix what the phone test finds, then the rest of `UI_DESIGN.md` §7 (grenade aim stick, controls opacity, first-match hints).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: None! Note: HyperOS 3.0 blocks `adb install` (`INSTALL_FAILED_USER_RESTRICTED`) — fastest sideload is `adb push Builds\FlagBandits-test.apk /sdcard/Download/` and tap in File Manager.
@@ -14,14 +14,17 @@
 
 ## Next session
 
-- Task: Phase 10 Step F — test `Builds/FlagBandits-test.apk` on phone against `UI_DESIGN.md` §7.15 acceptance checks, fix any feel/UI issues, and tune `MobileControlsSettings.asset`.
-- Tool: Antigravity → Flash, Medium effort (FAST). If aim feel or `TouchAimAssist` needs redesign/re-tuning, switch to Claude Code → Opus, High.
+- Task: Phase 10 — fix issues from the phone test of the 2026-12-30 APK, then `docs/design/UI_DESIGN.md` §7.7 (grenade aim stick, dragging like the Fire button in §7.4). All phones need the same APK: older ones use another region and room format.
+- Tool: Claude Code → Opus, High for lag or netcode issues; Antigravity → Flash, Medium for UI touch-ups.
 
 ## Open Questions
 
 - **Post-MVP maps (not blocking Phase 9):** Rishi to approve section 16 of `docs/design/MAP_DESERT_RALLY.md` and section 16 of `docs/design/MAP_SKY_ISLANDS.md` before either map is built.
 
 ## Backlog — Combat Balance, Game Feel & Engagement
+
+### Rooms
+- [ ] **Revisit room sizes:** Private Rooms go up to 8v8 for now (`RoomSettings.maxTeamSize`), Quick Play stays 5v5. Decide the final sizes after playtests: Ruined Town was designed for 5v5, and 16 players need a frame-rate check on cheap phones.
 
 ### Combat & Balance (Rishi's notes — tune in Phase 9 / ScriptableObjects)
 - [x] **Auto-healing (HP regen):** implemented in `HealthSettings.cs` + `NetworkHealth.cs` (`FixedUpdateNetwork`, State Authority). `HealthSettings_Player.asset`: `enableRegen: true`, `regenDelaySeconds: 4`, `regenRatePerSecond: 20`, `flagCarrierRegenMultiplier: 0.5`. Disabled on dummies (`HealthSettings_Dummy.asset`).
@@ -73,8 +76,21 @@
 - 2026-12-19: Bot teamwork applies only to teams of 3+ (`BotSettings.teamworkMinTeamSize`); 1v1 and 2v2 keep the old behavior. Attackers group up before midfield, bots escort their carrier (human or bot), aim 4° worse at any carrier on the move, and no longer prefer the carrier over closer enemies.
 
 - 2026-12-29: Team B color is universally Red (`#F24040`, matching `FlagRedMat.mat`) across 3D and UI (`ORANGE` labels changed to `RED`). Internal field/GameObject names (`teamOrange`, `OrangeWing`, etc.) kept intact to preserve prefab references.
+- 2026-12-31: Fire button drag = the same camera movement as a look swipe (CoD Mobile style). No rate stick, no edge turn. Players tune it with Settings → Controls → Fire drag. Replaces the hybrid stick of `UI_DESIGN.md` §7.4.
 - 2026-12-29: Mobile Controls spec v2 (`UI_DESIGN.md` §7): Fire stick = touch-to-fire + 1:1 drag aim + edge-turn spin (replaces v1 pure rate stick); auto-sprint at ≥0.8 stick deflection (parity with desktop Shift); Reload button removed (no magazines) → Swap; grenade becomes an aim stick with cancel; touch aim assist Off/Light/Strong with LOS (never through walls); presets Thumbs/Claw/Lefty; layout stored side-relative (`FB_MobileLayout_v2`). Mobile control sizes/positions live in `MobileControlsSettings.asset` (AGENTS.md UI rule updated).
 - 2026-12-29: Gitignored unused Photon sample folders (`Assets/Photon/FusionDemos/`, `Assets/Photon/FusionMenu/`). Removed `DevTestDummies` from `Map_RuinedTown.unity`.
+
+- 2026-12-30: Private Rooms start with a minimum of 2 players (bots count), was 3 (Rishi).
+- 2026-12-30: Every player sees their own team as Blue and the enemy as Red. Visual only, through `TeamView`; scores and netcode keep the real TeamA/TeamB (Rishi).
+- 2026-12-30: Quick Play joins fixed-name rooms first (`QUICK-1`, `QUICK-2`), then random matching. Two clients pressing PLAY at the same instant were measured landing in separate rooms with random matching alone. A lone player waits 8 s before a bot match, 3 s once a second player is in.
+- 2026-12-30: Photon region `asia` -> `in` (measured from Rishi's PC: 115 ms -> 82 ms) and send rate 16 -> 32 per second. Old APKs cannot meet new builds. Revisit the region before launching outside India.
+- 2026-12-30: Mortar direct hit (within 1 m) leaves a full-health player on 1 HP; anyone already hurt dies. Falls off to 25 at the splash edge (Rishi).
+- 2026-12-30: Touch aim assist is **pull-only on purpose** (with line of sight). Friction and tracking from `UI_DESIGN.md` 7.6 were left out because Rishi found the assist too strong. Ask Rishi before adding them.
+- 2026-12-30: Layout editor: presets THUMBS / CLAW / LEFTY are one-tap buttons with UNDO (20 steps) instead of a dropdown with a confirm. Global controls opacity is still not built.
+- 2026-12-30: Room size: Quick Play 5v5, Private Rooms up to 8v8 chosen by the host (Rishi). A Private Room closes itself while it is full for the chosen size.
+- 2026-12-30: Launch money model accepted by Rishi: cosmetics at direct prices + opt-in rewarded ads, no paid currency; season pass only after soft launch. Decisions 3–13 in `docs/design/MONETIZATION_RESEARCH.md` are open.
+- 2026-12-30: Player score = 100 kill, +50 if the victim carried a flag, 50 taking the enemy flag from its base, 300 capture (`CTFSettings`).
+- 2026-12-30: Results screen: PLAY AGAIN is now REMATCH in the same room (restart delay 5 -> 10 s). Bots react slower and aim worse in a player's first 2 matches when they are the only human.
 
 ## Log (newest first)
 
@@ -84,6 +100,47 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2026-12-31 | Phase 10 — Merge mobile controls v2 (main) into the current work | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. Main (v2, `AimStickUI`) and this branch had two different touch control systems. Kept this branch's phone-tested one, per the 2026-12-30/31 decisions.
+  2. Kept from v2: jump buffer 0.12 s, coyote time 0.10 s, `mobileLabel` on prompts (`HudEvents`, door, mortar, pickup; not shown by the UI yet).
+  3. Dropped from v2 (still in commit `ad52c3f`): `AimStickUI`, its `MobileControlsSettings`/`MobileControlsSetup`, friction/tracking aim assist, red crosshair on enemies, touch auto-sprint, first-match hints, controls opacity, grenade aim stick.
+  4. `.utmp/` (generated Android build files) is now gitignored.
+- Bugs/Notes: touch players have **no sprint** until auto-sprint (`UI_DESIGN.md` 7.3) is rebuilt. Jump buffer/coyote time not play-tested together with this branch.
+
+### 2026-12-31 | Phase 10 — Fire drag follows the thumb | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. Rishi rejected the capped rate stick. The version he liked was `AimStickUI` on `phase10/mobile-controls-v2` (1:1 drag, bad only at the edge because of its edge turn).
+  2. `FireAimJoystickUI.cs` now sends its drag as a normal look swipe; ring, knob, dead zone and speed curve removed. No drag threshold, so small corrections count from the first pixel.
+  3. New Settings → Controls → **Fire drag** slider (touch only, 0.3–2.0×, 1.0 = same as a swipe).
+- Tested in the editor with a simulated touchscreen: 400 px look swipe 36.0°, 400 px fire drag 36.0°; 0° extra turn while the finger rests, also at the screen edge.
+- Bugs/Notes: feel on the phone not tested yet. Dragging the Fire button while using the mortar now moves its target (as in spec 7.8); not tested.
+
+### 2026-12-30 | Phase 10 — Phone test fixes: frozen match, Leave, fire drag | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. **"Crash" + Leave not working:** the phone log shows no app crash. The match froze because `NetworkRunner` sat on the `RoomManager` GameObject, and Fusion destroys the runner's GameObject when a session ends or drops. `RoomManager` died with it: no pop-up, LEAVE did nothing. The runner now lives on its own object (`RoomNetworkRunner`). **Never put a NetworkRunner on a manager object.**
+  2. Failed connects retry silently (`RoomSettings.connectRetries` 2, 1 s apart). LEAVE always loads the Lobby, even if the shutdown fails.
+  3. **Fire drag:** small drags use the original v1 curve again, far drags are limited to 75 °/s (`MobileControlsSettings.stickMaxTurnSpeed`; was 176, then 110).
+  4. Checked in the editor: play/leave twice, forced drop mid-match (menu + "Connection lost"), failed connect recovers by itself.
+- Files changed: `RoomManager.cs`, `RoomSettings.cs/.asset`, `GameHudUI.cs`, `MobileControlsSettings.cs/.asset`, `ThirdPersonCamera.cs`, `UI_DESIGN.md` 7.4
+- Bugs/Notes: Why Photon dropped the connection is not known (`DisconnectByServerReasonUnknown`; seen twice in the editor, not reproducible on demand). If drops are frequent on phones, check the Photon dashboard. Rishi approved the new layout editor UI on the phone.
+
+### 2026-12-30 | Phase 10 — Lag, Quick Play, mobile UX and pop-ups | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. **Lag:** region `in`, 32 sends/s (`NetworkProjectConfig.fusion`). Measured remote-player delay on Rishi's PC with two test clients: 312 ms (asia, 16/s) -> 189 ms (in, 32/s).
+  2. **Quick Play:** shared room names, longer solo wait, cancel/leave race fixed. Verified with 2 editor players pressing PLAY at the same instant: same room, opposite teams, no bot.
+  3. **Root causes found:** `RoomManager.settings` was not linked in `Lobby.unity`, so `RoomSettings.asset` was never used; `UITheme.LoadFallback()` returned null in builds (now `Resources/UIThemeLocator.asset`).
+  4. **Camera:** sweeps head -> shoulder -> back, no minimum distance, near clip 0.1. 5,208 near-wall views checked on the map, 0 inside a wall. Starts facing the way the player faces.
+  5. **Controls:** slower fire-stick turning, subtle pull-only aim assist, SWAP replaces RLD, spec 7.2 button positions, layout editor fixed + presets/undo/grid, also in Settings.
+  6. **UI:** own team always blue, ping on HUD and scoreboard, no-internet/retry and other friendly pop-ups, join/leave toasts, back button, name/code/start validation, decluttered HUD, pause and matchmaking screens.
+  7. **Gameplay:** mortar direct hit = 159 of 160 HP, rematch in the same room, easier bots for the first 2 matches.
+  8. **Phone scaling (main cause of the cramped UI):** canvases used match 0.5, which cost 20:9 phones about 10% of the height, so panels overlapped. Now `Expand` (`UITheme.ApplyCanvasScaler`, both UI prefabs). Lobby host settings re-laid in 3 rows; symbols missing from the fonts removed.
+  9. **8v8 private rooms**, checked with 1 human + 15 bots: all spawn slots clear, 60 FPS on PC. Late joiners and simultaneous loads get their own spawn slot.
+  10. **Player stats** (`PlayerStats.cs` on Player and Bot): score, kills, deaths, captures, flags taken, synced to all. Scoreboard, results (MVP + YOU) and Profile totals (this device only). Points in `CTFSettings`.
+  11. Monetization research: `docs/design/MONETIZATION_RESEARCH.md` (13 decisions for Rishi at the end).
+- Files changed: Scripts under Network, Player, Gameplay, Bots, Combat, UI; `Lobby.unity`, `GameHUD.prefab`, `MainMenuCanvas.prefab`, settings assets, AGENTS.md, UI_DESIGN.md
+- Bugs/Notes: Final APK built (43.9 MB, 0 errors) and copied to the phone's Downloads. At session close the phone still had the 2026-12-29 version installed and no logs from the new one, so the phone test is still open. Not yet tested on the phone: no-internet and lost-connection pop-ups with the network really off, Android back, touch dragging in the layout editor, frame rate. On high roofs near the edge the camera may still see over the perimeter wall. Global controls opacity (7.10), first-match hints and grenade aim stick are not built.
 
 ### 2026-12-29 | Phase 10 — Mobile Controls v2 Steps A–E + Android APK | Author: Rishi | Tool: Antigravity | Model: Gemini Helium (High)
 - Done:

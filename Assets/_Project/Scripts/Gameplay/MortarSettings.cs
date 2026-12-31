@@ -31,7 +31,16 @@ namespace FlagBandits.Gameplay
         public float skyRaycastHeight = 45.0f;
 
         [Header("Damage")]
+        [Tooltip("Damage at the blast centre for anything that is not a player (e.g. dummies)")]
         public float maxDamage = 95.0f;
+
+        [Tooltip("Players this close to the blast centre (m) take a full direct hit")]
+        public float directHitRadius = 1.0f;
+
+        [Tooltip("HP a full-health player is left with after a direct hit. Anyone already hurt dies.")]
+        public float directHitHealthLeft = 1.0f;
+
+        [Tooltip("Damage at the outer edge of splashRadius")]
         public float minDamage = 25.0f;
         public float selfDamageMultiplier = 0.5f;
         public float explosionImpulse = 550.0f;

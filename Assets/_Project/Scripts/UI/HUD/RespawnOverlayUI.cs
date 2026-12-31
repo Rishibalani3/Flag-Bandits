@@ -120,7 +120,7 @@ namespace FlagBandits.UI
             if (baseSpawnButton != null)
             {
                 string baseLbl = strings != null ? strings.baseRespawnLabel : "Base";
-                baseSpawnButton.SetText($"🏠 {baseLbl}");
+                baseSpawnButton.SetText($"{baseLbl}");
                 if (theme != null)
                 {
                     baseSpawnButton.SetColors(

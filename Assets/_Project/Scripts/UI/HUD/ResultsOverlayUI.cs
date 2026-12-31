@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -37,15 +36,18 @@ namespace FlagBandits.UI
         [SerializeField] private UIButtonWidget menuButton;
         [SerializeField] private UIToast resultsToast;
 
-        private readonly Dictionary<string, int> killsByPlayer = new Dictionary<string, int>();
-        private readonly Dictionary<string, Team> teamByPlayer = new Dictionary<string, Team>();
+        private const float StatsRefreshInterval = 0.5f;
+        private float nextStatsRefreshTime;
         private NetworkMatchManager boundMatch;
         private Coroutine popTween;
+        private bool rematchChosen;
+        private int lastRematchSeconds = -1;
 
         private void OnEnable()
         {
             if (theme == null) theme = UITheme.LoadFallback();
-            HudEvents.OnPlayerKilled += HandlePlayerKilled;
+            FitCard();
+            TeamView.OnChanged += HandleTeamViewChanged;
 
             if (watchAdButton != null) watchAdButton.BindClick(HandleWatchAdClicked);
             if (playAgainButton != null) playAgainButton.BindClick(HandlePlayAgainClicked);
@@ -54,9 +56,25 @@ namespace FlagBandits.UI
             if (overlayRoot != null) overlayRoot.SetActive(false);
         }
 
+        // Makes room for two stat lines (MVP and you) and keeps the coins clear of the ad button.
+        private void FitCard()
+        {
+            if (cardPanel != null) cardPanel.sizeDelta = new Vector2(cardPanel.sizeDelta.x, 770f);
+            if (coinsEarnedText != null && coinsEarnedText.transform.parent is RectTransform coinsPill && coinsPill != cardPanel)
+            {
+                coinsPill.anchoredPosition = new Vector2(0f, -112f);
+            }
+            if (mvpStatsText == null) return;
+            mvpStatsText.rectTransform.sizeDelta = new Vector2(880f, 68f);
+            mvpStatsText.rectTransform.anchoredPosition = new Vector2(0f, -44f);
+            mvpStatsText.enableAutoSizing = true;
+            mvpStatsText.fontSizeMin = 20f;
+            mvpStatsText.fontSizeMax = 30f;
+        }
+
         private void OnDisable()
         {
-            HudEvents.OnPlayerKilled -= HandlePlayerKilled;
+            TeamView.OnChanged -= HandleTeamViewChanged;
             UnbindMatch();
         }
 
@@ -77,6 +95,40 @@ namespace FlagBandits.UI
                     }
                 }
             }
+
+            UpdateRematchButton();
+
+            // The winning capture can reach us just after the match ends, so keep the numbers fresh.
+            if (overlayRoot != null && overlayRoot.activeSelf && Time.unscaledTime >= nextStatsRefreshTime)
+            {
+                nextStatsRefreshTime = Time.unscaledTime + StatsRefreshInterval;
+                PopulateStats();
+            }
+        }
+
+        // The match restarts by itself with everyone still in the room, so staying is the rematch.
+        private bool CanRematch()
+        {
+            return boundMatch != null && boundMatch.Object != null && boundMatch.Object.IsValid
+                && boundMatch.State == MatchState.Ended;
+        }
+
+        private void UpdateRematchButton()
+        {
+            if (playAgainButton == null || overlayRoot == null || !overlayRoot.activeSelf || !CanRematch()) return;
+
+            int seconds = Mathf.CeilToInt(boundMatch.GetRemainingRestartTime());
+            if (seconds == lastRematchSeconds) return;
+            lastRematchSeconds = seconds;
+            playAgainButton.SetText(rematchChosen ? $"STARTING {seconds}" : $"REMATCH {seconds}");
+        }
+
+        private void HandleTeamViewChanged()
+        {
+            // Joining an already ended match can show results before the local team is known.
+            if (TeamView.LocalTeam == Team.None || overlayRoot == null || !overlayRoot.activeSelf) return;
+            if (boundMatch == null || boundMatch.Object == null || !boundMatch.Object.IsValid) return;
+            HandleMatchEnded(boundMatch.WinningTeam);
         }
 
         private void UnbindMatch()
@@ -85,17 +137,6 @@ namespace FlagBandits.UI
             boundMatch.OnMatchEnded -= HandleMatchEnded;
             boundMatch.OnMatchRestarted -= HandleMatchRestarted;
             boundMatch = null;
-        }
-
-        private void HandlePlayerKilled(KillEventInfo info)
-        {
-            if (string.IsNullOrEmpty(info.KillerName) || info.KillerTeam == Team.None) return;
-            if (!killsByPlayer.ContainsKey(info.KillerName))
-            {
-                killsByPlayer[info.KillerName] = 0;
-            }
-            killsByPlayer[info.KillerName]++;
-            teamByPlayer[info.KillerName] = info.KillerTeam;
         }
 
         private void HandleMatchEnded(Team winningTeam)
@@ -136,14 +177,15 @@ namespace FlagBandits.UI
 
             int scoreA = boundMatch != null ? boundMatch.TeamAScore : 0;
             int scoreB = boundMatch != null ? boundMatch.TeamBScore : 0;
-            if (blueFinalScoreText != null) blueFinalScoreText.text = scoreA.ToString();
-            if (orangeFinalScoreText != null) orangeFinalScoreText.text = scoreB.ToString();
+            if (blueFinalScoreText != null) blueFinalScoreText.text = (TeamView.IsSwapped ? scoreB : scoreA).ToString();
+            if (orangeFinalScoreText != null) orangeFinalScoreText.text = (TeamView.IsSwapped ? scoreA : scoreB).ToString();
 
             if (coinsEarnedText != null) coinsEarnedText.text = $"+{coins} Coins";
 
-            PopulateMvp(local, winningTeam);
+            PopulateStats();
 
             overlayRoot.SetActive(true);
+            CrosshairUI.SetVisible(false);
             if (cardPanel != null && theme != null)
             {
                 UITween.ScaleTo(this, ref popTween, cardPanel,
@@ -151,39 +193,48 @@ namespace FlagBandits.UI
             }
         }
 
-        private void PopulateMvp(NetworkPlayer local, Team winningTeam)
+        // Shows the top scorer of the match and, below, your own numbers.
+        private void PopulateStats()
         {
-            string mvpName = local != null ? local.DisplayName : "Bandit";
-            Team mvpTeam = local != null ? local.PlayerTeam : (winningTeam != Team.None ? winningTeam : Team.TeamA);
-            int topKills = -1;
-
-            foreach (var kvp in killsByPlayer)
+            NetworkPlayer local = NetworkPlayer.LocalHumanPlayer;
+            NetworkPlayer mvp = null;
+            PlayerStats mvpStats = null;
+            foreach (var p in NetworkPlayer.ActivePlayers)
             {
-                if (kvp.Value > topKills)
-                {
-                    topKills = kvp.Value;
-                    mvpName = kvp.Key;
-                    if (teamByPlayer.TryGetValue(kvp.Key, out var t)) mvpTeam = t;
-                }
+                if (p == null || p.Object == null || !p.Object.IsValid || !p.TryGetComponent(out PlayerStats stats)) continue;
+                if (mvpStats != null && stats.Score <= mvpStats.Score) continue;
+                mvp = p;
+                mvpStats = stats;
             }
 
-            if (mvpPlayerCard != null)
+            if (mvpPlayerCard != null && mvp != null)
             {
-                mvpPlayerCard.SetData(mvpName, mvpTeam, isHost: true, isReady: true, isBot: false, isEmpty: false, strings: strings);
+                mvpPlayerCard.SetData(mvp.DisplayName, mvp.PlayerTeam, isHost: true, isReady: true, isBot: mvp.IsBot, isEmpty: false, strings: strings);
             }
 
-            if (mvpStatsText != null)
-            {
-                string mvpLbl = strings != null ? strings.mvpLabel : "MVP";
-                int displayKills = Mathf.Max(0, topKills);
-                mvpStatsText.text = $"{mvpLbl}  •  {displayKills} KO";
-            }
+            if (mvpStatsText == null) return;
+            string mvpLabel = strings != null ? strings.mvpLabel : "MVP";
+            string text = mvpStats != null ? Describe(mvpLabel, mvpStats) : string.Empty;
+            if (local != null && local != mvp && local.TryGetComponent(out PlayerStats own)) text += "\n" + Describe("YOU", own);
+            mvpStatsText.text = text;
+        }
+
+        private static string Describe(string label, PlayerStats stats)
+        {
+            return $"{label}: {stats.Score} pts  •  {Count(stats.Kills, "kill")}  •  {Count(stats.Deaths, "death")}  •  {Count(stats.Captures, "capture")}";
+        }
+
+        private static string Count(int amount, string noun)
+        {
+            return amount == 1 ? $"1 {noun}" : $"{amount} {noun}s";
         }
 
         private void HandleMatchRestarted(int round)
         {
-            killsByPlayer.Clear();
-            teamByPlayer.Clear();
+            CrosshairUI.SetVisible(true);
+            rematchChosen = false;
+            lastRematchSeconds = -1;
+            if (playAgainButton != null) playAgainButton.SetInteractable(true);
             if (overlayRoot != null) overlayRoot.SetActive(false);
         }
 
@@ -201,6 +252,14 @@ namespace FlagBandits.UI
 
         private void HandlePlayAgainClicked()
         {
+            if (CanRematch())
+            {
+                rematchChosen = true;
+                lastRematchSeconds = -1;
+                playAgainButton.SetInteractable(false);
+                return;
+            }
+
             MenuController.AutoStartQuickPlayOnLoad = true;
             if (RoomManager.Instance != null)
             {

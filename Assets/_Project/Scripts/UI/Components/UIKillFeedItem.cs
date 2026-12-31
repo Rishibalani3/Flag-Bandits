@@ -32,6 +32,7 @@ namespace FlagBandits.UI
             if (weaponText != null)
             {
                 weaponText.text = $"[{weaponName}]";
+                if (weaponText != null) weaponText.textWrappingMode = TextWrappingModes.NoWrap;
                 if (theme != null) weaponText.color = theme.textDim;
             }
         }

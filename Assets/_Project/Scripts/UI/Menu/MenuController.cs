@@ -14,6 +14,7 @@ namespace FlagBandits.UI
     {
         public static bool AutoStartQuickPlayOnLoad { get; set; }
         private static bool hasShownSplashThisSession;
+        private static bool hasCheckedInternetThisSession;
 
         [Header("Theme & Strings")]
         [SerializeField] private UITheme theme;
@@ -49,21 +50,21 @@ namespace FlagBandits.UI
         [SerializeField] private UIPlayerCard[] orangeSlotCards;
         [SerializeField] private UIButtonWidget cancelMatchmakingButton;
 
-        [Header("Feedback")]
-        [SerializeField] private UIToast menuToast;
+        [Header("Overlays")]
         [SerializeField] private SettingsPanelUI settingsPanel;
 
         private float splashElapsed;
         private float matchmakingElapsed;
         private bool inSplash;
         private bool showingPrivateBridge;
-        private bool initializedName;
+        private string shownPlayerName;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
         {
             AutoStartQuickPlayOnLoad = false;
             hasShownSplashThisSession = false;
+            hasCheckedInternetThisSession = false;
         }
 
         private void Awake()
@@ -72,6 +73,8 @@ namespace FlagBandits.UI
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             LobbyDebugUI.SuppressDefaultUI = true;
+            AppDialogs.UseTheme(theme);
+            if (GetComponent<BackNavigation>() == null) gameObject.AddComponent<BackNavigation>();
         }
 
         private void OnEnable()
@@ -86,13 +89,20 @@ namespace FlagBandits.UI
             if (settingsButton != null) settingsButton.BindClick(HandleSettingsClicked);
             if (shopButton != null) shopButton.BindClick(HandleComingSoonClicked);
             if (passButton != null) passButton.BindClick(HandleComingSoonClicked);
-            if (profileButton != null) profileButton.BindClick(HandleComingSoonClicked);
+            if (profileButton != null)
+            {
+                profileButton.BindClick(HandleProfileClicked);
+                Transform lockIcon = profileButton.transform.Find("LockIcon");
+                if (lockIcon != null) lockIcon.gameObject.SetActive(false);
+            }
             if (cancelMatchmakingButton != null) cancelMatchmakingButton.BindClick(HandleCancelMatchmaking);
 
             if (playerNameInput != null)
             {
                 playerNameInput.onEndEdit.RemoveAllListeners();
                 playerNameInput.onEndEdit.AddListener(HandleNameEdited);
+                playerNameInput.onValueChanged.RemoveAllListeners();
+                playerNameInput.onValueChanged.AddListener(HandleNameChanging);
             }
 
             if (versionText != null && strings != null)
@@ -104,11 +114,7 @@ namespace FlagBandits.UI
         private void Start()
         {
             var mgr = RoomManager.Instance;
-            if (mgr != null && playerNameInput != null)
-            {
-                playerNameInput.text = mgr.PlayerName;
-                initializedName = true;
-            }
+            if (mgr != null) SyncNameField(mgr);
 
             if (AutoStartQuickPlayOnLoad)
             {
@@ -134,6 +140,7 @@ namespace FlagBandits.UI
             else
             {
                 SetActivePanel(splash: false, menu: true, matchmaking: false);
+                CheckInternetOnLaunch();
             }
         }
 
@@ -154,6 +161,7 @@ namespace FlagBandits.UI
                 {
                     inSplash = false;
                     SetActivePanel(splash: false, menu: true, matchmaking: false);
+                    CheckInternetOnLaunch();
                 }
                 return;
             }
@@ -161,15 +169,20 @@ namespace FlagBandits.UI
             var mgr = RoomManager.Instance;
             if (mgr == null) return;
 
-            if (!initializedName && playerNameInput != null)
-            {
-                playerNameInput.text = mgr.PlayerName;
-                initializedName = true;
-            }
+            SyncNameField(mgr);
 
             // If user is inside the themed Private Room flow
             if (showingPrivateBridge)
             {
+                return;
+            }
+
+            // A retry from a popup can start a private room while the main menu is showing.
+            bool privateRoomActive = mgr.ActiveMode == RoomMode.PrivateRoom &&
+                (mgr.State == RoomConnectionState.Connecting || mgr.State == RoomConnectionState.InLobby);
+            if (privateRoomActive && privateRoomController != null)
+            {
+                OpenPrivateRoom();
                 return;
             }
 
@@ -188,19 +201,69 @@ namespace FlagBandits.UI
                 {
                     SetActivePanel(splash: false, menu: true, matchmaking: false);
                 }
-                if (!string.IsNullOrEmpty(mgr.LastError) && menuToast != null)
+                if (TryTakeFailure(mgr, out RoomFailure failure))
                 {
-                    menuToast.Show(mgr.LastError);
-                    mgr.ClearError();
+                    ConnectionMessages.Show(failure, RetryConnection, null);
                 }
             }
             else if (mgr.State == RoomConnectionState.Idle)
             {
+                TeamView.SetLocalTeam(Team.None);
                 if (mainMenuPanel != null && !mainMenuPanel.activeSelf)
                 {
                     SetActivePanel(splash: false, menu: true, matchmaking: false);
                 }
             }
+        }
+
+        /// <summary>
+        /// Reads and clears the manager's failure, so each one is shown exactly once by whichever screen is open.
+        /// </summary>
+        internal static bool TryTakeFailure(RoomManager mgr, out RoomFailure failure)
+        {
+            failure = mgr.LastFailure;
+            if (failure == RoomFailure.None && string.IsNullOrEmpty(mgr.LastError)) return false;
+            mgr.ClearError(); // also resets LastFailure
+            return true;
+        }
+
+        /// <summary>Tells TeamView which side the local player is on, so their team is shown in blue.</summary>
+        internal static void SyncTeamView(NetworkRoomState room)
+        {
+            var runner = RoomManager.ActiveRunner;
+            if (runner != null && room.Players.TryGet(runner.LocalPlayer, out var me) && me.AssignedTeam != Team.None)
+            {
+                TeamView.SetLocalTeam(me.AssignedTeam);
+            }
+        }
+
+        // Update() sees the new connection attempt and opens the matching screen.
+        internal static void RetryConnection()
+        {
+            if (RoomManager.Instance != null) RoomManager.Instance.RetryLastAction();
+        }
+
+        private static void CheckInternetOnLaunch()
+        {
+            if (hasCheckedInternetThisSession) return;
+            hasCheckedInternetThisSession = true;
+            if (Application.internetReachability == NetworkReachability.NotReachable) ShowOfflinePopup();
+        }
+
+        private static void ShowOfflinePopup()
+        {
+            ConnectionMessages.Show(RoomFailure.NoInternet, RecheckInternet, null);
+        }
+
+        private static void RecheckInternet()
+        {
+            if (Application.internetReachability != NetworkReachability.NotReachable)
+            {
+                AppDialogs.ShowToast("Back online");
+                return;
+            }
+            AppDialogs.ShowToast("Still no internet");
+            ShowOfflinePopup();
         }
 
         private void ShowMatchmakingPanel()
@@ -247,13 +310,21 @@ namespace FlagBandits.UI
         {
             var bluePlayers = new List<LobbyPlayerInfo>();
             var orangePlayers = new List<LobbyPlayerInfo>();
+            bool hasRoom = room != null && room.Object != null && room.Object.IsValid;
 
-            if (room != null && room.Object != null && room.Object.IsValid)
+            if (hasRoom) SyncTeamView(room);
+            else TeamView.SetLocalTeam(Team.None);
+
+            // Real teams behind the two columns: the viewer's own team is always the blue one.
+            Team blueSide = TeamView.ToDisplay(Team.TeamA);
+            Team orangeSide = TeamView.ToDisplay(Team.TeamB);
+
+            if (hasRoom)
             {
                 foreach (var kvp in room.Players)
                 {
-                    if (kvp.Value.AssignedTeam == Team.TeamA) bluePlayers.Add(kvp.Value);
-                    else if (kvp.Value.AssignedTeam == Team.TeamB) orangePlayers.Add(kvp.Value);
+                    if (kvp.Value.AssignedTeam == blueSide) bluePlayers.Add(kvp.Value);
+                    else if (kvp.Value.AssignedTeam == orangeSide) orangePlayers.Add(kvp.Value);
                 }
             }
             else if (RoomManager.Instance != null)
@@ -261,8 +332,8 @@ namespace FlagBandits.UI
                 bluePlayers.Add(new LobbyPlayerInfo { PlayerName = RoomManager.Instance.PlayerName, AssignedTeam = Team.TeamA, IsReady = true });
             }
 
-            FillTeamSlots(blueSlotCards, bluePlayers, Team.TeamA);
-            FillTeamSlots(orangeSlotCards, orangePlayers, Team.TeamB);
+            FillTeamSlots(blueSlotCards, bluePlayers, blueSide);
+            FillTeamSlots(orangeSlotCards, orangePlayers, orangeSide);
         }
 
         private void FillTeamSlots(UIPlayerCard[] cards, List<LobbyPlayerInfo> players, Team team)
@@ -278,27 +349,25 @@ namespace FlagBandits.UI
                 }
                 else
                 {
-                    string botLabel = strings != null ? strings.botBadge : "BOT";
-                    cards[i].SetData(botLabel, team, isHost: false, isReady: false, isBot: true, isEmpty: false, strings: strings);
+                    // Bots only even out the teams, so an open slot is not a promised bot.
+                    cards[i].SetData(string.Empty, team, isHost: false, isReady: false, isBot: false, isEmpty: true, strings: strings);
                 }
             }
         }
 
         private void HandlePlayClicked()
         {
-            CommitName();
+            if (!RequireValidName()) return;
             ShowMatchmakingPanel();
             RoomManager.Instance?.StartQuickPlay();
         }
 
         private void HandlePrivateRoomClicked()
         {
-            CommitName();
+            if (!RequireValidName()) return;
             if (privateRoomController != null)
             {
-                showingPrivateBridge = true;
-                SetActivePanel(splash: false, menu: false, matchmaking: false);
-                privateRoomController.Open();
+                OpenPrivateRoom();
             }
             else
             {
@@ -306,6 +375,13 @@ namespace FlagBandits.UI
                 LobbyDebugUI.SuppressDefaultUI = false;
                 SetMenuVisible(false);
             }
+        }
+
+        private void OpenPrivateRoom()
+        {
+            showingPrivateBridge = true;
+            SetActivePanel(splash: false, menu: false, matchmaking: false);
+            privateRoomController.Open();
         }
 
         public void ReturnFromPrivateRoom()
@@ -326,17 +402,111 @@ namespace FlagBandits.UI
             SetActivePanel(splash: false, menu: true, matchmaking: false);
         }
 
-        private void HandleNameEdited(string value)
+        /// <summary>Android back or Escape: closes the top-most thing, one step at a time.</summary>
+        public void HandleBack(bool wasTyping)
         {
-            RoomManager.Instance?.SetPlayerName(value);
+            if (AppDialogs.TryDismissPopup()) return;
+            if (inSplash) return;
+
+            if (settingsPanel != null && settingsPanel.gameObject.activeInHierarchy)
+            {
+                if (!wasTyping) settingsPanel.Close();
+            }
+            else if (showingPrivateBridge)
+            {
+                if (privateRoomController != null) privateRoomController.HandleBack();
+                else ReturnFromPrivateRoom();
+            }
+            else if (matchmakingPanel != null && matchmakingPanel.activeSelf)
+            {
+                HandleCancelMatchmaking();
+            }
+            else if (!wasTyping) // otherwise this press only leaves the name field
+            {
+                AskQuit();
+            }
         }
 
-        private void CommitName()
+        private static void AskQuit()
         {
-            if (playerNameInput != null)
+            if (Application.platform == RuntimePlatform.WebGLPlayer) return; // a web page cannot close itself
+            AppDialogs.ShowPopup("Quit game?", "Do you want to close Flag Bandits?", "QUIT", QuitGame, "STAY");
+        }
+
+        private static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        // Follows name changes made elsewhere, such as in Settings, without touching what is being typed.
+        private void SyncNameField(RoomManager mgr)
+        {
+            if (playerNameInput == null || playerNameInput.isFocused || shownPlayerName == mgr.PlayerName) return;
+            shownPlayerName = mgr.PlayerName;
+            playerNameInput.characterLimit = MaxNameLength * 2; // room to type too much, so we can explain the limit
+            playerNameInput.text = shownPlayerName;
+        }
+
+        private static int MaxNameLength
+        {
+            get
             {
-                RoomManager.Instance?.SetPlayerName(playerNameInput.text);
+                var mgr = RoomManager.Instance;
+                return mgr != null && mgr.Settings != null ? mgr.Settings.maxPlayerNameLength : 14;
             }
+        }
+
+        // Null when the name is fine.
+        public static string GetNameProblem(string value)
+        {
+            string trimmed = value != null ? value.Trim() : string.Empty;
+            if (trimmed.Length == 0) return "Enter a player name first";
+            if (trimmed.Length > MaxNameLength) return $"Name is too long ({trimmed.Length}/{MaxNameLength} characters)";
+            return null;
+        }
+
+        private void HandleNameChanging(string value)
+        {
+            if (theme == null || playerNameInput.textComponent == null) return;
+            playerNameInput.textComponent.color = GetNameProblem(value) == null ? theme.text : theme.danger;
+        }
+
+        private void HandleNameEdited(string value)
+        {
+            TryCommitName();
+        }
+
+        // Saves a valid name. Otherwise explains the problem and leaves the text as typed.
+        private bool TryCommitName()
+        {
+            if (playerNameInput == null) return true;
+
+            string problem = GetNameProblem(playerNameInput.text);
+            if (problem != null)
+            {
+                AppDialogs.ShowToast(problem);
+                return false;
+            }
+
+            var mgr = RoomManager.Instance;
+            if (mgr == null) return true;
+            string typedName = playerNameInput.text.Trim();
+            if (typedName != mgr.PlayerName) mgr.SetPlayerName(typedName);
+            shownPlayerName = mgr.PlayerName;
+            playerNameInput.SetTextWithoutNotify(shownPlayerName);
+            return true;
+        }
+
+        private bool RequireValidName()
+        {
+            if (TryCommitName()) return true;
+            playerNameInput.Select();
+            playerNameInput.ActivateInputField();
+            return false;
         }
 
         private void HandleSettingsClicked()
@@ -351,13 +521,22 @@ namespace FlagBandits.UI
             }
         }
 
+        private void HandleProfileClicked()
+        {
+            string playerName = RoomManager.Instance != null ? RoomManager.Instance.PlayerName : "Your stats";
+            AppDialogs.ShowPopup(
+                playerName,
+                $"Matches: {MatchHistory.CompletedMatches}  •  Wins: {MatchHistory.Wins}\n"
+                    + $"Kills: {MatchHistory.Kills}  •  Deaths: {MatchHistory.Deaths}\n"
+                    + $"Captures: {MatchHistory.Captures}  •  Flags taken: {MatchHistory.FlagsTaken}\n"
+                    + $"Best score: {MatchHistory.BestScore}",
+                "CLOSE",
+                null);
+        }
+
         private void HandleComingSoonClicked()
         {
-            if (menuToast != null)
-            {
-                string msg = strings != null ? strings.comingSoon : "Coming soon";
-                menuToast.Show(msg);
-            }
+            AppDialogs.ShowToast(strings != null ? strings.comingSoon : "Coming soon");
         }
 
         private void SetActivePanel(bool splash, bool menu, bool matchmaking)

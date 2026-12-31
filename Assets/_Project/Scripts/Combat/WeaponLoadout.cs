@@ -94,8 +94,8 @@ namespace FlagBandits.Combat
             if (networkHealth != null && networkHealth.IsDead) return;
 
             HandleSwitchingInput();
-            HandleSwapInput();
             HandleGrenadeInput();
+            HandleMobileSwapInput();
             UpdateGrenadeArcPreview();
 
             if (flagLockWarningTimer > 0f)
@@ -327,36 +327,17 @@ namespace FlagBandits.Combat
             return true;
         }
 
-        public WeaponType GetNextSwapWeaponType()
+        // Weapons have no magazines, so the touch reload button switches weapon instead.
+        private void HandleMobileSwapInput()
         {
-            if (isCarryingFlag) return WeaponType.Pistol;
-            int candidate = activeSlot;
-            for (int i = 0; i < 3; i++)
+            if (FlagBandits.UI.MobileInputState.ConsumeReloadPressed())
             {
-                candidate = (candidate + 1) % 3;
-                if (candidate == SlotPistol) return WeaponType.Pistol;
-                if (candidate == SlotSpecial && specialSettings != null && specialAmmo > 0) return specialSettings.weaponType;
-                if (candidate == SlotMelee && meleeSettings != null) return WeaponType.Melee;
-            }
-            return CurrentWeaponType;
-        }
-
-        private void HandleSwapInput()
-        {
-            if (FlagBandits.UI.MobileInputState.ConsumeSwapPressed())
-            {
-                CycleWeapon(+1);
+                CycleWeapon(1);
             }
         }
 
         private void HandleGrenadeInput()
         {
-            if (FlagBandits.UI.MobileInputState.ConsumeGrenadeCancelled())
-            {
-                if (grenadeArcLine != null && grenadeArcLine.enabled) grenadeArcLine.enabled = false;
-                return;
-            }
-
             bool keyPressed = Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
             bool mobileReleased = FlagBandits.UI.MobileInputState.ConsumeGrenadeReleased();
             if (!keyPressed && !mobileReleased) return;

@@ -60,7 +60,7 @@ namespace FlagBandits.UI
         public string totalBotsLabel = "Total bots";
         public string blueBotsLabel = "Blue bots";
         public string orangeBotsLabel = "Red bots";
-        public string needThreePlayers = "Need at least 3 players to start";
+        public string needThreePlayers = "Need at least 2 players to start";
 
         [Header("HUD & CTF")]
         public string flagAtBase = "At base";
@@ -96,9 +96,10 @@ namespace FlagBandits.UI
             "Watch the 15m minimum range ring when aiming the Clock Tower mortar."
         };
 
+        /// <summary>Takes the real team. Returns the name this viewer sees: own team BLUE, enemy RED.</summary>
         public string GetTeamName(Team team)
         {
-            switch (team)
+            switch (TeamView.ToDisplay(team))
             {
                 case Team.TeamA: return teamBlueName;
                 case Team.TeamB: return teamOrangeName;

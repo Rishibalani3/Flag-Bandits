@@ -17,8 +17,8 @@ namespace FlagBandits.UI
 
             var match = NetworkMatchManager.Instance;
             bool hasMatch = match != null && match.Object != null && match.Object.IsValid;
-            var blueFlag = NetworkFlag.FindFlag(Team.TeamA);
-            var redFlag = NetworkFlag.FindFlag(Team.TeamB);
+            var blueFlag = NetworkFlag.FindFlag(TeamView.ToDisplay(Team.TeamA));
+            var redFlag = NetworkFlag.FindFlag(TeamView.ToDisplay(Team.TeamB));
             if (!hasMatch && blueFlag == null && redFlag == null) return;
 
             float width = Mathf.Clamp(Screen.width * 0.46f, 380f, 620f);
@@ -64,7 +64,7 @@ namespace FlagBandits.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 16
             };
-            GUI.Label(new Rect(rect.x, rect.y, sideWidth - 4f, rect.height), $"BLUE: {match.TeamAScore}", scoreStyle);
+            GUI.Label(new Rect(rect.x, rect.y, sideWidth - 4f, rect.height), $"BLUE: {GetBlueScore(match)}", scoreStyle);
 
             // Match timer + target
             string timerText = match.State == MatchState.Playing
@@ -83,7 +83,7 @@ namespace FlagBandits.UI
             GUI.color = new Color(0.8f, 0.18f, 0.18f, 0.9f);
             GUI.DrawTexture(new Rect(redX, rect.y, sideWidth - 4f, rect.height), Texture2D.whiteTexture);
             GUI.color = Color.white;
-            GUI.Label(new Rect(redX, rect.y, sideWidth - 4f, rect.height), $"RED: {match.TeamBScore}", scoreStyle);
+            GUI.Label(new Rect(redX, rect.y, sideWidth - 4f, rect.height), $"RED: {GetRedScore(match)}", scoreStyle);
         }
 
         private static void DrawFlagBadge(Rect rect, string title, NetworkFlag flag, Color accentColor)
@@ -110,9 +110,10 @@ namespace FlagBandits.UI
             float bannerX = (Screen.width - bannerW) * 0.5f;
             float bannerY = (Screen.height - bannerH) * 0.35f;
 
-            Color bg = match.WinningTeam == Team.TeamA
+            Team shownWinner = TeamView.ToDisplay(match.WinningTeam);
+            Color bg = shownWinner == Team.TeamA
                 ? new Color(0.1f, 0.28f, 0.65f, 0.94f)
-                : (match.WinningTeam == Team.TeamB
+                : (shownWinner == Team.TeamB
                     ? new Color(0.65f, 0.12f, 0.12f, 0.94f)
                     : new Color(0.18f, 0.2f, 0.26f, 0.94f));
 
@@ -120,9 +121,9 @@ namespace FlagBandits.UI
             GUI.DrawTexture(new Rect(bannerX, bannerY, bannerW, bannerH), Texture2D.whiteTexture);
             GUI.color = Color.white;
 
-            string headline = match.WinningTeam == Team.TeamA
+            string headline = shownWinner == Team.TeamA
                 ? "BLUE TEAM WINS!"
-                : (match.WinningTeam == Team.TeamB ? "RED TEAM WINS!" : "MATCH DRAW!");
+                : (shownWinner == Team.TeamB ? "RED TEAM WINS!" : "MATCH DRAW!");
 
             var titleStyle = new GUIStyle(GUI.skin.label)
             {
@@ -138,8 +139,18 @@ namespace FlagBandits.UI
             };
 
             GUI.Label(new Rect(bannerX, bannerY + 14f, bannerW, 38f), headline, titleStyle);
-            GUI.Label(new Rect(bannerX, bannerY + 52f, bannerW, 24f), $"Final Score: Blue {match.TeamAScore} - {match.TeamBScore} Red", subStyle);
+            GUI.Label(new Rect(bannerX, bannerY + 52f, bannerW, 24f), $"Final Score: Blue {GetBlueScore(match)} - {GetRedScore(match)} Red", subStyle);
             GUI.Label(new Rect(bannerX, bannerY + 80f, bannerW, 24f), $"Next match in {match.GetRemainingRestartTime():F1}s...", subStyle);
+        }
+
+        private static int GetBlueScore(NetworkMatchManager match)
+        {
+            return TeamView.IsSwapped ? match.TeamBScore : match.TeamAScore;
+        }
+
+        private static int GetRedScore(NetworkMatchManager match)
+        {
+            return TeamView.IsSwapped ? match.TeamAScore : match.TeamBScore;
         }
 
         private static string FormatTime(float seconds)

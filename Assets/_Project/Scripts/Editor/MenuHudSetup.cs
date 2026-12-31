@@ -334,27 +334,27 @@ namespace FlagBandits.Editor
             var bg = rt.gameObject.AddComponent<Image>();
             bg.color = theme.bg;
 
-            var flagImg = UISetup.CreateHudIcon("SpinnerFlag", rt, theme.flagSprite, theme.accent, 112f);
+            var flagImg = UISetup.CreateHudIcon("SpinnerFlag", rt, theme.flagSprite, theme.accent, 84f);
             spinnerFlag = flagImg.rectTransform;
             spinnerFlag.anchorMin = new Vector2(0.5f, 1f);
             spinnerFlag.anchorMax = new Vector2(0.5f, 1f);
-            spinnerFlag.anchoredPosition = new Vector2(0f, -92f);
+            spinnerFlag.anchoredPosition = new Vector2(0f, -52f);
 
             statusTxt = UISetup.CreateTmpText("StatusText", rt, theme.headingFont, 58f, theme.text, TextAlignmentOptions.Center, "Finding players... 0:00", theme.headingOutlineMaterial);
             statusTxt.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             statusTxt.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            statusTxt.rectTransform.anchoredPosition = new Vector2(0f, -196f);
+            statusTxt.rectTransform.anchoredPosition = new Vector2(0f, -140f);
             statusTxt.rectTransform.sizeDelta = new Vector2(900f, 80f);
 
             countdownTxt = UISetup.CreateTmpText("CountdownText", rt, theme.bodyExtraBoldFont, theme.minFontSize, theme.accent, TextAlignmentOptions.Center, "Connecting...");
             countdownTxt.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             countdownTxt.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            countdownTxt.rectTransform.anchoredPosition = new Vector2(0f, -256f);
+            countdownTxt.rectTransform.anchoredPosition = new Vector2(0f, -198f);
             countdownTxt.rectTransform.sizeDelta = new Vector2(700f, 48f);
 
             // Team slot columns (5 Blue ◆, 5 Orange ▲)
-            blueSlots = BuildMatchmakingColumn("BlueSlots", rt, theme, strings.teamBlueName, theme.teamBlue, theme.diamondSprite, new Vector2(-340f, -20f));
-            orangeSlots = BuildMatchmakingColumn("OrangeSlots", rt, theme, strings.teamOrangeName, theme.teamOrange, theme.triangleSprite, new Vector2(340f, -20f));
+            blueSlots = BuildMatchmakingColumn("BlueSlots", rt, theme, strings.teamBlueName, theme.teamBlue, theme.diamondSprite, new Vector2(-340f, -45f));
+            orangeSlots = BuildMatchmakingColumn("OrangeSlots", rt, theme, strings.teamOrangeName, theme.teamOrange, theme.triangleSprite, new Vector2(340f, -45f));
 
             cancelBtn = UISetup.InstantiateChildWidget<UIButtonWidget>("SecondaryButton", rt, "CancelButton");
             cancelBtn.SetText(strings.cancelButton);
@@ -505,7 +505,7 @@ namespace FlagBandits.Editor
             var orangeSlots = BuildLobbyTeamColumn("OrangeTeamColumn", lobbyRt, theme, strings.teamOrangeName, theme.teamOrange, theme.triangleSprite, new Vector2(470f, 178f));
 
             var swapBtn = UISetup.InstantiateChildWidget<UIButtonWidget>("SecondaryButton", lobbyRt, "SwapTeamButton");
-            swapBtn.SetText($"⇄  {strings.swapButton}");
+            swapBtn.SetText($"{strings.swapButton}");
             var swapRt = swapBtn.GetComponent<RectTransform>();
             swapRt.anchorMin = new Vector2(0.5f, 0.5f);
             swapRt.anchorMax = new Vector2(0.5f, 0.5f);
@@ -513,7 +513,7 @@ namespace FlagBandits.Editor
             swapRt.sizeDelta = new Vector2(210f, 84f);
 
             // Host Settings Card
-            var settingsRt = UISetup.CreateRect("HostSettingsCard", lobbyRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -190f), new Vector2(1740f, 290f));
+            var settingsRt = UISetup.CreateRect("HostSettingsCard", lobbyRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -197f), new Vector2(1740f, 304f));
             var settingsBg = settingsRt.gameObject.AddComponent<Image>();
             settingsBg.sprite = theme.roundedPanelSprite;
             settingsBg.type = Image.Type.Sliced;
@@ -523,7 +523,7 @@ namespace FlagBandits.Editor
             settingsTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
             settingsTitle.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             settingsTitle.rectTransform.pivot = new Vector2(0f, 1f);
-            settingsTitle.rectTransform.anchoredPosition = new Vector2(28f, -14f);
+            settingsTitle.rectTransform.anchoredPosition = new Vector2(28f, -8f);
             settingsTitle.rectTransform.sizeDelta = new Vector2(560f, 40f);
 
             // Row 1: Map dropdown + Time + Captures
@@ -531,7 +531,7 @@ namespace FlagBandits.Editor
             mapLbl.rectTransform.anchorMin = new Vector2(0f, 1f);
             mapLbl.rectTransform.anchorMax = new Vector2(0f, 1f);
             mapLbl.rectTransform.pivot = new Vector2(0f, 0.5f);
-            mapLbl.rectTransform.anchoredPosition = new Vector2(28f, -94f);
+            mapLbl.rectTransform.anchoredPosition = new Vector2(28f, -90f);
             mapLbl.rectTransform.sizeDelta = new Vector2(110f, 48f);
 
             var mapDropdown = UISetup.InstantiateChildWidget<TMP_Dropdown>("Dropdown", settingsRt, "MapDropdown");
@@ -539,31 +539,31 @@ namespace FlagBandits.Editor
             mapRt.anchorMin = new Vector2(0f, 1f);
             mapRt.anchorMax = new Vector2(0f, 1f);
             mapRt.pivot = new Vector2(0f, 0.5f);
-            mapRt.anchoredPosition = new Vector2(138f, -94f);
-            mapRt.localScale = new Vector3(0.72f, 0.72f, 1f);
+            mapRt.anchoredPosition = new Vector2(138f, -90f);
+            mapRt.localScale = new Vector3(0.64f, 0.64f, 1f);
 
-            var timeStepper = SpawnScaledStepper(settingsRt, "TimeStepper", new Vector2(-10f, 51f), 0.70f);
-            var capturesStepper = SpawnScaledStepper(settingsRt, "CapturesStepper", new Vector2(565f, 51f), 0.70f);
+            var timeStepper = SpawnScaledStepper(settingsRt, "TimeStepper", new Vector2(-10f, 62f), 0.64f);
+            var capturesStepper = SpawnScaledStepper(settingsRt, "CapturesStepper", new Vector2(565f, 62f), 0.64f);
 
-            // Row 2: Team Size + Bots toggle + Total/Blue/Orange bots
-            var teamSizeStepper = SpawnScaledStepper(settingsRt, "TeamSizeStepper", new Vector2(-585f, -52f), 0.70f);
+            // Row 2: Team Size + Bots toggle. Row 3: Total/Blue/Orange bots
+            var teamSizeStepper = SpawnScaledStepper(settingsRt, "TeamSizeStepper", new Vector2(-585f, -22f), 0.64f);
             var botsToggle = UISetup.InstantiateChildWidget<UIToggle>("Toggle", settingsRt, "BotsToggle");
             var botsToggleRt = botsToggle.GetComponent<RectTransform>();
             botsToggleRt.anchorMin = new Vector2(0.5f, 0.5f);
             botsToggleRt.anchorMax = new Vector2(0.5f, 0.5f);
-            botsToggleRt.anchoredPosition = new Vector2(-95f, -52f);
-            botsToggleRt.localScale = new Vector3(0.70f, 0.70f, 1f);
+            botsToggleRt.anchoredPosition = new Vector2(-74f, -22f);
+            botsToggleRt.localScale = new Vector3(0.64f, 0.64f, 1f);
 
-            var botCountsRowRt = UISetup.CreateRect("BotCountsRow", settingsRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(215f, 46f), new Vector2(1280f, 88f));
+            var botCountsRowRt = UISetup.CreateRect("BotCountsRow", settingsRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -106f), new Vector2(1740f, 80f));
             var totalBotsTxt = UISetup.CreateTmpText("TotalBotsText", botCountsRowRt, theme.bodyExtraBoldFont, theme.minFontSize, theme.accent, TextAlignmentOptions.MidlineLeft, $"{strings.totalBotsLabel}: 2/8");
             totalBotsTxt.rectTransform.anchorMin = new Vector2(0f, 0.5f);
             totalBotsTxt.rectTransform.anchorMax = new Vector2(0f, 0.5f);
             totalBotsTxt.rectTransform.pivot = new Vector2(0f, 0.5f);
-            totalBotsTxt.rectTransform.anchoredPosition = new Vector2(-10f, 0f);
-            totalBotsTxt.rectTransform.sizeDelta = new Vector2(260f, 52f);
+            totalBotsTxt.rectTransform.anchoredPosition = new Vector2(28f, 0f);
+            totalBotsTxt.rectTransform.sizeDelta = new Vector2(420f, 52f);
 
-            var blueBotsStepper = SpawnScaledStepper(botCountsRowRt, "BlueBotsStepper", new Vector2(40f, 0f), 0.62f);
-            var orangeBotsStepper = SpawnScaledStepper(botCountsRowRt, "OrangeBotsStepper", new Vector2(540f, 0f), 0.62f);
+            var blueBotsStepper = SpawnScaledStepper(botCountsRowRt, "BlueBotsStepper", new Vector2(-10f, 0f), 0.64f);
+            var orangeBotsStepper = SpawnScaledStepper(botCountsRowRt, "OrangeBotsStepper", new Vector2(565f, 0f), 0.64f);
 
             // Bottom Actions
             var readyBtn = UISetup.InstantiateChildWidget<UIButtonWidget>("SecondaryButton", lobbyRt, "ReadyButton");

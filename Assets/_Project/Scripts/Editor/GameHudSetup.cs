@@ -618,7 +618,7 @@ namespace FlagBandits.Editor
 
             var reloadBtn = CreateMobileCircleButton("ReloadButton", controlsRoot, theme,
                 anchoredPos: new Vector2(-104f, 298f), size: new Vector2(124f, 124f),
-                bgColor: theme.panel, iconSprite: null, label: "RLD", labelSize: 30f);
+                bgColor: theme.panel, iconSprite: null, label: "SWAP", labelSize: 30f);
 
             var grenadeBtn = CreateMobileCircleButton("GrenadeButton", controlsRoot, theme,
                 anchoredPos: new Vector2(-296f, 282f), size: new Vector2(124f, 124f),

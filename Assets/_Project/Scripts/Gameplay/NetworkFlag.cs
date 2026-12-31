@@ -138,12 +138,14 @@ namespace FlagBandits.Gameplay
 
             cachedState = State;
             ApplyTeamColors();
+            TeamView.OnChanged += ApplyTeamColors;
             UpdateVisualTransform();
             gameObject.name = $"Flag_{Team}";
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            TeamView.OnChanged -= ApplyTeamColors;
             activeFlags.Remove(this);
         }
 
@@ -281,6 +283,8 @@ namespace FlagBandits.Gameplay
 
         private void PickUpBy(NetworkPlayer enemy)
         {
+            if (State == FlagState.AtBase) PlayerStats.Report(enemy, StatEvent.FlagTaken);
+
             State = FlagState.Carried;
             CarrierId = enemy.Object.Id;
             ReturnTimer = TickTimer.None;

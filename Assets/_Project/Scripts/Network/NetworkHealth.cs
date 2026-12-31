@@ -157,9 +157,20 @@ namespace FlagBandits.Network
                 {
                     Gameplay.Team victimTeam = networkPlayer != null ? networkPlayer.PlayerTeam : Gameplay.Team.None;
                     string victimName = networkPlayer != null ? networkPlayer.DisplayName : gameObject.name;
+                    ReportDeathStats(attackerId);
                     RPC_BroadcastKill(attackerId, attackerTeam, killerName, weaponName, Object.Id, victimTeam, victimName);
                 }
             }
+        }
+
+        private void ReportDeathStats(NetworkId attackerId)
+        {
+            if (networkPlayer == null) return;
+            Gameplay.PlayerStats.Report(networkPlayer, Gameplay.StatEvent.Death);
+
+            if (!attackerId.IsValid || attackerId == Object.Id || !NetworkPlayer.TryGetPlayer(attackerId, out var killer)) return;
+            bool wasCarrying = Gameplay.NetworkFlag.IsPlayerCarryingAnyFlag(networkPlayer);
+            Gameplay.PlayerStats.Report(killer, wasCarrying ? Gameplay.StatEvent.CarrierKill : Gameplay.StatEvent.Kill);
         }
 
         private string ResolveAttackerName(NetworkId attackerId, Gameplay.Team attackerTeam)

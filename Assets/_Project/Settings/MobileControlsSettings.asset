@@ -9,176 +9,50 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 53f2e24bb89aeb44bbe6ad23af129185, type: 3}
+  m_Script: {fileID: 11500000, guid: 4cd6473fa94c06243b44d2aaa1000c33, type: 3}
   m_Name: MobileControlsSettings
-  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.UI.MobileControlsSettings
-  moveMaxTravel: 100
-  moveDeadZone: 0.12
-  sprintStartThreshold: 0.8
-  sprintStopThreshold: 0.7
-  axisSnapDegrees: 8
-  moveHomeFadeSeconds: 0.12
-  moveBaseSize: 240
-  moveKnobSize: 100
-  moveZoneAnchorMin: {x: 0, y: 0}
-  moveZoneAnchorMax: {x: 0.36, y: 0.72}
-  lookDegPerPx: 0.2
-  pitchRatio: 0.75
-  fireDragMul: 0.85
-  edgeStart: 90
-  edgeFull: 170
-  edgeYawMax: 180
-  edgePitchMax: 60
-  edgePitchVerticalThreshold: 0.5
-  lookZoneAnchorMin: {x: 0.36, y: 0}
-  lookZoneAnchorMax: {x: 1, y: 0.85}
-  lookAccelMinSpeed: 800
-  lookAccelMaxSpeed: 2400
-  lookAccelMaxGain: 1.35
-  assistConeWorldRadius: 1
-  assistConeMinDeg: 2
-  assistConeMaxDeg: 8
-  assistAimHeightOffset: 0.2
-  meleeAssistRange: 4
-  trackingMaxDegPerSec: 90
-  flickSuppressDegPerSec: 150
-  flickSuppressSeconds: 0.25
-  aimAssistLight:
-    frictionConeRadius: 0.6
-    frictionMult: 0.6
-    trackingShare: 0.35
-    pullMaxDegPerSec: 10
-  aimAssistStrong:
-    frictionConeRadius: 0.6
-    frictionMult: 0.45
-    trackingShare: 0.55
-    pullMaxDegPerSec: 18
-  grenadeQuickTapSeconds: 0.18
-  grenadeQuickTapMaxPx: 20
-  grenadeCancelOffsetY: 170
-  grenadeCancelChipSize: 120
-  fireVisualSize: 200
-  jumpVisualSize: 140
-  grenadeVisualSize: 130
-  swapVisualSize: 120
-  contextVisualSize: {x: 240, y: 110}
-  fireKnobSize: 72
-  standardHitPadding: 20
-  fireHitPadding: 40
-  minHitRadius: 60
-  shotPulseScale: 1.06
-  shotPulseSeconds: 0.08
-  defaultOpacity: 0.6
-  minOpacity: 0.2
-  maxOpacity: 1
-  disabledAlphaRatio: 0.25
-  moveGhostAlphaRatio: 0.5
-  edgeInnerRingAlpha: 0.35
-  edgeOuterRingRestAlpha: 0.4
-  edgeOuterRingFullAlpha: 1
-  lookSensMin: 0.3
-  lookSensMax: 2
-  lookSensDefault: 1
-  turnSpeedMin: 0.5
-  turnSpeedMax: 1.5
-  turnSpeedDefault: 1
-  presets:
-  - presetId: thumbs
-    displayName: Thumbs
-    entries:
-    - id: move
-      side: 0
-      x: 260
-      y: 230
-      scale: 1
-    - id: fire
-      side: 1
-      x: 190
-      y: 190
-      scale: 1
-    - id: jump
-      side: 1
-      x: 420
-      y: 110
-      scale: 1
-    - id: grenade
-      side: 1
-      x: 380
-      y: 340
-      scale: 1
-    - id: swap
-      side: 1
-      x: 200
-      y: 420
-      scale: 1
-    - id: context
-      side: 1
-      x: 620
-      y: 330
-      scale: 1
-  - presetId: claw
-    displayName: Claw
-    entries:
-    - id: move
-      side: 0
-      x: 260
-      y: 230
-      scale: 1
-    - id: fire
-      side: 1
-      x: 220
-      y: 220
-      scale: 1
-    - id: jump
-      side: 1
-      x: 190
-      y: 640
-      scale: 1
-    - id: grenade
-      side: 0
-      x: 230
-      y: 620
-      scale: 1
-    - id: swap
-      side: 1
-      x: 420
-      y: 640
-      scale: 1
-    - id: context
-      side: 0
-      x: 470
-      y: 620
-      scale: 1
-  - presetId: lefty
-    displayName: Lefty
-    entries:
-    - id: move
-      side: 1
-      x: 260
-      y: 230
-      scale: 1
-    - id: fire
-      side: 0
-      x: 190
-      y: 190
-      scale: 1
-    - id: jump
-      side: 0
-      x: 420
-      y: 110
-      scale: 1
-    - id: grenade
-      side: 0
-      x: 380
-      y: 340
-      scale: 1
-    - id: swap
-      side: 0
-      x: 200
-      y: 420
-      scale: 1
-    - id: context
-      side: 0
-      x: 620
-      y: 330
-      scale: 1
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Player.MobileControlsSettings
+  fireDragMultiplier: 1
+  aimAssistEnabled: 1
+  aimAssistPullSpeed: 6
+  aimAssistMaxRange: 35
+  aimAssistTargetRadius: 0.8
+  aimAssistMinConeAngle: 1.5
+  aimAssistMaxConeAngle: 5
+  aimAssistAimHeight: 0.2
+  aimAssistSuppressSpeed: 45
+  aimAssistSuppressTime: 0.25
+  aimAssistSightLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  clawPreset:
+  - id: joystick
+    side: 0
+    x: 260
+    y: 250
+    scale: 1
+  - id: fire
+    side: 1
+    x: 220
+    y: 220
+    scale: 1
+  - id: jump
+    side: 1
+    x: 190
+    y: 620
+    scale: 1
+  - id: reload
+    side: 1
+    x: 420
+    y: 620
+    scale: 1
+  - id: grenade
+    side: 0
+    x: 230
+    y: 620
+    scale: 1
+  - id: context
+    side: 0
+    x: 450
+    y: 620
+    scale: 1

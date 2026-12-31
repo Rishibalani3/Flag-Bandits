@@ -55,7 +55,7 @@ MonoBehaviour:
   totalBotsLabel: Total bots
   blueBotsLabel: Blue bots
   orangeBotsLabel: Red bots
-  needThreePlayers: Need at least 3 players to start
+  needThreePlayers: Need at least 2 players to start
   flagAtBase: At base
   flagTaken: Taken
   flagDropped: Dropped

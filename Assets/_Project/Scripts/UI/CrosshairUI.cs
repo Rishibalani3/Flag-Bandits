@@ -21,8 +21,6 @@ namespace FlagBandits.UI
         private bool ownsCanvas;
         private Coroutine hitMarkerCoroutine;
         private float currentBloom;
-        private bool wasEnemyUnderCrosshair;
-        private MobileControlsSettings mobileSettings;
 
         private const float BaseReticleOffset = 11f;
 
@@ -45,7 +43,9 @@ namespace FlagBandits.UI
 
         private void EnsureCrosshairHierarchy()
         {
-            Canvas canvas = Object.FindAnyObjectByType<Canvas>();
+            // Only ever attach to the match HUD, never to a popup or menu canvas that happens to be open.
+            GameHudUI hud = Object.FindAnyObjectByType<GameHudUI>();
+            Canvas canvas = hud != null ? hud.GetComponentInParent<Canvas>() : null;
             if (canvas == null)
             {
                 ownsCanvas = true;
@@ -141,8 +141,6 @@ namespace FlagBandits.UI
 
         private void Update()
         {
-            UpdateEnemyTint();
-
             if (currentBloom <= 0.01f || reticleBars == null || reticleBars.Length < 4) return;
             currentBloom = Mathf.MoveTowards(currentBloom, 0f, Time.unscaledDeltaTime * 38f);
             float d = BaseReticleOffset + currentBloom;
@@ -152,27 +150,9 @@ namespace FlagBandits.UI
             if (reticleBars[3] != null) reticleBars[3].rectTransform.anchoredPosition = new Vector2(d, 0f);
         }
 
-        private void UpdateEnemyTint()
+        public static void SetVisible(bool visible)
         {
-            Camera cam = Camera.main;
-            if (cam == null) return;
-            if (mobileSettings == null) mobileSettings = MobileControlsSettings.LoadFallback();
-
-            bool enemy = FlagBandits.Player.TouchAimAssist.IsEnemyUnderCrosshair(cam.transform, mobileSettings);
-            if (enemy == wasEnemyUnderCrosshair) return;
-            wasEnemyUnderCrosshair = enemy;
-
-            Color c = enemy
-                ? (theme != null ? theme.danger : new Color(1f, 0.3f, 0.37f, 1f))
-                : (theme != null ? theme.crosshairColor : new Color(1f, 1f, 1f, 0.85f));
-            if (centerDot != null) centerDot.color = c;
-            if (reticleBars != null)
-            {
-                for (int i = 0; i < reticleBars.Length; i++)
-                {
-                    if (reticleBars[i] != null) reticleBars[i].color = c;
-                }
-            }
+            if (Instance != null && Instance.crosshairRoot != null) Instance.crosshairRoot.gameObject.SetActive(visible);
         }
 
         public static void TriggerFireBloom(float kick = 7f)

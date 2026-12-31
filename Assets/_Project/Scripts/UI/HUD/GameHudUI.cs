@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using TMPro;
@@ -50,10 +51,11 @@ namespace FlagBandits.UI
         [SerializeField] private SettingsPanelUI settingsPanel;
 
         private NetworkMatchManager boundMatch;
+        // Display sides: "blue" is the viewer's own team and "orange" is the enemy (see TeamView).
         private NetworkFlag boundBlueFlag;
         private NetworkFlag boundOrangeFlag;
-        private int lastBlueScore;
-        private int lastOrangeScore;
+        private int lastTeamAScore;
+        private int lastTeamBScore;
         private int lastShownSeconds = -1;
         private int lastScoreToWin = -1;
         private Coroutine bluePopTween;
@@ -61,6 +63,14 @@ namespace FlagBandits.UI
         private float nextHeartbeatTime;
         private float nextFootstepTime;
         private GameObject editControlsPauseButton;
+        private bool wasEditingLayout;
+
+        // Reference px: clear of the default touch buttons (UI_DESIGN.md 7.2) and one arrow apart.
+        private const float TouchControlsTop = 500f;
+        private const float ArrowStackSpacing = 125f;
+        private const float PauseCardExtraHeight = 150f;
+        private const float ScrimOverscan = 400f;
+        private bool pauseLaidOut;
 
         private void OnEnable()
         {
@@ -68,18 +78,39 @@ namespace FlagBandits.UI
             if (theme == null) theme = UITheme.LoadFallback();
             HudEvents.SetGameHudActive(true);
             HudEvents.OnToastRequested += HandleToastRequested;
+            TeamView.OnChanged += HandleTeamViewChanged;
             if (pauseButton != null) pauseButton.BindClick(HandlePauseClicked);
 
             if (GetComponent<DamageNumberOverlay>() == null) gameObject.AddComponent<DamageNumberOverlay>();
             if (GetComponent<KillStreakTracker>() == null) gameObject.AddComponent<KillStreakTracker>();
+            if (GetComponent<TeamMaterialSwapper>() == null) gameObject.AddComponent<TeamMaterialSwapper>();
+            EnsurePingIndicator();
         }
 
         private void OnDisable()
         {
             HudEvents.SetGameHudActive(false);
             HudEvents.OnToastRequested -= HandleToastRequested;
+            TeamView.OnChanged -= HandleTeamViewChanged;
             UnbindMatch();
             UnbindFlags();
+        }
+
+        private void EnsurePingIndicator()
+        {
+            var ping = GetComponent<HudPingIndicator>();
+            if (ping == null) ping = gameObject.AddComponent<HudPingIndicator>();
+            ping.Build(safeAreaRect, pauseButton != null ? pauseButton.transform as RectTransform : null, theme);
+        }
+
+        private void HandleTeamViewChanged()
+        {
+            UnbindFlags();
+            BindFlagsIfNeeded();
+            if (boundMatch != null && boundMatch.Object != null && boundMatch.Object.IsValid)
+            {
+                RefreshScoreTexts(boundMatch.TeamAScore, boundMatch.TeamBScore);
+            }
         }
 
         private void Update()
@@ -97,6 +128,47 @@ namespace FlagBandits.UI
             if (feedbackOverlay != null) feedbackOverlay.Refresh(localPlayer, boundBlueFlag, boundOrangeFlag);
 
             UpdateCombatJuiceAudio(localPlayer);
+            HandleBackPressed();
+        }
+
+        // Android back arrives as the Escape key. It closes the top-most window first, then opens pause.
+        private void HandleBackPressed()
+        {
+            // The editor may already have closed itself on this same key press.
+            bool editorHadFocus = wasEditingLayout || MobileInputState.IsEditingLayout;
+            wasEditingLayout = MobileInputState.IsEditingLayout;
+            if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+            if (AppDialogs.TryDismissPopup()) return;
+            if (editorHadFocus) return;
+
+            if (confirmLeavePopup != null && confirmLeavePopup.gameObject.activeSelf)
+            {
+                confirmLeavePopup.Hide();
+                ResumeFromPause();
+                return;
+            }
+            if (pausePopup != null && pausePopup.gameObject.activeSelf)
+            {
+                pausePopup.Hide();
+                ResumeFromPause();
+                return;
+            }
+
+            NetworkPlayer local = NetworkPlayer.LocalHumanPlayer;
+            var movement = local != null ? local.GetComponent<PlayerMovement>() : null;
+            bool operatingMortar = movement != null && movement.IsOperatingMortar;
+            bool matchEnded = boundMatch != null && boundMatch.State == MatchState.Ended;
+            if (!operatingMortar && !matchEnded) HandlePauseClicked();
+        }
+
+        private void ResumeFromPause()
+        {
+            CrosshairUI.SetVisible(true);
+            if (!MobileInputState.ShouldShowTouchControls)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
         }
 
         private void UpdateCombatJuiceAudio(NetworkPlayer localPlayer)
@@ -134,12 +206,12 @@ namespace FlagBandits.UI
             if (current != null && current.Object != null && current.Object.IsValid)
             {
                 boundMatch = current;
-                lastBlueScore = current.TeamAScore;
-                lastOrangeScore = current.TeamBScore;
+                lastTeamAScore = current.TeamAScore;
+                lastTeamBScore = current.TeamBScore;
                 boundMatch.OnScoreChanged += HandleScoreChanged;
                 boundMatch.OnMatchEnded += HandleMatchEnded;
                 boundMatch.OnMatchRestarted += HandleMatchRestarted;
-                RefreshScoreTexts(lastBlueScore, lastOrangeScore);
+                RefreshScoreTexts(lastTeamAScore, lastTeamBScore);
             }
         }
 
@@ -156,7 +228,7 @@ namespace FlagBandits.UI
         {
             if (boundBlueFlag == null || boundBlueFlag.Object == null || !boundBlueFlag.Object.IsValid)
             {
-                var found = NetworkFlag.FindFlag(Team.TeamA);
+                var found = NetworkFlag.FindFlag(TeamView.ToDisplay(Team.TeamA));
                 if (found != boundBlueFlag)
                 {
                     if (boundBlueFlag != null) boundBlueFlag.OnFlagStateChanged -= HandleFlagStateChanged;
@@ -167,7 +239,7 @@ namespace FlagBandits.UI
 
             if (boundOrangeFlag == null || boundOrangeFlag.Object == null || !boundOrangeFlag.Object.IsValid)
             {
-                var found = NetworkFlag.FindFlag(Team.TeamB);
+                var found = NetworkFlag.FindFlag(TeamView.ToDisplay(Team.TeamB));
                 if (found != boundOrangeFlag)
                 {
                     if (boundOrangeFlag != null) boundOrangeFlag.OnFlagStateChanged -= HandleFlagStateChanged;
@@ -216,8 +288,8 @@ namespace FlagBandits.UI
 
         private void UpdateFlagStatuses()
         {
-            UpdateSingleFlagStatus(blueFlagStatus, Team.TeamA, boundBlueFlag);
-            UpdateSingleFlagStatus(orangeFlagStatus, Team.TeamB, boundOrangeFlag);
+            UpdateSingleFlagStatus(blueFlagStatus, TeamView.ToDisplay(Team.TeamA), boundBlueFlag);
+            UpdateSingleFlagStatus(orangeFlagStatus, TeamView.ToDisplay(Team.TeamB), boundOrangeFlag);
         }
 
         private void UpdateSingleFlagStatus(UIFlagStatusIcon widget, Team team, NetworkFlag flag)
@@ -254,16 +326,38 @@ namespace FlagBandits.UI
             if (blueOffscreenArrow != null)
             {
                 if (hideAll || boundBlueFlag == null) blueOffscreenArrow.gameObject.SetActive(false);
-                else blueOffscreenArrow.UpdateIndicator(boundBlueFlag.transform.position + Vector3.up * 1.2f, cam, safeAreaRect, Team.TeamA);
+                else blueOffscreenArrow.UpdateIndicator(boundBlueFlag.transform.position + Vector3.up * 1.2f, cam, safeAreaRect, TeamView.ToDisplay(Team.TeamA));
             }
 
             if (orangeOffscreenArrow != null)
             {
                 if (hideAll || boundOrangeFlag == null) orangeOffscreenArrow.gameObject.SetActive(false);
-                else orangeOffscreenArrow.UpdateIndicator(boundOrangeFlag.transform.position + Vector3.up * 1.2f, cam, safeAreaRect, Team.TeamB);
+                else orangeOffscreenArrow.UpdateIndicator(boundOrangeFlag.transform.position + Vector3.up * 1.2f, cam, safeAreaRect, TeamView.ToDisplay(Team.TeamB));
             }
 
             SeparateOverlappingArrows();
+            if (MobileInputState.ShouldShowTouchControls)
+            {
+                KeepArrowAboveControls(blueOffscreenArrow, 0f);
+                KeepArrowAboveControls(orangeOffscreenArrow, ArrowStackSpacing);
+            }
+        }
+
+        // The thumbs and buttons fill both lower corners on touch, so side arrows stay above them.
+        private void KeepArrowAboveControls(UIOffscreenArrow arrow, float stackOffset)
+        {
+            if (arrow == null || !arrow.gameObject.activeSelf || safeAreaRect == null) return;
+            var rt = arrow.transform as RectTransform;
+            Vector2 pos = rt.anchoredPosition;
+            if (Mathf.Abs(pos.x) < safeAreaRect.rect.width * 0.25f) return;
+
+            float lowest = -safeAreaRect.rect.height * 0.5f + TouchControlsTop;
+            bool bothOnThisSide = blueOffscreenArrow != null && orangeOffscreenArrow != null
+                && blueOffscreenArrow.gameObject.activeSelf && orangeOffscreenArrow.gameObject.activeSelf
+                && Mathf.Sign(((RectTransform)blueOffscreenArrow.transform).anchoredPosition.x)
+                    == Mathf.Sign(((RectTransform)orangeOffscreenArrow.transform).anchoredPosition.x);
+            float minY = lowest + (bothOnThisSide ? stackOffset : 0f);
+            if (pos.y < minY) rt.anchoredPosition = new Vector2(pos.x, minY);
         }
 
         private void SeparateOverlappingArrows()
@@ -333,18 +427,19 @@ namespace FlagBandits.UI
             RefreshScoreTexts(teamAScore, teamBScore);
 
             Team? scorerTeam = null;
-            if (teamAScore > lastBlueScore) scorerTeam = Team.TeamA;
-            else if (teamBScore > lastOrangeScore) scorerTeam = Team.TeamB;
+            if (teamAScore > lastTeamAScore) scorerTeam = Team.TeamA;
+            else if (teamBScore > lastTeamBScore) scorerTeam = Team.TeamB;
 
-            lastBlueScore = teamAScore;
-            lastOrangeScore = teamBScore;
+            lastTeamAScore = teamAScore;
+            lastTeamBScore = teamBScore;
 
             if (scorerTeam.HasValue)
             {
                 Team team = scorerTeam.Value;
-                if (team == Team.TeamA && blueScoreText != null)
+                Team shownTeam = TeamView.ToDisplay(team);
+                if (shownTeam == Team.TeamA && blueScoreText != null)
                     UITween.ScaleTo(this, ref bluePopTween, blueScoreText.rectTransform, Vector3.one * 1.45f, Vector3.one, 0.35f, overshoot: true);
-                else if (team == Team.TeamB && orangeScoreText != null)
+                else if (shownTeam == Team.TeamB && orangeScoreText != null)
                     UITween.ScaleTo(this, ref orangePopTween, orangeScoreText.rectTransform, Vector3.one * 1.45f, Vector3.one, 0.35f, overshoot: true);
 
                 Color col = theme != null ? theme.GetTeamColor(team) : Color.white;
@@ -414,15 +509,15 @@ namespace FlagBandits.UI
 
         private void HandleMatchRestarted(int round)
         {
-            lastBlueScore = 0;
-            lastOrangeScore = 0;
+            lastTeamAScore = 0;
+            lastTeamBScore = 0;
             RefreshScoreTexts(0, 0);
         }
 
         private void RefreshScoreTexts(int teamA, int teamB)
         {
-            if (blueScoreText != null) blueScoreText.text = teamA.ToString();
-            if (orangeScoreText != null) orangeScoreText.text = teamB.ToString();
+            if (blueScoreText != null) blueScoreText.text = (TeamView.IsSwapped ? teamB : teamA).ToString();
+            if (orangeScoreText != null) orangeScoreText.text = (TeamView.IsSwapped ? teamA : teamB).ToString();
         }
 
         private void HandleToastRequested(string message)
@@ -434,9 +529,9 @@ namespace FlagBandits.UI
         {
             if (pausePopup != null)
             {
-                MobileInputState.ReleaseAll();
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
+                CrosshairUI.SetVisible(false);
                 EnsureEditControlsButtonInPause();
                 if (editControlsPauseButton != null)
                 {
@@ -446,19 +541,10 @@ namespace FlagBandits.UI
                     "PAUSED",
                     "Match continues in multiplayer.",
                     "RESUME",
-                    () =>
-                    {
-                        if (editControlsPauseButton != null) editControlsPauseButton.SetActive(false);
-                        if (!MobileInputState.ShouldShowTouchControls)
-                        {
-                            Cursor.lockState = CursorLockMode.Locked;
-                            Cursor.visible = false;
-                        }
-                    },
+                    ResumeFromPause,
                     "LEAVE MATCH",
                     () =>
                     {
-                        if (editControlsPauseButton != null) editControlsPauseButton.SetActive(false);
                         ShowConfirmLeavePopup();
                     });
                 return;
@@ -475,8 +561,9 @@ namespace FlagBandits.UI
         private void EnsureEditControlsButtonInPause()
         {
             if (editControlsPauseButton != null || pausePopup == null) return;
-            var parentRt = pausePopup.transform as RectTransform;
+            var parentRt = pausePopup.transform.Find("Card") as RectTransform;
             if (parentRt == null) return;
+            LayOutPauseCard(parentRt);
 
             var go = new GameObject("EditControlsButton", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parentRt, false);
@@ -484,19 +571,19 @@ namespace FlagBandits.UI
             rt.anchorMin = new Vector2(0.5f, 0f);
             rt.anchorMax = new Vector2(0.5f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
-            rt.anchoredPosition = new Vector2(0f, 52f);
-            rt.sizeDelta = new Vector2(420f, 108f);
+            rt.anchoredPosition = new Vector2(0f, 190f);
+            rt.sizeDelta = new Vector2(780f, 120f);
 
             var img = go.GetComponent<Image>();
-            img.sprite = theme != null ? theme.pillSprite : null;
+            img.sprite = theme != null ? theme.roundedPanelSprite : null;
             img.type = img.sprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            img.color = theme != null ? theme.accent : new Color(1f, 0.79f, 0.24f, 1f);
+            img.color = theme != null ? theme.panelLight : new Color(0.24f, 0.26f, 0.46f, 1f);
 
             var btn = go.GetComponent<Button>();
             btn.onClick.AddListener(() =>
             {
                 pausePopup.Hide();
-                go.SetActive(false);
+                ResumeFromPause();
                 if (MobileControlsUI.Instance != null)
                 {
                     MobileControlsUI.Instance.OpenLayoutEditor();
@@ -514,10 +601,28 @@ namespace FlagBandits.UI
             tmp.font = theme != null && theme.bodyExtraBoldFont != null ? theme.bodyExtraBoldFont : TMP_Settings.defaultFontAsset;
             tmp.fontSize = 34f;
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = theme != null ? theme.darkTextOnAccent : new Color(0.11f, 0.12f, 0.23f, 1f);
+            tmp.color = theme != null ? theme.text : Color.white;
             tmp.text = "EDIT CONTROLS";
 
             editControlsPauseButton = go;
+        }
+
+        // Makes room for EDIT CONTROLS inside the card and stretches the dimmer past the safe area.
+        private void LayOutPauseCard(RectTransform card)
+        {
+            if (pauseLaidOut) return;
+            pauseLaidOut = true;
+            if (MobileInputState.ShouldShowTouchControls) card.sizeDelta += new Vector2(0f, PauseCardExtraHeight);
+            StretchScrim(pausePopup);
+            StretchScrim(confirmLeavePopup);
+        }
+
+        private static void StretchScrim(UIPopup popup)
+        {
+            var scrim = popup != null ? popup.transform.Find("Scrim") as RectTransform : null;
+            if (scrim == null) return;
+            scrim.offsetMin = -Vector2.one * ScrimOverscan;
+            scrim.offsetMax = Vector2.one * ScrimOverscan;
         }
 
         private void ShowConfirmLeavePopup()
@@ -528,17 +633,21 @@ namespace FlagBandits.UI
                     "LEAVE MATCH?",
                     "Return to the Main Menu?",
                     "LEAVE",
-                    () =>
-                    {
-                        if (RoomManager.Instance != null) RoomManager.Instance.LeaveRoom(true);
-                    },
+                    LeaveMatch,
                     "CANCEL",
-                    null);
+                    ResumeFromPause);
             }
-            else if (RoomManager.Instance != null)
+            else
             {
-                RoomManager.Instance.LeaveRoom(true);
+                LeaveMatch();
             }
+        }
+
+        // Must always get the player out, also when the room manager is missing.
+        private static void LeaveMatch()
+        {
+            if (RoomManager.Instance != null) RoomManager.Instance.LeaveRoom(true);
+            else UnityEngine.SceneManagement.SceneManager.LoadScene("Lobby");
         }
 
         public void OpenSettingsFromHud()

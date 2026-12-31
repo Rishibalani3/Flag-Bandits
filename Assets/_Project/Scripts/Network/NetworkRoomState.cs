@@ -30,7 +30,10 @@ namespace FlagBandits.Network
         [Networked] public int MapIndex { get; set; }
         [Networked] public TickTimer QuickPlayStartTimer { get; set; }
 
-        [Networked, Capacity(10)]
+        /// <summary>Room for the largest Private Room (8v8).</summary>
+        public const int MaxPlayers = 16;
+
+        [Networked, Capacity(MaxPlayers)]
         public NetworkDictionary<PlayerRef, LobbyPlayerInfo> Players => default;
 
         public event Action OnLobbyChanged;
@@ -72,7 +75,8 @@ namespace FlagBandits.Network
 
             if (mode == RoomMode.QuickPlay)
             {
-                float delay = settings != null ? Mathf.Max(0.5f, settings.quickPlayCountdownSeconds) : 3f;
+                // Wait longer while alone; a second player shortens this in RPC_RegisterPlayer.
+                float delay = settings != null ? Mathf.Max(0.5f, settings.quickPlaySoloWaitSeconds) : 8f;
                 QuickPlayStartTimer = TickTimer.CreateFromSeconds(Runner, delay);
             }
             else
@@ -115,6 +119,7 @@ namespace FlagBandits.Network
                 lastHeartbeatCleanup = Time.unscaledTime;
                 PruneDisconnectedPlayers();
                 RefreshHostFlag();
+                CloseRoomWhileFull();
             }
 
             if (!MatchStarted && Mode == RoomMode.QuickPlay && QuickPlayStartTimer.Expired(Runner))
@@ -147,7 +152,7 @@ namespace FlagBandits.Network
             {
                 MatchDurationSeconds = Mathf.Max(60, MatchTimeMinutes * 60),
                 ScoreToWin = Mathf.Max(1, CapturesToWin),
-                TeamSize = Mathf.Clamp(TeamSize, 2, 5),
+                TeamSize = Mathf.Clamp(TeamSize, 1, MaxPlayers / 2),
                 BotsEnabled = BotsEnabled,
                 BotsTeamA = useExplicitBots ? Mathf.Max(0, BotsTeamA) : 0,
                 BotsTeamB = useExplicitBots ? Mathf.Max(0, BotsTeamB) : 0,
@@ -215,7 +220,7 @@ namespace FlagBandits.Network
 
             if (Mode == RoomMode.PrivateRoom)
             {
-                int minPlayers = settings != null ? settings.minPlayersToStartPrivate : 3;
+                int minPlayers = settings != null ? settings.minPlayersToStartPrivate : 2;
                 int botCount = BotsEnabled ? (Mathf.Max(0, BotsTeamA) + Mathf.Max(0, BotsTeamB)) : 0;
                 int totalPlayers = Players.Count + botCount;
                 if (totalPlayers < minPlayers)
@@ -297,6 +302,15 @@ namespace FlagBandits.Network
                 IsHost = (player == Runner.LocalPlayer)
             });
 
+            if (Mode == RoomMode.QuickPlay && !MatchStarted && Players.Count >= 2)
+            {
+                float countdown = settings != null ? Mathf.Max(0.5f, settings.quickPlayCountdownSeconds) : 3f;
+                if ((QuickPlayStartTimer.RemainingTime(Runner) ?? 0f) > countdown)
+                {
+                    QuickPlayStartTimer = TickTimer.CreateFromSeconds(Runner, countdown);
+                }
+            }
+
             ClampBotCounts();
             OnLobbyChanged?.Invoke();
         }
@@ -353,9 +367,13 @@ namespace FlagBandits.Network
             {
                 MatchTimeMinutes = Mathf.Clamp(timeMinutes, 2, 15);
                 CapturesToWin = Mathf.Clamp(capturesToWin, 1, 10);
-                TeamSize = Mathf.Clamp(teamSize, 2, 5);
+                TeamSize = Mathf.Clamp(teamSize, 2, MaxPlayers / 2);
                 MapIndex = Mathf.Max(0, mapIndex);
             }
+
+            // A team can't shrink below the people already on it.
+            GetTeamCounts(out int humansA, out int humansB);
+            TeamSize = Mathf.Max(TeamSize, humansA, humansB);
 
             BotsEnabled = botsEnabled;
             BotsTeamA = botsTeamA;
@@ -415,14 +433,16 @@ namespace FlagBandits.Network
             localLaunchPrepared = true;
 
             Team myTeam = Team.None;
+            int mySlot = -1;
             string myName = RoomManager.Instance != null ? RoomManager.Instance.PlayerName : "Bandit";
             if (Runner != null && Players.TryGet(Runner.LocalPlayer, out var info))
             {
                 myTeam = info.AssignedTeam;
+                mySlot = GetTeamSlot(Runner.LocalPlayer, myTeam);
                 myName = info.PlayerName.ToString();
             }
 
-            RoomLaunchContext.SetActive(BuildMatchConfig(), myTeam, myName);
+            RoomLaunchContext.SetActive(BuildMatchConfig(), myTeam, mySlot, myName);
         }
 
         private void PruneDisconnectedPlayers()
@@ -454,6 +474,24 @@ namespace FlagBandits.Network
             {
                 ClampBotCounts();
             }
+        }
+
+        // The Photon room always has space for 8v8, so a smaller team size is enforced by closing the door.
+        private void CloseRoomWhileFull()
+        {
+            if (Mode != RoomMode.PrivateRoom || MatchStarted || !Runner.SessionInfo.IsValid) return;
+            bool hasSpace = Players.Count < TeamSize * 2;
+            if (Runner.SessionInfo.IsOpen != hasSpace) Runner.SessionInfo.IsOpen = hasSpace;
+        }
+
+        private int GetTeamSlot(PlayerRef player, Team team)
+        {
+            int slot = 0;
+            foreach (var kvp in Players)
+            {
+                if (kvp.Value.AssignedTeam == team && kvp.Key.PlayerId < player.PlayerId) slot++;
+            }
+            return slot;
         }
 
         private void ClampBotCounts()

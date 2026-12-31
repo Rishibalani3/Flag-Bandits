@@ -2,910 +2,684 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
-using FlagBandits.Gameplay;
-using FlagBandits.Network;
 
 namespace FlagBandits.UI
 {
     /// <summary>
-    /// Control layout editor v2 (UI_DESIGN.md section 7.10):
-    /// - Toolbar buttons >= 120 px tall (UNDO, PRESET, GRID, RESET, CANCEL, SAVE)
-    /// - 20-step Undo stack
-    /// - 20 px grid snap + 8 px center alignment snap with accent guide lines
-    /// - Live overlap / SafeArea / protected-zone validation (red + warning icon; SAVE blocked)
-    /// - Selection card placed on the opposite half from the selected control (Size slider/-/+ 5%, Opacity)
-    /// - Side-relative v2 layout persistence (FB_MobileLayout_v2)
+    /// Touch control layout editor. Players drag any control inside the safe area, resize the selected
+    /// one, pick a preset, undo, then save, cancel or reset. Works on any IMobileLayoutHost: the live HUD in a match or
+    /// MobileLayoutPreview in the main menu. Edits are only written to the store on SAVE.
     /// </summary>
     public class MobileLayoutEditorUI : MonoBehaviour
     {
-        private const int MaxUndoSteps = 20;
-        private const float GridSize = 20f;
-        private const float AlignSnapPx = 8f;
+        // Above the HUD (50) and crosshair (100) canvases. The controls sit between backdrop and handles.
+        public const int BackdropOrder = 500;
+        public const int ControlsOrder = 501;
+        public const int ChromeOrder = 502;
 
-        public class EditableControl
+        private const float ToolbarWidth = 1500f;
+        private const float ToolbarHeight = 144f;
+        private const float ToolbarGap = 12f;
+        private const float ScaleStep = 0.05f;
+        private const float HandlePadding = 16f;
+        private const float GridStep = 20f;
+        private const float AlignDistance = 8f;
+        private const float GuideThickness = 4f;
+        private const int MaxUndoSteps = 20;
+        private const float ScaleUndoMergeSeconds = 0.6f; // one slider drag is one undo step
+
+        private class EditableControl
         {
-            public string id;
-            public string displayName;
+            public MobileControlSpec spec;
             public RectTransform target;
-            public bool isCircular;
-            public RectTransform handleOverlay;
-            public Image borderImage;
-            public GameObject warningBadge;
+            public MobileControlPlacement placement;
             public bool isInvalid;
+            public RectTransform handle;
+            public Image fill;
+            public Image outline;
+            public TMP_Text tag;
         }
 
-        private RectTransform safeAreaRect;
-        private MobileControlsUI owner;
         private readonly List<EditableControl> controls = new List<EditableControl>();
+        private IMobileLayoutHost host;
+        private RectTransform area;
+        private UITheme theme;
         private EditableControl selected;
 
-        private GameObject editorOverlayRoot;
-        private RectTransform selectionCardRect;
-        private TMP_Text selectedLabel;
-        private Slider sizeSlider;
+        private GameObject overlayRoot;
+        private Canvas backdropLayer;
+        private Canvas chromeLayer;
+        private RectTransform handlesRoot;
         private TMP_Text sizeValueText;
-        private Slider opacitySlider;
-        private TMP_Text opacityValueText;
-        private TMP_Text presetBtnLabel;
-        private Image gridBtnBg;
-        private TMP_Text matchNoteText;
-        private Image saveBtnBg;
-        private RectTransform vGuideLine;
-        private RectTransform hGuideLine;
+        private TMP_Text statusText;
+        private Slider sizeSlider;
+        private Image saveButtonImage;
+        private Image undoButtonImage;
+        private Image gridButtonImage;
+        private readonly Dictionary<string, Image> presetButtons = new Dictionary<string, Image>();
+        private RectTransform verticalGuide;
+        private RectTransform horizontalGuide;
 
-        private MobileControlLayoutStore.LayoutSnapshot cancelSnapshot;
-        private string startPresetId;
-        private readonly List<MobileControlLayoutStore.LayoutSnapshot> undoStack = new List<MobileControlLayoutStore.LayoutSnapshot>();
+        private readonly List<MobileControlPlacement[]> undoSteps = new List<MobileControlPlacement[]>();
+        private string presetId;
         private bool gridEnabled = true;
-        private bool hasInvalidControls;
-        private bool hasEdits;
-        private bool presetChosenSinceEdit;
-        private bool isOpen;
-        private UITheme theme;
+        private float lastScaleEditTime;
 
-        private static readonly string[] PresetCycle = { "thumbs", "claw", "lefty" };
+        private Vector2 lastAreaSize;
+        private string note;
+        private string warning;
+        private bool isOpen;
+        private bool popupWasOpen;
+
+        /// <summary>The editor that is open right now, or null.</summary>
+        public static MobileLayoutEditorUI Active { get; private set; }
 
         public bool IsOpen => isOpen;
 
-        public void Initialize(
-            MobileControlsUI ownerControls,
-            RectTransform safeArea,
-            IEnumerable<(string id, string label, RectTransform target, bool isCircular)> items)
-        {
-            owner = ownerControls;
-            safeAreaRect = safeArea;
-            theme = UITheme.LoadFallback();
-            controls.Clear();
+        /// <summary>Raised after the editor closes, whether saved or cancelled.</summary>
+        public event Action Closed;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatic()
+        {
+            Active = null;
+        }
+
+        /// <summary>
+        /// Opens the editor on the live HUD during a match, or on a preview elsewhere (main menu).
+        /// Returns false if neither can be shown.
+        /// </summary>
+        public static bool OpenEditorAnywhere()
+        {
+            if (Active != null) return true;
+            MobileControlsUI live = MobileControlsUI.Instance;
+            if (live != null && live.TryOpenLayoutEditor()) return true;
+            return MobileLayoutPreview.Open();
+        }
+
+        public void Initialize(IMobileLayoutHost layoutHost, RectTransform safeArea, IEnumerable<(MobileControlSpec spec, RectTransform target)> items)
+        {
+            host = layoutHost;
+            area = safeArea;
+            controls.Clear();
             foreach (var item in items)
             {
-                if (item.target == null) continue;
-                controls.Add(new EditableControl
-                {
-                    id = item.id,
-                    displayName = item.label,
-                    target = item.target,
-                    isCircular = item.isCircular
-                });
+                if (item.spec == null || item.target == null) continue;
+                controls.Add(new EditableControl { spec = item.spec, target = item.target });
             }
-
-            BuildEditorChrome();
-            CloseInternal(restoreSnapshot: false);
         }
 
-        public void Open()
+        public bool Open()
         {
-            if (isOpen) return;
-            if (theme == null) theme = UITheme.LoadFallback();
-            if (editorOverlayRoot == null) BuildEditorChrome();
+            if (isOpen) return true;
+            if (host == null || area == null || controls.Count == 0 || !isActiveAndEnabled) return false;
 
-            MobileControlLayoutStore.EnsureLoaded();
-            cancelSnapshot = MobileControlLayoutStore.Snapshot();
-            startPresetId = cancelSnapshot.presetId == MobileControlLayoutStore.CustomPresetId
-                ? MobileControlLayoutStore.DefaultPresetId
-                : cancelSnapshot.presetId;
-            undoStack.Clear();
-            hasEdits = false;
             isOpen = true;
+            Active = this;
+            theme = MobileUiFactory.ResolveTheme();
+            note = null;
+            popupWasOpen = false;
+            undoSteps.Clear();
+            lastScaleEditTime = -1f;
             MobileInputState.IsEditingLayout = true;
-            MobileInputState.ReleaseAll();
 
-            if (owner != null) owner.SetLayoutEditPreview(true);
+            // Let go of any held control first, then clear what those releases reported.
+            host.SetLayoutEditPreview(true);
+            MobileInputState.ResetAll();
 
-            editorOverlayRoot.SetActive(true);
-            if (matchNoteText != null)
+            BuildChrome();
+            for (int i = 0; i < controls.Count; i++)
             {
-                matchNoteText.gameObject.SetActive(NetworkMatchManager.Instance != null);
+                controls[i].placement = MobileControlLayoutStore.GetOrDefault(controls[i].spec);
+                BuildHandle(controls[i]);
             }
-            UpdatePresetButtonLabel();
-            UpdateOpacityUI();
-            RebuildHandles();
-            ValidateAllControls();
-
-            if (controls.Count > 0) SelectControl(controls[0]);
-        }
-
-        private void PushUndoSnapshot()
-        {
-            var snap = CaptureCurrentControlsToSnapshot();
-            undoStack.Add(snap);
-            if (undoStack.Count > MaxUndoSteps)
-            {
-                undoStack.RemoveAt(0);
-            }
-            hasEdits = true;
-            presetChosenSinceEdit = false;
-        }
-
-        private MobileControlLayoutStore.LayoutSnapshot CaptureCurrentControlsToSnapshot()
-        {
-            var snap = MobileControlLayoutStore.Snapshot();
-            if (safeAreaRect != null)
-            {
-                for (int i = 0; i < controls.Count; i++)
-                {
-                    var c = controls[i];
-                    if (c.target == null) continue;
-                    MobileControlsUI.ComputeSideRelativePosition(c.target, safeAreaRect, out ControlSide side, out float x, out float y);
-                    snap.entries[c.id] = new MobileControlLayoutStore.ControlEntry
-                    {
-                        id = c.id,
-                        side = (int)side,
-                        x = x,
-                        y = y,
-                        scale = Mathf.Clamp(c.target.localScale.x, MobileControlLayoutStore.MinScale, MobileControlLayoutStore.MaxScale)
-                    };
-                }
-            }
-            return snap;
-        }
-
-        public void Undo()
-        {
-            if (!isOpen || undoStack.Count == 0) return;
-            var snap = undoStack[undoStack.Count - 1];
-            undoStack.RemoveAt(undoStack.Count - 1);
-            MobileControlLayoutStore.RestoreSnapshot(snap, notify: true);
-            SyncHandlesToTargets();
-            UpdatePresetButtonLabel();
-            UpdateOpacityUI();
-            UpdateSelectionCardUI();
-            ValidateAllControls();
-        }
-
-        public void CyclePreset()
-        {
-            if (!isOpen) return;
-            PushUndoSnapshot();
-            string cur = MobileControlLayoutStore.ActivePresetId;
-            int idx = Array.IndexOf(PresetCycle, cur);
-            string next = PresetCycle[(idx + 1) % PresetCycle.Length];
-            MobileControlLayoutStore.ApplyPreset(next, owner != null ? owner.Settings : null, saveImmediately: false);
-            presetChosenSinceEdit = true;
-            UpdatePresetButtonLabel();
-            SyncHandlesToTargets();
-            UpdateSelectionCardUI();
-            ValidateAllControls();
-            HudEvents.ShowToast($"Preset: {char.ToUpperInvariant(next[0])}{next.Substring(1)}");
-        }
-
-        public void ToggleGrid()
-        {
-            gridEnabled = !gridEnabled;
-            if (gridBtnBg != null && theme != null)
-            {
-                gridBtnBg.color = gridEnabled ? theme.accent : theme.panelLight;
-            }
+            presetId = FindMatchingPreset() ?? MobileLayoutPresets.Thumbs;
+            Select(controls[0]);
+            RefreshAll();
+            return true;
         }
 
         public void SaveAndClose()
         {
             if (!isOpen) return;
-            ValidateAllControls();
-            if (hasInvalidControls)
+            if (warning != null)
             {
-                HudEvents.ShowToast("Fix red controls first");
+                note = "Fix the red controls first";
+                RefreshStatus();
                 return;
             }
 
-            if (safeAreaRect != null)
+            for (int i = 0; i < controls.Count; i++)
             {
-                for (int i = 0; i < controls.Count; i++)
-                {
-                    var c = controls[i];
-                    if (c.target == null) continue;
-                    MobileControlsUI.ComputeSideRelativePosition(c.target, safeAreaRect, out ControlSide side, out float x, out float y);
-                    MobileControlLayoutStore.Set(
-                        c.id, side, x, y, c.target.localScale.x,
-                        markCustom: hasEdits && !presetChosenSinceEdit,
-                        notify: false);
-                }
+                MobileControlLayoutStore.Set(controls[i].spec, controls[i].placement);
             }
             MobileControlLayoutStore.Save();
+            CloseInternal();
             HudEvents.ShowToast("Controls saved");
-            CloseInternal(restoreSnapshot: false);
         }
 
         public void CancelAndClose()
         {
+            if (isOpen) CloseInternal();
+        }
+
+        /// <summary>Closes because the match ended. Keeps the edits unless controls overlap.</summary>
+        public void CloseForInterruption()
+        {
             if (!isOpen) return;
-            CloseInternal(restoreSnapshot: true);
+            if (warning == null)
+            {
+                SaveAndClose();
+                return;
+            }
+            CloseInternal();
+            HudEvents.ShowToast("Controls not saved: some overlap");
         }
 
         public void ResetDefaults()
         {
             if (!isOpen) return;
-            PushUndoSnapshot();
-            string resetTo = string.IsNullOrEmpty(startPresetId) ? MobileControlLayoutStore.DefaultPresetId : startPresetId;
-            MobileControlLayoutStore.ApplyPreset(resetTo, owner != null ? owner.Settings : null, saveImmediately: false);
-            hasEdits = false;
-            presetChosenSinceEdit = true;
-            UpdatePresetButtonLabel();
-            SyncHandlesToTargets();
-            UpdateSelectionCardUI();
-            ValidateAllControls();
-            HudEvents.ShowToast($"Reset to {resetTo}");
+            ApplyPreset(presetId, "Layout reset. UNDO brings yours back.");
         }
 
-        private void CloseInternal(bool restoreSnapshot)
+        private void ChoosePreset(string id)
+        {
+            ApplyPreset(id, "Preset loaded. UNDO brings yours back.");
+        }
+
+        private void ApplyPreset(string id, string message)
+        {
+            if (!isOpen) return;
+            RecordUndo();
+            presetId = id;
+            for (int i = 0; i < controls.Count; i++)
+            {
+                controls[i].placement = MobileLayoutPresets.Get(id, controls[i].spec);
+            }
+            note = message;
+            RefreshAll();
+        }
+
+        // The preset the current layout equals, or null for a custom layout.
+        private string FindMatchingPreset()
+        {
+            if (MatchesPreset(MobileLayoutPresets.Thumbs)) return MobileLayoutPresets.Thumbs;
+            if (MatchesPreset(MobileLayoutPresets.Claw)) return MobileLayoutPresets.Claw;
+            if (MatchesPreset(MobileLayoutPresets.Lefty)) return MobileLayoutPresets.Lefty;
+            return null;
+        }
+
+        private bool MatchesPreset(string id)
+        {
+            for (int i = 0; i < controls.Count; i++)
+            {
+                if (!controls[i].placement.Approximately(MobileLayoutPresets.Get(id, controls[i].spec))) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Remembers the layout as it is now. Call before changing it.</summary>
+        private void RecordUndo()
+        {
+            var step = new MobileControlPlacement[controls.Count];
+            for (int i = 0; i < step.Length; i++) step[i] = controls[i].placement;
+            if (undoSteps.Count >= MaxUndoSteps) undoSteps.RemoveAt(0);
+            undoSteps.Add(step);
+            lastScaleEditTime = -1f;
+        }
+
+        private void Undo()
+        {
+            if (!isOpen || undoSteps.Count == 0) return;
+            MobileControlPlacement[] step = undoSteps[undoSteps.Count - 1];
+            undoSteps.RemoveAt(undoSteps.Count - 1);
+            for (int i = 0; i < step.Length; i++) controls[i].placement = step[i];
+            lastScaleEditTime = -1f;
+            note = null;
+            RefreshAll();
+        }
+
+        private void ToggleGrid()
+        {
+            gridEnabled = !gridEnabled;
+            note = gridEnabled ? "Grid snap on" : "Grid snap off";
+            RefreshStatus();
+        }
+
+        /// <summary>Snaps a dragged centre to the grid, then to the centres of nearby controls.</summary>
+        private Vector2 Snap(EditableControl dragged, Vector2 center)
+        {
+            HideGuides();
+            if (!gridEnabled) return center;
+
+            // The grid starts at the control's own side edge, matching how positions are stored.
+            float width = area.rect.width;
+            bool right = center.x > width * 0.5f;
+            float fromSide = Mathf.Round((right ? width - center.x : center.x) / GridStep) * GridStep;
+            var snapped = new Vector2(right ? width - fromSide : fromSide, Mathf.Round(center.y / GridStep) * GridStep);
+
+            float bestX = AlignDistance;
+            float bestY = AlignDistance;
+            for (int i = 0; i < controls.Count; i++)
+            {
+                if (controls[i] == dragged) continue;
+                Vector2 other = GetCenter(controls[i]);
+                float dx = Mathf.Abs(other.x - center.x);
+                float dy = Mathf.Abs(other.y - center.y);
+                if (dx <= bestX)
+                {
+                    bestX = dx;
+                    snapped.x = other.x;
+                    ShowGuide(verticalGuide, new Vector2(other.x, area.rect.height * 0.5f));
+                }
+                if (dy <= bestY)
+                {
+                    bestY = dy;
+                    snapped.y = other.y;
+                    ShowGuide(horizontalGuide, new Vector2(width * 0.5f, other.y));
+                }
+            }
+            return snapped;
+        }
+
+        private static void ShowGuide(RectTransform guide, Vector2 position)
+        {
+            guide.anchoredPosition = position;
+            guide.gameObject.SetActive(true);
+        }
+
+        private void HideGuides()
+        {
+            if (verticalGuide != null) verticalGuide.gameObject.SetActive(false);
+            if (horizontalGuide != null) horizontalGuide.gameObject.SetActive(false);
+        }
+
+        private void CloseInternal()
         {
             isOpen = false;
+            if (Active == this) Active = null;
             MobileInputState.IsEditingLayout = false;
-            MobileInputState.ReleaseAll();
 
-            if (restoreSnapshot && cancelSnapshot != null)
-            {
-                MobileControlLayoutStore.RestoreSnapshot(cancelSnapshot, notify: true);
-            }
+            // Destroyed, not deactivated: this also runs from OnDisable, where SetActive is not allowed.
+            if (overlayRoot != null) Destroy(overlayRoot);
+            overlayRoot = null;
+            selected = null;
+            presetButtons.Clear();
+            undoSteps.Clear();
 
-            if (editorOverlayRoot != null) editorOverlayRoot.SetActive(false);
-            HideSnapGuides();
-            ClearHandles();
-            if (owner != null) owner.SetLayoutEditPreview(false);
+            host.SetLayoutEditPreview(false);
+            host.ApplySavedLayout();
+            MobileInputState.ResetAll();
+            Closed?.Invoke();
         }
 
         private void OnDisable()
         {
-            if (isOpen) CloseInternal(restoreSnapshot: true);
+            if (isOpen) CloseInternal();
         }
 
-        private void UpdatePresetButtonLabel()
+        private void LateUpdate()
         {
-            if (presetBtnLabel == null) return;
-            string p = MobileControlLayoutStore.ActivePresetId;
-            if (string.IsNullOrEmpty(p)) p = "thumbs";
-            presetBtnLabel.text = $"PRESET: {p.ToUpperInvariant()}";
+            if (!isOpen) return;
+            MobileUiFactory.EnsureLayer(backdropLayer, BackdropOrder);
+            MobileUiFactory.EnsureLayer(chromeLayer, ChromeOrder);
+
+            // First canvas layout, or the phone was flipped and the notch changed sides.
+            if (area.rect.size != lastAreaSize) RefreshAll();
+
+            // Android back = CANCEL, unless that press just closed a popup on top of the editor. The HUD
+            // and menu ignore back while editing, and they read it in Update, before this.
+            bool backPressed = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+            bool popupHadFocus = popupWasOpen;
+            popupWasOpen = AppDialogs.IsPopupOpen;
+            if (backPressed && !popupHadFocus) CancelAndClose();
         }
 
-        private void UpdateOpacityUI()
+        private void Select(EditableControl control)
         {
-            float op = MobileControlLayoutStore.ActiveOpacity;
-            if (opacitySlider != null) opacitySlider.SetValueWithoutNotify(op);
-            if (opacityValueText != null) opacityValueText.text = $"{Mathf.RoundToInt(op * 100f)}%";
+            selected = control;
+            control.handle.SetAsLastSibling();
+            RefreshSelection();
+            RefreshHandleColors();
         }
 
-        private void BuildEditorChrome()
+        private Vector2 GetCenter(EditableControl c)
         {
-            if (editorOverlayRoot != null || safeAreaRect == null) return;
-
-            if (theme == null) theme = UITheme.LoadFallback();
-            Color panelCol = theme != null ? theme.panel : new Color(0.16f, 0.18f, 0.35f, 1f);
-            Color panelLight = theme != null ? theme.panelLight : new Color(0.23f, 0.25f, 0.46f, 1f);
-            Color accent = theme != null ? theme.accent : new Color(1f, 0.79f, 0.24f, 1f);
-            Color success = theme != null ? theme.success : new Color(0.24f, 0.86f, 0.52f, 1f);
-            Color danger = theme != null ? theme.danger : new Color(1f, 0.30f, 0.37f, 1f);
-            Color textCol = theme != null ? theme.text : Color.white;
-            Color darkOnAccent = theme != null ? theme.darkTextOnAccent : new Color(0.11f, 0.12f, 0.23f, 1f);
-            TMP_FontAsset font = theme != null && theme.bodyExtraBoldFont != null ? theme.bodyExtraBoldFont : TMP_Settings.defaultFontAsset;
-            Sprite pillSprite = theme != null ? theme.pillSprite : null;
-            Sprite panelSprite = theme != null ? theme.roundedPanelSprite : null;
-
-            editorOverlayRoot = new GameObject("MobileLayoutEditor", typeof(RectTransform), typeof(Image));
-            editorOverlayRoot.transform.SetParent(safeAreaRect, false);
-            var rootRt = editorOverlayRoot.GetComponent<RectTransform>();
-            rootRt.anchorMin = Vector2.zero;
-            rootRt.anchorMax = Vector2.one;
-            rootRt.offsetMin = Vector2.zero;
-            rootRt.offsetMax = Vector2.zero;
-            editorOverlayRoot.transform.SetAsLastSibling();
-
-            var dim = editorOverlayRoot.GetComponent<Image>();
-            dim.color = new Color(0.05f, 0.06f, 0.14f, 0.50f);
-            dim.raycastTarget = true;
-
-            // Alignment snap guide lines
-            vGuideLine = CreateGuideLine("VGuideLine", editorOverlayRoot.transform, accent, true);
-            hGuideLine = CreateGuideLine("HGuideLine", editorOverlayRoot.transform, accent, false);
-
-            // Top toolbar (all buttons >= 120 px tall per 7.10)
-            var barGo = new GameObject("EditorToolbar", typeof(RectTransform), typeof(Image));
-            barGo.transform.SetParent(editorOverlayRoot.transform, false);
-            var barRt = barGo.GetComponent<RectTransform>();
-            barRt.anchorMin = new Vector2(0.5f, 1f);
-            barRt.anchorMax = new Vector2(0.5f, 1f);
-            barRt.pivot = new Vector2(0.5f, 1f);
-            barRt.anchoredPosition = new Vector2(0f, -8f);
-            barRt.sizeDelta = new Vector2(1580f, 136f);
-
-            var barImg = barGo.GetComponent<Image>();
-            barImg.sprite = pillSprite;
-            barImg.type = pillSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            barImg.color = new Color(panelCol.r, panelCol.g, panelCol.b, 0.96f);
-
-            CreateToolbarButton(barRt, "UndoBtn", pillSprite, font, "UNDO", panelLight, textCol,
-                new Vector2(-680f, 0f), new Vector2(146f, 120f), Undo);
-
-            var (_, presetTxt) = CreateToolbarButton(barRt, "PresetBtn", pillSprite, font, "PRESET: THUMBS", panelLight, accent,
-                new Vector2(-425f, 0f), new Vector2(320f, 120f), CyclePreset);
-            presetBtnLabel = presetTxt;
-
-            var (gridImg, _) = CreateToolbarButton(barRt, "GridBtn", pillSprite, font, "GRID", accent, darkOnAccent,
-                new Vector2(-175f, 0f), new Vector2(140f, 120f), ToggleGrid);
-            gridBtnBg = gridImg;
-
-            CreateToolbarButton(barRt, "ResetBtn", pillSprite, font, "RESET", panelLight, textCol,
-                new Vector2(280f, 0f), new Vector2(170f, 120f), ResetDefaults);
-
-            CreateToolbarButton(barRt, "CancelBtn", pillSprite, font, "CANCEL", danger, textCol,
-                new Vector2(470f, 0f), new Vector2(180f, 120f), CancelAndClose);
-
-            var (saveImg, _) = CreateToolbarButton(barRt, "SaveBtn", pillSprite, font, "SAVE", success, darkOnAccent,
-                new Vector2(665f, 0f), new Vector2(180f, 120f), SaveAndClose);
-            saveBtnBg = saveImg;
-
-            // "Match is still running" warning note under toolbar
-            matchNoteText = CreateText("MatchNote", editorOverlayRoot.transform, font, 26f, danger, TextAlignmentOptions.Center, "Match is still running");
-            matchNoteText.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-            matchNoteText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            matchNoteText.rectTransform.pivot = new Vector2(0.5f, 1f);
-            matchNoteText.rectTransform.anchoredPosition = new Vector2(0f, -150f);
-            matchNoteText.rectTransform.sizeDelta = new Vector2(520f, 38f);
-            matchNoteText.raycastTarget = false;
-
-            // Selection card (placed on opposite half from selected control)
-            var cardGo = new GameObject("SelectionCard", typeof(RectTransform), typeof(Image));
-            cardGo.transform.SetParent(editorOverlayRoot.transform, false);
-            selectionCardRect = cardGo.GetComponent<RectTransform>();
-            selectionCardRect.anchorMin = new Vector2(0.5f, 0.5f);
-            selectionCardRect.anchorMax = new Vector2(0.5f, 0.5f);
-            selectionCardRect.sizeDelta = new Vector2(600f, 250f);
-            selectionCardRect.anchoredPosition = new Vector2(-360f, 20f);
-
-            var cardImg = cardGo.GetComponent<Image>();
-            cardImg.sprite = panelSprite != null ? panelSprite : pillSprite;
-            cardImg.type = cardImg.sprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            cardImg.color = new Color(panelCol.r, panelCol.g, panelCol.b, 0.96f);
-
-            selectedLabel = CreateText("SelectedLabel", selectionCardRect, font, 32f, accent, TextAlignmentOptions.MidlineLeft, "FIRE / AIM");
-            selectedLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
-            selectedLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
-            selectedLabel.rectTransform.pivot = new Vector2(0.5f, 1f);
-            selectedLabel.rectTransform.anchoredPosition = new Vector2(0f, -16f);
-            selectedLabel.rectTransform.sizeDelta = new Vector2(-48f, 44f);
-
-            // Size row: label, [-], slider, [+], %
-            var sizeTitle = CreateText("SizeTitle", selectionCardRect, font, 26f, textCol, TextAlignmentOptions.MidlineLeft, "SIZE");
-            sizeTitle.rectTransform.anchoredPosition = new Vector2(-225f, 18f);
-            sizeTitle.rectTransform.sizeDelta = new Vector2(96f, 48f);
-
-            CreateSmallStepButton(selectionCardRect, "SizeMinus", pillSprite, font, "−", panelLight, textCol,
-                new Vector2(-130f, 18f), () => AdjustSelectedSize(-0.05f));
-
-            sizeSlider = CreateSlider(selectionCardRect, pillSprite, accent, new Vector2(40f, 18f), new Vector2(230f, 48f));
-            sizeSlider.minValue = MobileControlLayoutStore.MinScale;
-            sizeSlider.maxValue = MobileControlLayoutStore.MaxScale;
-            sizeSlider.onValueChanged.AddListener(HandleSizeSliderChanged);
-
-            CreateSmallStepButton(selectionCardRect, "SizePlus", pillSprite, font, "+", panelLight, textCol,
-                new Vector2(200f, 18f), () => AdjustSelectedSize(+0.05f));
-
-            sizeValueText = CreateText("SizeVal", selectionCardRect, font, 26f, textCol, TextAlignmentOptions.MidlineRight, "100%");
-            sizeValueText.rectTransform.anchoredPosition = new Vector2(252f, 18f);
-            sizeValueText.rectTransform.sizeDelta = new Vector2(92f, 48f);
-
-            // Opacity (all) row
-            var opTitle = CreateText("OpacityTitle", selectionCardRect, font, 26f, textCol, TextAlignmentOptions.MidlineLeft, "OPACITY");
-            opTitle.rectTransform.anchoredPosition = new Vector2(-200f, -66f);
-            opTitle.rectTransform.sizeDelta = new Vector2(146f, 48f);
-
-            opacitySlider = CreateSlider(selectionCardRect, pillSprite, accent, new Vector2(30f, -66f), new Vector2(290f, 48f));
-            opacitySlider.minValue = 0.20f;
-            opacitySlider.maxValue = 1.00f;
-            opacitySlider.onValueChanged.AddListener(HandleOpacitySliderChanged);
-
-            opacityValueText = CreateText("OpacityVal", selectionCardRect, font, 26f, textCol, TextAlignmentOptions.MidlineRight, "60%");
-            opacityValueText.rectTransform.anchoredPosition = new Vector2(246f, -66f);
-            opacityValueText.rectTransform.sizeDelta = new Vector2(92f, 48f);
-
-            editorOverlayRoot.SetActive(false);
+            return MobileLayoutMath.GetCenter(c.placement, c.target, area, c.spec);
         }
 
-        private void RebuildHandles()
+        private void MoveTo(EditableControl c, Vector2 center)
         {
-            ClearHandles();
-            if (editorOverlayRoot == null) return;
-
-            Sprite ringSprite = theme != null ? theme.roundedOutlineSprite : null;
-            Sprite fillSprite = theme != null ? theme.roundedPanelSprite : null;
-            TMP_FontAsset font = theme != null && theme.bodyExtraBoldFont != null ? theme.bodyExtraBoldFont : TMP_Settings.defaultFontAsset;
-            Color accent = theme != null ? theme.accent : new Color(1f, 0.79f, 0.24f, 1f);
-            Color danger = theme != null ? theme.danger : new Color(1f, 0.30f, 0.37f, 1f);
-
-            for (int i = 0; i < controls.Count; i++)
-            {
-                var c = controls[i];
-                if (c.target == null) continue;
-
-                var hGo = new GameObject($"Handle_{c.id}", typeof(RectTransform), typeof(Image), typeof(LayoutDragHandle));
-                hGo.transform.SetParent(editorOverlayRoot.transform, false);
-
-                var hRt = hGo.GetComponent<RectTransform>();
-                var bg = hGo.GetComponent<Image>();
-                bg.sprite = ringSprite != null ? ringSprite : fillSprite;
-                bg.type = Image.Type.Sliced;
-                bg.color = new Color(1f, 1f, 1f, 0.55f);
-                bg.raycastTarget = true;
-
-                var tag = CreateText("Tag", hRt, font, 22f, accent, TextAlignmentOptions.Center, c.displayName);
-                tag.raycastTarget = false;
-                tag.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-                tag.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-                tag.rectTransform.pivot = new Vector2(0.5f, 0f);
-                tag.rectTransform.anchoredPosition = new Vector2(0f, 6f);
-                tag.rectTransform.sizeDelta = new Vector2(180f, 34f);
-
-                var warnGo = new GameObject("WarnBadge", typeof(RectTransform), typeof(Image), typeof(TextMeshProUGUI));
-                warnGo.transform.SetParent(hRt, false);
-                Destroy(warnGo.GetComponent<Image>());
-                var wTmp = warnGo.GetComponent<TextMeshProUGUI>();
-                wTmp.font = font;
-                wTmp.fontSize = 40f;
-                wTmp.color = danger;
-                wTmp.alignment = TextAlignmentOptions.Center;
-                wTmp.text = "!";
-                wTmp.raycastTarget = false;
-                var wRt = warnGo.GetComponent<RectTransform>();
-                wRt.anchorMin = new Vector2(1f, 1f);
-                wRt.anchorMax = new Vector2(1f, 1f);
-                wRt.anchoredPosition = new Vector2(-14f, -14f);
-                wRt.sizeDelta = new Vector2(44f, 44f);
-                warnGo.SetActive(false);
-
-                c.handleOverlay = hRt;
-                c.borderImage = bg;
-                c.warningBadge = warnGo;
-                hGo.GetComponent<LayoutDragHandle>().Bind(this, c);
-            }
-
-            SyncHandlesToTargets();
+            Vector2 areaSize = area.rect.size;
+            // Controls stay below the toolbar, otherwise they could not be grabbed again.
+            center = MobileLayoutMath.ClampCenter(
+                center, areaSize, c.target.rect.size * c.placement.scale, c.spec.MaxTopFraction, ToolbarHeight + ToolbarGap);
+            c.placement = MobileLayoutMath.FromCenter(c.spec.Id, center, areaSize, c.placement.scale);
+            note = null;
+            RefreshControl(c);
+            Validate();
         }
 
-        private void ClearHandles()
+        private void SetSelectedScale(float scale)
         {
-            for (int i = 0; i < controls.Count; i++)
-            {
-                if (controls[i].handleOverlay != null)
-                {
-                    Destroy(controls[i].handleOverlay.gameObject);
-                    controls[i].handleOverlay = null;
-                    controls[i].borderImage = null;
-                    controls[i].warningBadge = null;
-                }
-            }
+            if (selected == null) return;
+            if (lastScaleEditTime < 0f || Time.unscaledTime - lastScaleEditTime > ScaleUndoMergeSeconds) RecordUndo();
+            lastScaleEditTime = Time.unscaledTime;
+            Vector2 center = GetCenter(selected);
+            selected.placement.scale = Mathf.Clamp(scale, MobileControlLayoutStore.MinScale, MobileControlLayoutStore.MaxScale);
+            MoveTo(selected, center);
+            RefreshSelection();
         }
 
-        private void SyncHandlesToTargets()
+        private void StepScale(int direction)
         {
-            for (int i = 0; i < controls.Count; i++) SyncSingleHandle(controls[i]);
+            if (selected == null) return;
+            SetSelectedScale(Mathf.Round(selected.placement.scale / ScaleStep + direction) * ScaleStep);
         }
 
-        private void SyncSingleHandle(EditableControl c)
+        private void RefreshAll()
         {
-            if (c == null || c.target == null || c.handleOverlay == null) return;
-            c.handleOverlay.anchorMin = new Vector2(0.5f, 0.5f);
-            c.handleOverlay.anchorMax = new Vector2(0.5f, 0.5f);
-            c.handleOverlay.pivot = new Vector2(0.5f, 0.5f);
-            c.handleOverlay.position = c.target.position;
-            Vector2 baseSize = c.target.rect.size;
-            float scale = Mathf.Max(0.5f, c.target.localScale.x);
-            c.handleOverlay.sizeDelta = new Vector2(
-                Mathf.Max(120f, baseSize.x * scale + 16f),
-                Mathf.Max(120f, baseSize.y * scale + 16f));
+            lastAreaSize = area.rect.size;
+            for (int i = 0; i < controls.Count; i++) RefreshControl(controls[i]);
+            RefreshSelection();
+            Validate();
         }
 
-        private void SelectControl(EditableControl c)
+        private void RefreshControl(EditableControl c)
         {
-            selected = c;
-            PositionSelectionCardOpposite(c);
-            UpdateHandleColors();
-            UpdateSelectionCardUI();
+            host.PlaceControl(c.spec.Id, c.placement);
+            c.handle.anchoredPosition = GetCenter(c);
+            c.handle.sizeDelta = GetTouchSize(c) + Vector2.one * HandlePadding;
         }
 
-        private void PositionSelectionCardOpposite(EditableControl c)
+        private void RefreshSelection()
         {
-            if (selectionCardRect == null || safeAreaRect == null || c == null || c.target == null) return;
-            Vector3 safeLocal = safeAreaRect.InverseTransformPoint(c.target.position);
-            bool controlOnRight = safeLocal.x >= safeAreaRect.rect.center.x;
-            selectionCardRect.anchoredPosition = new Vector2(controlOnRight ? -360f : 360f, 10f);
+            if (selected == null) return;
+            sizeSlider.SetValueWithoutNotify(selected.placement.scale);
+            sizeValueText.text = $"{selected.spec.DisplayName} {Mathf.RoundToInt(selected.placement.scale * 100f)}%";
         }
 
-        private void UpdateSelectionCardUI()
+        private Vector2 GetTouchSize(EditableControl c)
         {
-            if (selected == null || selected.target == null) return;
-            if (selectedLabel != null) selectedLabel.text = selected.displayName;
-            float s = Mathf.Clamp(selected.target.localScale.x, MobileControlLayoutStore.MinScale, MobileControlLayoutStore.MaxScale);
-            if (sizeSlider != null) sizeSlider.SetValueWithoutNotify(s);
-            if (sizeValueText != null) sizeValueText.text = $"{Mathf.RoundToInt(s * 100f)}%";
+            return Vector2.Max(c.target.rect.size * c.placement.scale, theme.minTouchTarget);
         }
 
-        private void AdjustSelectedSize(float delta)
+        private void Validate()
         {
-            if (selected == null || selected.target == null) return;
-            PushUndoSnapshot();
-            float next = Mathf.Clamp(selected.target.localScale.x + delta, MobileControlLayoutStore.MinScale, MobileControlLayoutStore.MaxScale);
-            selected.target.localScale = Vector3.one * next;
-            UpdateSelectionCardUI();
-            SyncSingleHandle(selected);
-            ValidateAllControls();
-        }
-
-        private void HandleSizeSliderChanged(float value)
-        {
-            if (selected == null || selected.target == null) return;
-            hasEdits = true;
-            presetChosenSinceEdit = false;
-            float clamped = Mathf.Clamp(value, MobileControlLayoutStore.MinScale, MobileControlLayoutStore.MaxScale);
-            selected.target.localScale = Vector3.one * clamped;
-            if (sizeValueText != null) sizeValueText.text = $"{Mathf.RoundToInt(clamped * 100f)}%";
-            SyncSingleHandle(selected);
-            ValidateAllControls();
-        }
-
-        private void HandleOpacitySliderChanged(float value)
-        {
-            MobileControlLayoutStore.SetOpacity(value, notify: false);
-            if (opacityValueText != null) opacityValueText.text = $"{Mathf.RoundToInt(value * 100f)}%";
-            // Live preview on handles
-        }
-
-        private void HandleDragBegin(EditableControl c)
-        {
-            PushUndoSnapshot();
-            SelectControl(c);
-        }
-
-        private void HandleDragEnd()
-        {
-            HideSnapGuides();
-            ValidateAllControls();
-            if (selected != null) PositionSelectionCardOpposite(selected);
-        }
-
-        private void HandleControlDragged(EditableControl c, Vector2 screenDelta)
-        {
-            if (c == null || c.target == null || safeAreaRect == null) return;
-            Canvas canvas = safeAreaRect.GetComponentInParent<Canvas>();
-            float scaleFactor = MobileInputState.GetCanvasScaleFactor(canvas);
-            Vector2 localDelta = screenDelta / scaleFactor;
-
-            Vector3 safeLocal = safeAreaRect.InverseTransformPoint(c.target.position);
-            Vector2 desired = new Vector2(safeLocal.x, safeLocal.y) + localDelta;
-
-            if (gridEnabled)
-            {
-                desired.x = Mathf.Round(desired.x / GridSize) * GridSize;
-                desired.y = Mathf.Round(desired.y / GridSize) * GridSize;
-            }
-
-            // Center alignment snap within 8 px of another control
-            bool showV = false, showH = false;
-            float snapX = desired.x, snapY = desired.y;
-            for (int i = 0; i < controls.Count; i++)
-            {
-                var other = controls[i];
-                if (other == c || other.target == null) continue;
-                Vector3 otherLocal = safeAreaRect.InverseTransformPoint(other.target.position);
-                if (!showV && Mathf.Abs(desired.x - otherLocal.x) <= AlignSnapPx)
-                {
-                    snapX = otherLocal.x;
-                    showV = true;
-                }
-                if (!showH && Mathf.Abs(desired.y - otherLocal.y) <= AlignSnapPx)
-                {
-                    snapY = otherLocal.y;
-                    showH = true;
-                }
-            }
-
-            desired = new Vector2(snapX, snapY);
-            if (vGuideLine != null)
-            {
-                vGuideLine.gameObject.SetActive(showV);
-                if (showV) vGuideLine.anchoredPosition = new Vector2(snapX, 0f);
-            }
-            if (hGuideLine != null)
-            {
-                hGuideLine.gameObject.SetActive(showH);
-                if (showH) hGuideLine.anchoredPosition = new Vector2(0f, snapY);
-            }
-
-            c.target.position = safeAreaRect.TransformPoint(new Vector3(desired.x, desired.y, safeLocal.z));
-            SyncSingleHandle(c);
-            ValidateAllControls();
-        }
-
-        private void HideSnapGuides()
-        {
-            if (vGuideLine != null) vGuideLine.gameObject.SetActive(false);
-            if (hGuideLine != null) hGuideLine.gameObject.SetActive(false);
-        }
-
-        private void ValidateAllControls()
-        {
-            if (safeAreaRect == null) return;
-            var s = owner != null ? owner.Settings : MobileControlsSettings.LoadFallback();
-            Rect safeRect = safeAreaRect.rect;
-
-            // Protected zones (UI_DESIGN.md 7.2)
-            Rect crosshairZone = new Rect(safeRect.center.x - 200f, safeRect.center.y - 150f, 400f, 300f);
-            Rect scoreZone = new Rect(safeRect.center.x - 350f, safeRect.yMax - 200f, 700f, 200f);
-            Rect pauseZone = new Rect(safeRect.xMax - 160f, safeRect.yMax - 160f, 160f, 160f);
-
-            hasInvalidControls = false;
+            warning = null;
             for (int i = 0; i < controls.Count; i++) controls[i].isInvalid = false;
 
             for (int i = 0; i < controls.Count; i++)
             {
-                var c = controls[i];
-                if (c.target == null) continue;
-                Vector3 pos = safeAreaRect.InverseTransformPoint(c.target.position);
-                float scale = Mathf.Max(0.5f, c.target.localScale.x);
-                float hitR = s.ComputeHitRadius(c.id, scale);
-                Rect bounds = c.isCircular
-                    ? new Rect(pos.x - hitR * 0.72f, pos.y - hitR * 0.72f, hitR * 1.44f, hitR * 1.44f)
-                    : new Rect(pos.x - c.target.rect.width * scale * 0.5f - 20f, pos.y - c.target.rect.height * scale * 0.5f - 20f,
-                               c.target.rect.width * scale + 40f, c.target.rect.height * scale + 40f);
-
-                // SafeArea containment check (allow move home slightly loose)
-                if (bounds.xMin < safeRect.xMin - 4f || bounds.xMax > safeRect.xMax + 4f
-                    || bounds.yMin < safeRect.yMin - 4f || bounds.yMax > safeRect.yMax + 4f)
-                {
-                    c.isInvalid = true;
-                }
-
-                if (bounds.Overlaps(crosshairZone) || bounds.Overlaps(scoreZone) || bounds.Overlaps(pauseZone))
-                {
-                    c.isInvalid = true;
-                }
-
-                // Pairwise overlap check
                 for (int j = i + 1; j < controls.Count; j++)
                 {
-                    var o = controls[j];
-                    if (o.target == null) continue;
-                    // Move home ghost is allowed to be clear of non-overlapping buttons
-                    Vector3 oPos = safeAreaRect.InverseTransformPoint(o.target.position);
-                    float oScale = Mathf.Max(0.5f, o.target.localScale.x);
-                    float oHitR = s.ComputeHitRadius(o.id, oScale);
-                    if (c.isCircular && o.isCircular)
-                    {
-                        float minDist = (hitR + oHitR) * 0.85f;
-                        if (Vector2.Distance(new Vector2(pos.x, pos.y), new Vector2(oPos.x, oPos.y)) < minDist)
-                        {
-                            c.isInvalid = true;
-                            o.isInvalid = true;
-                        }
-                    }
-                    else
-                    {
-                        Rect oBounds = o.isCircular
-                            ? new Rect(oPos.x - oHitR * 0.72f, oPos.y - oHitR * 0.72f, oHitR * 1.44f, oHitR * 1.44f)
-                            : new Rect(oPos.x - o.target.rect.width * oScale * 0.5f - 20f, oPos.y - o.target.rect.height * oScale * 0.5f - 20f,
-                                       o.target.rect.width * oScale + 40f, o.target.rect.height * oScale + 40f);
-                        if (bounds.Overlaps(oBounds))
-                        {
-                            c.isInvalid = true;
-                            o.isInvalid = true;
-                        }
-                    }
+                    if (!Overlaps(controls[i], controls[j])) continue;
+                    controls[i].isInvalid = true;
+                    controls[j].isInvalid = true;
+                    if (warning == null) warning = $"{controls[i].spec.DisplayName} overlaps {controls[j].spec.DisplayName}";
                 }
             }
 
+            // HUD areas that would hide a control or take its touches.
+            Vector2 size = area.rect.size;
+            CheckProtected(new Rect(size.x * 0.5f - 200f, size.y * 0.5f - 150f, 400f, 300f), "the crosshair");
+            CheckProtected(new Rect(size.x * 0.5f - 350f, size.y - 200f, 700f, 200f), "the score");
+            CheckProtected(new Rect(size.x - 160f, size.y - 160f, 160f, 160f), "the pause button");
+            CheckProtected(new Rect(size.x * 0.5f - 300f, 0f, 600f, 140f), "the weapon bar");
+
+            RefreshHandleColors();
+            RefreshStatus();
+        }
+
+        private void CheckProtected(Rect zone, string zoneName)
+        {
             for (int i = 0; i < controls.Count; i++)
             {
-                if (controls[i].isInvalid) hasInvalidControls = true;
-            }
-            UpdateHandleColors();
-
-            if (saveBtnBg != null && theme != null)
-            {
-                Color c = hasInvalidControls ? theme.panelLight : theme.success;
-                if (hasInvalidControls) c.a = 0.6f;
-                saveBtnBg.color = c;
+                EditableControl c = controls[i];
+                Vector2 half = GetTouchSize(c) * 0.5f;
+                bool hit = c.spec.IsRound
+                    ? CircleHitsRect(GetCenter(c), half.x, zone)
+                    : zone.Overlaps(new Rect(GetCenter(c) - half, half * 2f));
+                if (!hit) continue;
+                c.isInvalid = true;
+                if (warning == null) warning = $"{c.spec.DisplayName} covers {zoneName}";
             }
         }
 
-        private void UpdateHandleColors()
+        private bool Overlaps(EditableControl a, EditableControl b)
         {
-            Color accent = theme != null ? theme.accent : new Color(1f, 0.79f, 0.24f, 1f);
-            Color danger = theme != null ? theme.danger : new Color(1f, 0.30f, 0.37f, 1f);
+            Vector2 centerA = GetCenter(a);
+            Vector2 centerB = GetCenter(b);
+            Vector2 halfA = GetTouchSize(a) * 0.5f;
+            Vector2 halfB = GetTouchSize(b) * 0.5f;
 
+            if (a.spec.IsRound && b.spec.IsRound)
+            {
+                float reach = halfA.x + halfB.x;
+                return (centerA - centerB).sqrMagnitude < reach * reach;
+            }
+            if (a.spec.IsRound) return CircleHitsRect(centerA, halfA.x, new Rect(centerB - halfB, halfB * 2f));
+            if (b.spec.IsRound) return CircleHitsRect(centerB, halfB.x, new Rect(centerA - halfA, halfA * 2f));
+            return new Rect(centerA - halfA, halfA * 2f).Overlaps(new Rect(centerB - halfB, halfB * 2f));
+        }
+
+        private static bool CircleHitsRect(Vector2 center, float radius, Rect rect)
+        {
+            Vector2 nearest = new Vector2(
+                Mathf.Clamp(center.x, rect.xMin, rect.xMax),
+                Mathf.Clamp(center.y, rect.yMin, rect.yMax));
+            return (center - nearest).sqrMagnitude < radius * radius;
+        }
+
+        private void RefreshHandleColors()
+        {
             for (int i = 0; i < controls.Count; i++)
             {
-                var item = controls[i];
-                if (item.borderImage != null)
-                {
-                    if (item.isInvalid) item.borderImage.color = danger;
-                    else if (item == selected) item.borderImage.color = accent;
-                    else item.borderImage.color = new Color(1f, 1f, 1f, 0.48f);
-                }
-                if (item.warningBadge != null)
-                {
-                    item.warningBadge.SetActive(item.isInvalid);
-                }
+                EditableControl c = controls[i];
+                if (c.handle == null) continue;
+                bool isSelected = c == selected;
+                Color color = c.isInvalid ? theme.danger : isSelected ? theme.accent : theme.text;
+
+                c.outline.color = MobileUiFactory.WithAlpha(color, isSelected || c.isInvalid ? 1f : 0.55f);
+                c.fill.color = MobileUiFactory.WithAlpha(color, c.isInvalid ? 0.45f : isSelected ? 0.28f : 0.06f);
+                c.tag.color = color;
+                c.tag.text = c.isInvalid ? "BLOCKED" : c.spec.DisplayName;
             }
         }
 
-        private static RectTransform CreateGuideLine(string name, Transform parent, Color color, bool vertical)
+        private void RefreshStatus()
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = vertical ? new Vector2(3f, 1080f) : new Vector2(1920f, 3f);
-            var img = go.GetComponent<Image>();
-            img.color = new Color(color.r, color.g, color.b, 0.85f);
-            img.raycastTarget = false;
-            go.SetActive(false);
+            if (warning != null)
+            {
+                statusText.color = theme.danger;
+                statusText.text = note != null ? $"{note}: {warning}" : warning;
+            }
+            else
+            {
+                statusText.color = theme.text;
+                if (note != null) statusText.text = note;
+                else statusText.text = host.IsLiveMatch
+                    ? "Match is still running. Drag to move."
+                    : "Drag a control to move it.";
+            }
+            saveButtonImage.color = warning != null ? theme.panelLight : theme.success;
+            undoButtonImage.color = undoSteps.Count > 0 ? theme.panelLight : theme.bg;
+            gridButtonImage.color = gridEnabled ? theme.teamBlue : theme.panelLight;
+            string matching = FindMatchingPreset();
+            foreach (var entry in presetButtons)
+            {
+                entry.Value.color = entry.Key == matching ? theme.teamBlue : theme.panelLight;
+            }
+        }
+
+        private void BuildChrome()
+        {
+            RectTransform root = MobileUiFactory.CreateStretched("MobileLayoutEditor", area);
+            root.SetAsLastSibling();
+            overlayRoot = root.gameObject;
+
+            // Reaches past the safe area so it covers the whole screen and blocks every touch below.
+            RectTransform backdrop = MobileUiFactory.CreateStretched("Backdrop", root, -600f);
+            backdropLayer = MobileUiFactory.AddLayer(backdrop.gameObject, BackdropOrder, receivesTouches: true);
+            MobileUiFactory.AddImage(backdrop, null, theme.scrimColor, sliced: false, raycastTarget: true);
+
+            RectTransform chrome = MobileUiFactory.CreateStretched("Chrome", root);
+            chromeLayer = MobileUiFactory.AddLayer(chrome.gameObject, ChromeOrder, receivesTouches: true);
+
+            // Handles come first so the toolbar always stays on top of them.
+            verticalGuide = BuildGuide("GuideVertical", chrome, new Vector2(GuideThickness, 4000f));
+            horizontalGuide = BuildGuide("GuideHorizontal", chrome, new Vector2(4000f, GuideThickness));
+            handlesRoot = MobileUiFactory.CreateStretched("Handles", chrome);
+            BuildToolbar(chrome);
+            BuildSizeCard(chrome);
+        }
+
+        private RectTransform BuildGuide(string objectName, RectTransform parent, Vector2 size)
+        {
+            RectTransform guide = MobileUiFactory.CreateRect(objectName, parent, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, size);
+            MobileUiFactory.AddImage(guide, null, theme.accent, sliced: false, raycastTarget: false);
+            guide.gameObject.SetActive(false);
+            return guide;
+        }
+
+        // Sits under the status line, where no preset places a control.
+        private void BuildSizeCard(RectTransform chrome)
+        {
+            Vector2 topCenter = new Vector2(0.5f, 1f);
+            const float statusHeight = 60f;
+            RectTransform card = MobileUiFactory.CreateRect("SizeCard", chrome, topCenter, topCenter, topCenter,
+                new Vector2(0f, -(ToolbarHeight + statusHeight + ToolbarGap * 2f)), new Vector2(604f, ToolbarHeight));
+            MobileUiFactory.AddImage(card, theme.roundedPanelSprite, theme.panel, sliced: true, raycastTarget: true);
+
+            float x = 20f;
+            AddBarButton(card, "Smaller", "-", 120f, theme.panelLight, theme.text, () => StepScale(-1), ref x);
+            BuildSizeSlider(NextInBar(card, "Size", 300f, ref x));
+            AddBarButton(card, "Bigger", "+", 120f, theme.panelLight, theme.text, () => StepScale(1), ref x);
+        }
+
+        private void AddPresetButton(RectTransform bar, string id, string label, float width, ref float x)
+        {
+            presetButtons[id] = AddBarButton(bar, "Preset_" + id, label, width, theme.panelLight, theme.text, () => ChoosePreset(id), ref x).image;
+        }
+
+        private void BuildToolbar(RectTransform chrome)
+        {
+            Vector2 topCenter = new Vector2(0.5f, 1f);
+            RectTransform bar = MobileUiFactory.CreateRect("Toolbar", chrome, topCenter, topCenter, topCenter, Vector2.zero, new Vector2(ToolbarWidth, ToolbarHeight));
+            MobileUiFactory.AddImage(bar, theme.roundedPanelSprite, theme.panel, sliced: true, raycastTarget: true);
+
+            float x = 24f;
+            undoButtonImage = AddBarButton(bar, "Undo", "UNDO", 150f, theme.panelLight, theme.text, Undo, ref x).image;
+            x += 16f;
+            AddPresetButton(bar, MobileLayoutPresets.Thumbs, "THUMBS", 180f, ref x);
+            AddPresetButton(bar, MobileLayoutPresets.Claw, "CLAW", 150f, ref x);
+            AddPresetButton(bar, MobileLayoutPresets.Lefty, "LEFTY", 155f, ref x);
+            x += 16f;
+            gridButtonImage = AddBarButton(bar, "Grid", "GRID", 145f, theme.panelLight, theme.text, ToggleGrid, ref x).image;
+            AddBarButton(bar, "Reset", "RESET", 160f, theme.panelLight, theme.text, ResetDefaults, ref x);
+            AddBarButton(bar, "Cancel", "CANCEL", 185f, theme.danger, theme.text, CancelAndClose, ref x);
+            Button save = AddBarButton(bar, "Save", "SAVE", 160f, theme.success, theme.darkTextOnAccent, SaveAndClose, ref x);
+            saveButtonImage = save.image;
+
+            RectTransform status = MobileUiFactory.CreateRect("Status", chrome, topCenter, topCenter, topCenter,
+                new Vector2(0f, -(ToolbarHeight + ToolbarGap)), new Vector2(604f, 60f));
+            MobileUiFactory.AddImage(status, theme.pillSprite, theme.bg, sliced: true, raycastTarget: false);
+            statusText = MobileUiFactory.AddText(MobileUiFactory.CreateStretched("Text", status, 6f), theme, theme.minFontSize, theme.text, TextAlignmentOptions.Center, string.Empty);
+            statusText.enableAutoSizing = true; // long warnings shrink instead of covering the controls
+            statusText.fontSizeMin = 20f;
+            statusText.fontSizeMax = theme.minFontSize;
+        }
+
+        private RectTransform NextInBar(RectTransform bar, string objectName, float width, ref float x)
+        {
+            Vector2 left = new Vector2(0f, 0.5f);
+            RectTransform rt = MobileUiFactory.CreateRect(objectName, bar, left, left, new Vector2(0.5f, 0.5f),
+                new Vector2(x + width * 0.5f, 0f), new Vector2(width, theme.minTouchTarget.y));
+            x += width + 12f;
             return rt;
         }
 
-        private static TMP_Text CreateText(string name, Transform parent, TMP_FontAsset font, float size, Color color, TextAlignmentOptions align, string content)
+        private Button AddBarButton(RectTransform bar, string objectName, string label, float width, Color background, Color textColor, Action onClick, ref float x)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(parent, false);
-            var tmp = go.GetComponent<TextMeshProUGUI>();
-            tmp.font = font;
-            tmp.fontSize = size;
-            tmp.color = color;
-            tmp.alignment = align;
-            tmp.text = content;
-            tmp.textWrappingMode = TextWrappingModes.NoWrap;
-            return tmp;
+            return MobileUiFactory.AddPillButton(NextInBar(bar, objectName, width, ref x), theme, label, background, textColor, onClick);
         }
 
-        private static void CreateSmallStepButton(Transform parent, string name, Sprite pillSprite, TMP_FontAsset font, string label, Color bgCol, Color txtCol, Vector2 pos, Action onClick)
+        private void BuildSizeSlider(RectTransform rt)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(56f, 56f);
-            var img = go.GetComponent<Image>();
-            img.sprite = pillSprite;
-            img.type = pillSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            img.color = bgCol;
-            go.GetComponent<Button>().onClick.AddListener(() => onClick?.Invoke());
-            var txt = CreateText("Label", rt, font, 32f, txtCol, TextAlignmentOptions.Center, label);
-            txt.rectTransform.anchorMin = Vector2.zero;
-            txt.rectTransform.anchorMax = Vector2.one;
-            txt.rectTransform.offsetMin = Vector2.zero;
-            txt.rectTransform.offsetMax = Vector2.zero;
+            // Invisible full-height image: the whole column is a touch target, not only the thin track.
+            MobileUiFactory.AddImage(rt, null, Color.clear, sliced: false, raycastTarget: true);
+
+            Vector2 mid = new Vector2(0.5f, 0.5f);
+            RectTransform valueRt = MobileUiFactory.CreateRect("Value", rt, new Vector2(0f, 0.62f), Vector2.one, mid, Vector2.zero, Vector2.zero);
+            sizeValueText = MobileUiFactory.AddText(valueRt, theme, theme.minFontSize, theme.text, TextAlignmentOptions.Center, string.Empty);
+
+            RectTransform track = MobileUiFactory.CreateRect("Track", rt, new Vector2(0f, 0.34f), new Vector2(1f, 0.34f), mid, Vector2.zero, new Vector2(0f, 20f));
+            MobileUiFactory.AddImage(track, theme.pillSprite, theme.bg, sliced: true, raycastTarget: false);
+
+            RectTransform fillArea = MobileUiFactory.CreateRect("Fill Area", rt, new Vector2(0f, 0.34f), new Vector2(1f, 0.34f), mid, Vector2.zero, new Vector2(0f, 20f));
+            RectTransform fill = MobileUiFactory.CreateStretched("Fill", fillArea);
+            MobileUiFactory.AddImage(fill, theme.pillSprite, theme.accent, sliced: true, raycastTarget: false);
+
+            RectTransform handleArea = MobileUiFactory.CreateRect("Handle Slide Area", rt, new Vector2(0f, 0.34f), new Vector2(1f, 0.34f), mid, Vector2.zero, new Vector2(-52f, 52f));
+            RectTransform knob = MobileUiFactory.CreateRect("Handle", handleArea, Vector2.zero, new Vector2(0f, 1f), mid, Vector2.zero, new Vector2(52f, 0f));
+            Image knobImage = MobileUiFactory.AddImage(knob, theme.circleSprite, theme.text, sliced: false, raycastTarget: true);
+
+            sizeSlider = rt.gameObject.AddComponent<Slider>();
+            sizeSlider.fillRect = fill;
+            sizeSlider.handleRect = knob;
+            sizeSlider.targetGraphic = knobImage;
+            sizeSlider.minValue = MobileControlLayoutStore.MinScale;
+            sizeSlider.maxValue = MobileControlLayoutStore.MaxScale;
+            sizeSlider.SetValueWithoutNotify(1f);
+            sizeSlider.onValueChanged.AddListener(SetSelectedScale);
         }
 
-        private static Slider CreateSlider(Transform parent, Sprite pillSprite, Color accent, Vector2 anchoredPos, Vector2 size)
+        private void BuildHandle(EditableControl c)
         {
-            var go = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = anchoredPos;
-            rt.sizeDelta = size;
+            Vector2 mid = new Vector2(0.5f, 0.5f);
+            c.handle = MobileUiFactory.CreateRect($"Handle_{c.spec.Id}", handlesRoot, Vector2.zero, Vector2.zero, mid, Vector2.zero, c.spec.Size);
+            c.fill = MobileUiFactory.AddImage(c.handle, theme.roundedPanelSprite, Color.clear, sliced: true, raycastTarget: true);
+            c.outline = MobileUiFactory.AddImage(MobileUiFactory.CreateStretched("Outline", c.handle), theme.roundedOutlineSprite, theme.text, sliced: true, raycastTarget: false);
 
-            var bgGo = new GameObject("Background", typeof(RectTransform), typeof(Image));
-            bgGo.transform.SetParent(rt, false);
-            var bgRt = bgGo.GetComponent<RectTransform>();
-            bgRt.anchorMin = new Vector2(0f, 0.3f);
-            bgRt.anchorMax = new Vector2(1f, 0.7f);
-            bgRt.offsetMin = Vector2.zero;
-            bgRt.offsetMax = Vector2.zero;
-            var bgImg = bgGo.GetComponent<Image>();
-            bgImg.sprite = pillSprite;
-            bgImg.type = pillSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            bgImg.color = new Color(0.10f, 0.12f, 0.22f, 0.9f);
+            Vector2 top = new Vector2(0.5f, 1f);
+            RectTransform tagRt = MobileUiFactory.CreateRect("Tag", c.handle, top, top, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(240f, 38f));
+            c.tag = MobileUiFactory.AddText(tagRt, theme, theme.minFontSize, theme.text, TextAlignmentOptions.Center, c.spec.DisplayName);
 
-            var fillArea = new GameObject("Fill Area", typeof(RectTransform));
-            fillArea.transform.SetParent(rt, false);
-            var faRt = fillArea.GetComponent<RectTransform>();
-            faRt.anchorMin = new Vector2(0f, 0.3f);
-            faRt.anchorMax = new Vector2(1f, 0.7f);
-            faRt.offsetMin = Vector2.zero;
-            faRt.offsetMax = Vector2.zero;
-
-            var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
-            fillGo.transform.SetParent(faRt, false);
-            var fRt = fillGo.GetComponent<RectTransform>();
-            fRt.anchorMin = Vector2.zero;
-            fRt.anchorMax = Vector2.one;
-            fRt.offsetMin = Vector2.zero;
-            fRt.offsetMax = Vector2.zero;
-            var fImg = fillGo.GetComponent<Image>();
-            fImg.sprite = pillSprite;
-            fImg.type = pillSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            fImg.color = accent;
-
-            var handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
-            handleArea.transform.SetParent(rt, false);
-            var haRt = handleArea.GetComponent<RectTransform>();
-            haRt.anchorMin = Vector2.zero;
-            haRt.anchorMax = Vector2.one;
-            haRt.offsetMin = new Vector2(14f, 0f);
-            haRt.offsetMax = new Vector2(-14f, 0f);
-
-            var handleGo = new GameObject("Handle", typeof(RectTransform), typeof(Image));
-            handleGo.transform.SetParent(haRt, false);
-            var hRt = handleGo.GetComponent<RectTransform>();
-            hRt.sizeDelta = new Vector2(44f, 44f);
-            var hImg = handleGo.GetComponent<Image>();
-            hImg.color = Color.white;
-
-            var slider = go.GetComponent<Slider>();
-            slider.fillRect = fRt;
-            slider.handleRect = hRt;
-            slider.targetGraphic = hImg;
-            return slider;
+            c.handle.gameObject.AddComponent<LayoutDragHandle>().Bind(this, c);
         }
 
-        private static (Image bg, TMP_Text label) CreateToolbarButton(
-            Transform parent,
-            string name,
-            Sprite pillSprite,
-            TMP_FontAsset font,
-            string label,
-            Color bgCol,
-            Color textCol,
-            Vector2 anchoredPosFromCenter,
-            Vector2 size,
-            Action onClick)
+        private bool TryGetAreaPoint(PointerEventData eventData, out Vector2 point)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = anchoredPosFromCenter;
-            rt.sizeDelta = size;
-
-            var img = go.GetComponent<Image>();
-            img.sprite = pillSprite;
-            img.type = pillSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            img.color = bgCol;
-
-            var btn = go.GetComponent<Button>();
-            btn.onClick.AddListener(() => onClick?.Invoke());
-
-            var txt = CreateText("Label", rt, font, 26f, textCol, TextAlignmentOptions.Center, label);
-            txt.rectTransform.anchorMin = Vector2.zero;
-            txt.rectTransform.anchorMax = Vector2.one;
-            txt.rectTransform.offsetMin = new Vector2(6f, 4f);
-            txt.rectTransform.offsetMax = new Vector2(-6f, -4f);
-            return (img, txt);
+            bool ok = RectTransformUtility.ScreenPointToLocalPointInRectangle(area, eventData.position, eventData.pressEventCamera, out point);
+            point -= area.rect.min;
+            return ok;
         }
 
-        private class LayoutDragHandle : MonoBehaviour,
-            IInitializePotentialDragHandler, IPointerDownHandler, IDragHandler, IPointerUpHandler
+        /// <summary>Drags one control by the finger that grabbed it, keeping the grab offset.</summary>
+        private class LayoutDragHandle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IInitializePotentialDragHandler, IDragHandler
         {
             private MobileLayoutEditorUI editor;
             private EditableControl control;
+            private int activePointerId = int.MinValue;
+            private Vector2 grabOffset;
+            private bool undoRecorded;
 
-            public void Bind(MobileLayoutEditorUI ownerEditor, EditableControl ctrl)
+            public void Bind(MobileLayoutEditorUI ownerEditor, EditableControl editedControl)
             {
                 editor = ownerEditor;
-                control = ctrl;
+                control = editedControl;
+            }
+
+            public void OnPointerDown(PointerEventData eventData)
+            {
+                if (activePointerId != int.MinValue || !editor.TryGetAreaPoint(eventData, out Vector2 point)) return;
+                activePointerId = eventData.pointerId;
+                undoRecorded = false;
+                grabOffset = editor.GetCenter(control) - point;
+                editor.Select(control);
             }
 
             public void OnInitializePotentialDrag(PointerEventData eventData)
@@ -913,19 +687,22 @@ namespace FlagBandits.UI
                 eventData.useDragThreshold = false;
             }
 
-            public void OnPointerDown(PointerEventData eventData)
-            {
-                editor?.HandleDragBegin(control);
-            }
-
             public void OnDrag(PointerEventData eventData)
             {
-                editor?.HandleControlDragged(control, eventData.delta);
+                if (eventData.pointerId != activePointerId || !editor.TryGetAreaPoint(eventData, out Vector2 point)) return;
+                if (!undoRecorded)
+                {
+                    undoRecorded = true;
+                    editor.RecordUndo();
+                }
+                editor.MoveTo(control, editor.Snap(control, point + grabOffset));
             }
 
             public void OnPointerUp(PointerEventData eventData)
             {
-                editor?.HandleDragEnd();
+                if (eventData.pointerId != activePointerId) return;
+                activePointerId = int.MinValue;
+                editor.HideGuides();
             }
         }
     }
