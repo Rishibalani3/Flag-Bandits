@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
@@ -10,7 +11,7 @@ namespace FlagBandits.UI
 {
     /// <summary>
     /// Touch control layout editor. Players drag any control inside the safe area, resize the selected
-    /// one, pick a preset, undo, then save, cancel or reset. Works on any IMobileLayoutHost: the live HUD in a match or
+    /// one, set the opacity of all controls, pick a preset, undo, then save, cancel or reset. Works on any IMobileLayoutHost: the live HUD in a match or
     /// MobileLayoutPreview in the main menu. Edits are only written to the store on SAVE.
     /// </summary>
     public class MobileLayoutEditorUI : MonoBehaviour
@@ -23,13 +24,16 @@ namespace FlagBandits.UI
         private const float ToolbarWidth = 1500f;
         private const float ToolbarHeight = 144f;
         private const float ToolbarGap = 12f;
+        private const float CardWidth = 604f;
+        private const float StatusHeight = 60f;
         private const float ScaleStep = 0.05f;
+        private const float OpacityStep = 0.05f;
         private const float HandlePadding = 16f;
         private const float GridStep = 20f;
         private const float AlignDistance = 8f;
         private const float GuideThickness = 4f;
         private const int MaxUndoSteps = 20;
-        private const float ScaleUndoMergeSeconds = 0.6f; // one slider drag is one undo step
+        private const float SliderUndoMergeSeconds = 0.6f; // one slider drag is one undo step
 
         private class EditableControl
         {
@@ -41,6 +45,12 @@ namespace FlagBandits.UI
             public Image fill;
             public Image outline;
             public TMP_Text tag;
+        }
+
+        private struct UndoStep
+        {
+            public MobileControlPlacement[] placements;
+            public float opacity;
         }
 
         private readonly List<EditableControl> controls = new List<EditableControl>();
@@ -56,6 +66,8 @@ namespace FlagBandits.UI
         private TMP_Text sizeValueText;
         private TMP_Text statusText;
         private Slider sizeSlider;
+        private TMP_Text opacityValueText;
+        private Slider opacitySlider;
         private Image saveButtonImage;
         private Image undoButtonImage;
         private Image gridButtonImage;
@@ -63,10 +75,12 @@ namespace FlagBandits.UI
         private RectTransform verticalGuide;
         private RectTransform horizontalGuide;
 
-        private readonly List<MobileControlPlacement[]> undoSteps = new List<MobileControlPlacement[]>();
+        private readonly List<UndoStep> undoSteps = new List<UndoStep>();
+        private float opacity;
         private string presetId;
         private bool gridEnabled = true;
-        private float lastScaleEditTime;
+        private object lastSliderSubject; // what the last slider edit changed; null starts a new undo step
+        private float lastSliderEditTime;
 
         private Vector2 lastAreaSize;
         private string note;
@@ -123,7 +137,8 @@ namespace FlagBandits.UI
             note = null;
             popupWasOpen = false;
             undoSteps.Clear();
-            lastScaleEditTime = -1f;
+            lastSliderSubject = null;
+            opacity = MobileControlLayoutStore.Opacity;
             MobileInputState.IsEditingLayout = true;
 
             // Let go of any held control first, then clear what those releases reported.
@@ -156,6 +171,7 @@ namespace FlagBandits.UI
             {
                 MobileControlLayoutStore.Set(controls[i].spec, controls[i].placement);
             }
+            MobileControlLayoutStore.SetOpacity(opacity);
             MobileControlLayoutStore.Save();
             CloseInternal();
             HudEvents.ShowToast("Controls saved");
@@ -182,19 +198,20 @@ namespace FlagBandits.UI
         public void ResetDefaults()
         {
             if (!isOpen) return;
-            ApplyPreset(presetId, "Layout reset. UNDO brings yours back.");
+            ApplyPreset(presetId, MobileControlLayoutStore.DefaultOpacity, "Layout reset. UNDO brings yours back.");
         }
 
         private void ChoosePreset(string id)
         {
-            ApplyPreset(id, "Preset loaded. UNDO brings yours back.");
+            ApplyPreset(id, opacity, "Preset loaded. UNDO brings yours back.");
         }
 
-        private void ApplyPreset(string id, string message)
+        private void ApplyPreset(string id, float newOpacity, string message)
         {
             if (!isOpen) return;
             RecordUndo();
             presetId = id;
+            opacity = newOpacity;
             for (int i = 0; i < controls.Count; i++)
             {
                 controls[i].placement = MobileLayoutPresets.Get(id, controls[i].spec);
@@ -224,20 +241,31 @@ namespace FlagBandits.UI
         /// <summary>Remembers the layout as it is now. Call before changing it.</summary>
         private void RecordUndo()
         {
-            var step = new MobileControlPlacement[controls.Count];
-            for (int i = 0; i < step.Length; i++) step[i] = controls[i].placement;
+            var placements = new MobileControlPlacement[controls.Count];
+            for (int i = 0; i < placements.Length; i++) placements[i] = controls[i].placement;
             if (undoSteps.Count >= MaxUndoSteps) undoSteps.RemoveAt(0);
-            undoSteps.Add(step);
-            lastScaleEditTime = -1f;
+            undoSteps.Add(new UndoStep { placements = placements, opacity = opacity });
+            lastSliderSubject = null;
+        }
+
+        /// <summary>Records one undo step for a run of slider changes to the same thing.</summary>
+        private void RecordSliderUndo(object subject)
+        {
+            bool sameDrag = lastSliderSubject == subject
+                && Time.unscaledTime - lastSliderEditTime <= SliderUndoMergeSeconds;
+            if (!sameDrag) RecordUndo();
+            lastSliderSubject = subject;
+            lastSliderEditTime = Time.unscaledTime;
         }
 
         private void Undo()
         {
             if (!isOpen || undoSteps.Count == 0) return;
-            MobileControlPlacement[] step = undoSteps[undoSteps.Count - 1];
+            UndoStep step = undoSteps[undoSteps.Count - 1];
             undoSteps.RemoveAt(undoSteps.Count - 1);
-            for (int i = 0; i < step.Length; i++) controls[i].placement = step[i];
-            lastScaleEditTime = -1f;
+            for (int i = 0; i < controls.Count; i++) controls[i].placement = step.placements[i];
+            opacity = step.opacity;
+            lastSliderSubject = null;
             note = null;
             RefreshAll();
         }
@@ -366,8 +394,7 @@ namespace FlagBandits.UI
         private void SetSelectedScale(float scale)
         {
             if (selected == null) return;
-            if (lastScaleEditTime < 0f || Time.unscaledTime - lastScaleEditTime > ScaleUndoMergeSeconds) RecordUndo();
-            lastScaleEditTime = Time.unscaledTime;
+            RecordSliderUndo(selected);
             Vector2 center = GetCenter(selected);
             selected.placement.scale = Mathf.Clamp(scale, MobileControlLayoutStore.MinScale, MobileControlLayoutStore.MaxScale);
             MoveTo(selected, center);
@@ -380,11 +407,33 @@ namespace FlagBandits.UI
             SetSelectedScale(Mathf.Round(selected.placement.scale / ScaleStep + direction) * ScaleStep);
         }
 
+        private void SetOpacity(float value)
+        {
+            float snapped = Mathf.Clamp(Mathf.Round(value / OpacityStep) * OpacityStep,
+                MobileControlLayoutStore.MinOpacity, MobileControlLayoutStore.MaxOpacity);
+            if (!Mathf.Approximately(snapped, opacity))
+            {
+                RecordSliderUndo(opacitySlider);
+                opacity = snapped;
+                note = null;
+                RefreshStatus();
+            }
+            RefreshOpacity(); // also puts the knob back on its step
+        }
+
+        private void RefreshOpacity()
+        {
+            host.PreviewOpacity(opacity);
+            opacitySlider.SetValueWithoutNotify(opacity);
+            opacityValueText.text = $"OPACITY (ALL) {Mathf.RoundToInt(opacity * 100f)}%";
+        }
+
         private void RefreshAll()
         {
             lastAreaSize = area.rect.size;
             for (int i = 0; i < controls.Count; i++) RefreshControl(controls[i]);
             RefreshSelection();
+            RefreshOpacity();
             Validate();
         }
 
@@ -534,7 +583,7 @@ namespace FlagBandits.UI
             horizontalGuide = BuildGuide("GuideHorizontal", chrome, new Vector2(4000f, GuideThickness));
             handlesRoot = MobileUiFactory.CreateStretched("Handles", chrome);
             BuildToolbar(chrome);
-            BuildSizeCard(chrome);
+            BuildSlidersCard(chrome);
         }
 
         private RectTransform BuildGuide(string objectName, RectTransform parent, Vector2 size)
@@ -545,19 +594,33 @@ namespace FlagBandits.UI
             return guide;
         }
 
-        // Sits under the status line, where no preset places a control.
-        private void BuildSizeCard(RectTransform chrome)
+        // Sits under the status line, where no preset places a control. It stays this narrow because the
+        // Claw preset has buttons on both sides of it on 16:9 screens, so the sliders are stacked.
+        private void BuildSlidersCard(RectTransform chrome)
         {
             Vector2 topCenter = new Vector2(0.5f, 1f);
-            const float statusHeight = 60f;
-            RectTransform card = MobileUiFactory.CreateRect("SizeCard", chrome, topCenter, topCenter, topCenter,
-                new Vector2(0f, -(ToolbarHeight + statusHeight + ToolbarGap * 2f)), new Vector2(604f, ToolbarHeight));
+            float rowHeight = theme.minTouchTarget.y;
+            RectTransform card = MobileUiFactory.CreateRect("SlidersCard", chrome, topCenter, topCenter, topCenter,
+                new Vector2(0f, -(ToolbarHeight + StatusHeight + ToolbarGap * 2f)), new Vector2(CardWidth, rowHeight * 2f + ToolbarGap * 3f));
             MobileUiFactory.AddImage(card, theme.roundedPanelSprite, theme.panel, sliced: true, raycastTarget: true);
 
+            RectTransform sizeRow = BuildCardRow(card, "SizeRow", ToolbarGap);
             float x = 20f;
-            AddBarButton(card, "Smaller", "-", 120f, theme.panelLight, theme.text, () => StepScale(-1), ref x);
-            BuildSizeSlider(NextInBar(card, "Size", 300f, ref x));
-            AddBarButton(card, "Bigger", "+", 120f, theme.panelLight, theme.text, () => StepScale(1), ref x);
+            AddBarButton(sizeRow, "Smaller", "-", 120f, theme.panelLight, theme.text, () => StepScale(-1), ref x);
+            sizeSlider = BuildSlider(NextInBar(sizeRow, "Size", 300f, ref x),
+                MobileControlLayoutStore.MinScale, MobileControlLayoutStore.MaxScale, SetSelectedScale, out sizeValueText);
+            AddBarButton(sizeRow, "Bigger", "+", 120f, theme.panelLight, theme.text, () => StepScale(1), ref x);
+
+            RectTransform opacityRow = BuildCardRow(card, "OpacityRow", rowHeight + ToolbarGap * 2f);
+            x = 20f;
+            opacitySlider = BuildSlider(NextInBar(opacityRow, "Opacity", CardWidth - 40f, ref x),
+                MobileControlLayoutStore.MinOpacity, MobileControlLayoutStore.MaxOpacity, SetOpacity, out opacityValueText);
+        }
+
+        private RectTransform BuildCardRow(RectTransform card, string objectName, float top)
+        {
+            return MobileUiFactory.CreateRect(objectName, card, new Vector2(0f, 1f), Vector2.one, new Vector2(0.5f, 1f),
+                new Vector2(0f, -top), new Vector2(0f, theme.minTouchTarget.y));
         }
 
         private void AddPresetButton(RectTransform bar, string id, string label, float width, ref float x)
@@ -585,7 +648,7 @@ namespace FlagBandits.UI
             saveButtonImage = save.image;
 
             RectTransform status = MobileUiFactory.CreateRect("Status", chrome, topCenter, topCenter, topCenter,
-                new Vector2(0f, -(ToolbarHeight + ToolbarGap)), new Vector2(604f, 60f));
+                new Vector2(0f, -(ToolbarHeight + ToolbarGap)), new Vector2(CardWidth, StatusHeight));
             MobileUiFactory.AddImage(status, theme.pillSprite, theme.bg, sliced: true, raycastTarget: false);
             statusText = MobileUiFactory.AddText(MobileUiFactory.CreateStretched("Text", status, 6f), theme, theme.minFontSize, theme.text, TextAlignmentOptions.Center, string.Empty);
             statusText.enableAutoSizing = true; // long warnings shrink instead of covering the controls
@@ -607,14 +670,15 @@ namespace FlagBandits.UI
             return MobileUiFactory.AddPillButton(NextInBar(bar, objectName, width, ref x), theme, label, background, textColor, onClick);
         }
 
-        private void BuildSizeSlider(RectTransform rt)
+        /// <summary>Builds a slider with its value text above the track.</summary>
+        private Slider BuildSlider(RectTransform rt, float min, float max, UnityAction<float> onChanged, out TMP_Text valueText)
         {
             // Invisible full-height image: the whole column is a touch target, not only the thin track.
             MobileUiFactory.AddImage(rt, null, Color.clear, sliced: false, raycastTarget: true);
 
             Vector2 mid = new Vector2(0.5f, 0.5f);
             RectTransform valueRt = MobileUiFactory.CreateRect("Value", rt, new Vector2(0f, 0.62f), Vector2.one, mid, Vector2.zero, Vector2.zero);
-            sizeValueText = MobileUiFactory.AddText(valueRt, theme, theme.minFontSize, theme.text, TextAlignmentOptions.Center, string.Empty);
+            valueText = MobileUiFactory.AddText(valueRt, theme, theme.minFontSize, theme.text, TextAlignmentOptions.Center, string.Empty);
 
             RectTransform track = MobileUiFactory.CreateRect("Track", rt, new Vector2(0f, 0.34f), new Vector2(1f, 0.34f), mid, Vector2.zero, new Vector2(0f, 20f));
             MobileUiFactory.AddImage(track, theme.pillSprite, theme.bg, sliced: true, raycastTarget: false);
@@ -627,14 +691,14 @@ namespace FlagBandits.UI
             RectTransform knob = MobileUiFactory.CreateRect("Handle", handleArea, Vector2.zero, new Vector2(0f, 1f), mid, Vector2.zero, new Vector2(52f, 0f));
             Image knobImage = MobileUiFactory.AddImage(knob, theme.circleSprite, theme.text, sliced: false, raycastTarget: true);
 
-            sizeSlider = rt.gameObject.AddComponent<Slider>();
-            sizeSlider.fillRect = fill;
-            sizeSlider.handleRect = knob;
-            sizeSlider.targetGraphic = knobImage;
-            sizeSlider.minValue = MobileControlLayoutStore.MinScale;
-            sizeSlider.maxValue = MobileControlLayoutStore.MaxScale;
-            sizeSlider.SetValueWithoutNotify(1f);
-            sizeSlider.onValueChanged.AddListener(SetSelectedScale);
+            var slider = rt.gameObject.AddComponent<Slider>();
+            slider.fillRect = fill;
+            slider.handleRect = knob;
+            slider.targetGraphic = knobImage;
+            slider.minValue = min;
+            slider.maxValue = max;
+            slider.onValueChanged.AddListener(onChanged); // last, so building it does not count as an edit
+            return slider;
         }
 
         private void BuildHandle(EditableControl c)

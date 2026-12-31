@@ -7,7 +7,7 @@ using TMPro;
 namespace FlagBandits.UI
 {
     /// <summary>
-    /// Semi-transparent (60%) circular/pill touch action button that brightens (100%)
+    /// Semi-transparent (player-chosen opacity) circular/pill touch action button that brightens (100%)
     /// and scales down slightly on press. Tracks pointerId for reliable multi-touch holds.
     /// </summary>
     public class MobileActionButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
@@ -23,6 +23,9 @@ namespace FlagBandits.UI
         [SerializeField] private float restAlpha = 0.6f;
         [SerializeField] private float pressedAlpha = 1.0f;
         [SerializeField] private float disabledAlpha = 0.25f;
+
+        // Disabled buttons fade with the chosen opacity: 25% alpha at the default 60%.
+        private const float DisabledShare = 0.25f / MobileControlLayoutStore.DefaultOpacity;
 
         private int activePointerId = int.MinValue;
         private bool isInteractable = true;
@@ -62,6 +65,15 @@ namespace FlagBandits.UI
             Vector2 minTarget = MobileUiFactory.ResolveTheme(theme).minTouchTarget / baseScale;
             Vector2 grow = Vector2.Max(Vector2.zero, minTarget - backgroundImage.rectTransform.rect.size) * 0.5f;
             backgroundImage.raycastPadding = new Vector4(-grow.x, -grow.y, -grow.x, -grow.y);
+        }
+
+        /// <summary>Sets how visible the button is at rest. Pressed stays fully visible.</summary>
+        public void SetOpacity(float opacity)
+        {
+            restAlpha = opacity;
+            disabledAlpha = opacity * DisabledShare;
+            if (canvasGroup == null) canvasGroup = GetComponent<CanvasGroup>(); // may run before Awake
+            ApplyVisualState();
         }
 
         /// <summary>Lets go of the button as if the finger had lifted.</summary>

@@ -5,12 +5,39 @@ using FlagBandits.UI;
 namespace FlagBandits.Player
 {
     /// <summary>
-    /// Feel values for touch controls: fire button drag and aim assist.
+    /// Feel values for touch controls: move stick sprint, fire and grenade drag, hints and aim assist.
     /// Referenced from PlayerSettings.mobileControls; code defaults apply when no asset is assigned.
     /// </summary>
     [CreateAssetMenu(fileName = "MobileControlsSettings", menuName = "Flag Bandits/Mobile Controls Settings")]
     public class MobileControlsSettings : ScriptableObject
     {
+        [Header("Move Stick")]
+        [Tooltip("Pushing the stick at least this far starts a sprint (1 = the rim)")]
+        [Range(0f, 1f)] public float sprintStartDeflection = 0.8f;
+
+        [Tooltip("The sprint ends when the stick comes back below this. Keep it under the start value")]
+        [Range(0f, 1f)] public float sprintStopDeflection = 0.7f;
+
+        [Tooltip("Opacity of the resting stick compared to the other controls")]
+        [Range(0f, 1f)] public float moveStickRestShare = 0.4f;
+
+        [Header("Grenade Button")]
+        [Tooltip("Letting go sooner than this (seconds) is a quick throw. Holding longer shows the arc")]
+        [Min(0f)] public float grenadeTapTime = 0.18f;
+
+        [Tooltip("Dragging farther than this (reference px) also shows the arc")]
+        [Min(0f)] public float grenadeTapDistance = 20f;
+
+        [Tooltip("Distance (reference px) from the grenade button to its cancel button")]
+        [Min(0f)] public float grenadeCancelOffset = 170f;
+
+        [Tooltip("Size (reference px) of the cancel button")]
+        [Min(120f)] public float grenadeCancelSize = 120f;
+
+        [Header("First Match Hints")]
+        [Tooltip("The hints can appear until this many matches are completed")]
+        [Min(0)] public int hintMatches = 2;
+
         [Header("Fire Button Drag")]
         [Tooltip("Camera movement of a fire button drag compared to a normal look swipe. 1 = identical")]
         [Min(0f)] public float fireDragMultiplier = 1f;

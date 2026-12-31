@@ -325,7 +325,8 @@ namespace FlagBandits.Player
             }
 
             bool isSprinting = ((sprintAction != null && sprintAction.IsPressed())
-                || (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed)))
+                || (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed))
+                || FlagBandits.UI.MobileInputState.SprintHeld)
                 && !isCarryingFlag;
             float targetSpeed = isSprinting ? settings.sprintSpeed : settings.walkSpeed;
 

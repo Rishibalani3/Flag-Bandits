@@ -12,6 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4cd6473fa94c06243b44d2aaa1000c33, type: 3}
   m_Name: MobileControlsSettings
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Player.MobileControlsSettings
+  sprintStartDeflection: 0.8
+  sprintStopDeflection: 0.7
+  moveStickRestShare: 0.4
+  grenadeTapTime: 0.18
+  grenadeTapDistance: 20
+  grenadeCancelOffset: 170
+  grenadeCancelSize: 120
+  hintMatches: 2
   fireDragMultiplier: 1
   aimAssistEnabled: 1
   aimAssistPullSpeed: 6

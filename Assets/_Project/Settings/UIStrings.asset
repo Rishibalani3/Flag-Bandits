@@ -76,6 +76,12 @@ MonoBehaviour:
   audioTab: Audio
   graphicsTab: Graphics
   accountTab: Account
+  fireHint: 'Hold FIRE and drag
+
+    to aim + shoot'
+  sprintHint: 'Push to the edge
+
+    to sprint'
   loadingTips:
   - "Flag carriers are slow \u2014 escort them!"
   - You can only use your pistol while carrying the enemy flag.

@@ -31,6 +31,8 @@ namespace FlagBandits.UI
             Application.isMobilePlatform || ForceShowForTesting || TouchInputDetected;
 
         public static Vector2 MoveVector => moveVector;
+        /// <summary>The move stick is pushed far enough to sprint.</summary>
+        public static bool SprintHeld { get; private set; }
         public static bool IsFirePressed => isFirePressed;
         public static bool IsGrenadeHeld => isGrenadeHeld;
         public static bool IsGrenadeAiming => isGrenadeAiming;
@@ -52,6 +54,11 @@ namespace FlagBandits.UI
         public static void SetMoveVector(Vector2 value)
         {
             moveVector = Vector2.ClampMagnitude(value, 1f);
+        }
+
+        public static void SetSprintHeld(bool held)
+        {
+            SprintHeld = held;
         }
 
         public static void AddLookDelta(Vector2 delta)
@@ -133,6 +140,14 @@ namespace FlagBandits.UI
             isGrenadeAiming = held && aiming;
         }
 
+        /// <summary>Puts the grenade away without throwing it.</summary>
+        public static void CancelGrenade()
+        {
+            isGrenadeHeld = false;
+            isGrenadeAiming = false;
+            grenadeJustReleased = false;
+        }
+
         public static bool ConsumeGrenadeReleased()
         {
             if (!grenadeJustReleased) return false;
@@ -143,6 +158,7 @@ namespace FlagBandits.UI
         public static void ResetAll()
         {
             moveVector = Vector2.zero;
+            SprintHeld = false;
             pendingLookDelta = Vector2.zero;
             isFirePressed = false;
             fireJustPressed = false;

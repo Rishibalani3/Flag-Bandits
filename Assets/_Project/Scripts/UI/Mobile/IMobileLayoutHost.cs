@@ -16,6 +16,9 @@ namespace FlagBandits.UI
         /// <summary>Shows every control at full strength above the editor backdrop, or returns to normal.</summary>
         void SetLayoutEditPreview(bool active);
 
+        /// <summary>Shows every control at this opacity without saving it. Only used while editing.</summary>
+        void PreviewOpacity(float opacity);
+
         void ApplySavedLayout();
     }
 }

@@ -9,8 +9,8 @@ namespace FlagBandits.UI
 {
     /// <summary>
     /// Root controller for Phase 8b Step 3 Mobile Touch Controls:
-    /// floating left-half joystick, right-half look drag, Fire (hold), Jump, Reload,
-    /// Grenade (tap = throw, hold = show arc), and contextual action button.
+    /// floating left-half joystick, right-half look drag, Fire (hold), Jump, Swap,
+    /// Grenade (see GrenadeAimStickUI), and contextual action button.
     /// Hidden automatically on non-touch desktop unless forceShowInEditor is enabled.
     /// </summary>
     public class MobileControlsUI : MonoBehaviour, IMobileLayoutHost
@@ -30,13 +30,13 @@ namespace FlagBandits.UI
         [SerializeField] private MobileActionButton grenadeButton;
         [SerializeField] private MobileActionButton contextButton;
 
-        [Header("Grenade Hold Tuning")]
-        [SerializeField] private float grenadeHoldArcDelay = 0.16f;
-
         public static MobileControlsUI Instance { get; private set; }
 
-        private bool grenadeButtonDown;
-        private float grenadeHoldElapsed;
+        private FireAimJoystickUI fireAim;
+        private GrenadeAimStickUI grenadeAim;
+        private TouchHintsUI hints;
+        private bool hintsCreated;
+        private int shownGrenadeCount = -1;
         private bool wasControlsVisible;
         private bool layoutEditPreview;
         private bool layoutDirty;
@@ -45,7 +45,7 @@ namespace FlagBandits.UI
 
         private MobileLayoutEditorUI layoutEditor;
         private Vector2 moveZoneMin, moveZoneMax, lookZoneMin, lookZoneMax;
-        private readonly List<(CanvasGroup group, float alpha)> editedAlphas = new List<(CanvasGroup, float)>();
+        private readonly Dictionary<string, RectTransform> targets = new Dictionary<string, RectTransform>();
         private Canvas editLayer;
 
         public bool IsLiveMatch => true;
@@ -56,7 +56,14 @@ namespace FlagBandits.UI
             if (fireButton != null) fireButton.ShowIconOnly();
             if (jumpButton != null) jumpButton.ShowIconOnly();
             if (reloadButton != null) reloadButton.SetLabel("SWAP");
-            EnsureAimFireJoystick();
+            fireAim = AddDragAim<FireAimJoystickUI>(fireButton);
+            grenadeAim = AddDragAim<GrenadeAimStickUI>(grenadeButton);
+            for (int i = 0; i < MobileControlCatalog.All.Count; i++)
+            {
+                string id = MobileControlCatalog.All[i].Id;
+                RectTransform target = GetTarget(id);
+                if (target != null) targets[id] = target;
+            }
             EnsureLayoutEditor();
             ApplySavedLayout();
         }
@@ -72,13 +79,29 @@ namespace FlagBandits.UI
             layoutDirty = true;
         }
 
-        private void EnsureAimFireJoystick()
+        // The phone was locked, a call came in or the notification shade was pulled: the finger's release never
+        // arrives, so let go of everything. Update shows the controls again.
+        private void OnApplicationPause(bool paused)
         {
-            if (fireButton == null) return;
-            if (fireButton.GetComponent<FireAimJoystickUI>() == null)
-            {
-                fireButton.gameObject.AddComponent<FireAimJoystickUI>();
-            }
+            if (paused) ReleaseAllTouches();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) ReleaseAllTouches();
+        }
+
+        private void ReleaseAllTouches()
+        {
+            if (layoutEditPreview || controlsRoot == null || !controlsRoot.activeSelf) return;
+            controlsRoot.SetActive(false);
+            MobileInputState.ResetAll();
+        }
+
+        private static T AddDragAim<T>(MobileActionButton button) where T : Component
+        {
+            if (button == null) return null;
+            return button.TryGetComponent(out T existing) ? existing : button.gameObject.AddComponent<T>();
         }
 
         private RectTransform GetTarget(string id)
@@ -133,13 +156,16 @@ namespace FlagBandits.UI
             if (active == layoutEditPreview) return;
             layoutEditPreview = active;
 
-            var aimStick = fireButton != null ? fireButton.GetComponent<FireAimJoystickUI>() : null;
+            // Disabling these also drops a held trigger or grenade.
+            if (fireAim != null) fireAim.enabled = !active;
+            if (grenadeAim != null) grenadeAim.enabled = !active;
+            if (hints != null) hints.gameObject.SetActive(!active);
+
             if (active)
             {
                 matchEndedAtEditStart = IsMatchEnded();
                 controlsRoot.SetActive(true);
                 if (moveJoystick != null) moveJoystick.CancelTouch();
-                if (aimStick != null) aimStick.enabled = false; // drops a held trigger
 
                 ShowForEditing(fireButton);
                 ShowForEditing(jumpButton);
@@ -147,10 +173,7 @@ namespace FlagBandits.UI
                 ShowForEditing(grenadeButton);
                 ShowForEditing(contextButton);
                 if (contextButton != null) contextButton.SetLabel("ACTION");
-                if (moveJoystick != null) ShowAtFullAlpha(moveJoystick.JoystickBase);
-
-                grenadeButtonDown = false;
-                grenadeHoldElapsed = 0f;
+                PreviewOpacity(MobileControlLayoutStore.Opacity);
 
                 // Lift the real controls above the dimmed HUD. Without a raycaster they take no touches.
                 editLayer = MobileUiFactory.AddLayer(controlsRoot, MobileLayoutEditorUI.ControlsOrder, receivesTouches: false);
@@ -159,13 +182,7 @@ namespace FlagBandits.UI
             {
                 if (editLayer != null) Destroy(editLayer);
                 editLayer = null;
-
-                for (int i = 0; i < editedAlphas.Count; i++)
-                {
-                    if (editedAlphas[i].group != null) editedAlphas[i].group.alpha = editedAlphas[i].alpha;
-                }
-                editedAlphas.Clear();
-                if (aimStick != null) aimStick.enabled = true;
+                ApplySavedOpacity();
             }
         }
 
@@ -174,14 +191,26 @@ namespace FlagBandits.UI
             if (button == null) return;
             button.gameObject.SetActive(true);
             button.CancelPress();
-            ShowAtFullAlpha(button);
         }
 
-        private void ShowAtFullAlpha(Component control)
+        /// <summary>Shows every control at one opacity while editing, even those that are locked right now.</summary>
+        public void PreviewOpacity(float opacity)
         {
-            if (control == null || !control.TryGetComponent(out CanvasGroup group)) return;
-            editedAlphas.Add((group, group.alpha));
-            group.alpha = 1f;
+            foreach (RectTransform target in targets.Values)
+            {
+                if (target.TryGetComponent(out CanvasGroup group)) group.alpha = opacity;
+            }
+        }
+
+        private void ApplySavedOpacity()
+        {
+            float opacity = MobileControlLayoutStore.Opacity;
+            foreach (RectTransform target in targets.Values)
+            {
+                if (target.TryGetComponent(out MobileActionButton button)) button.SetOpacity(opacity);
+            }
+            if (fireAim != null) fireAim.RefreshOpacity(); // the fire button's look belongs to its drag script
+            if (moveJoystick != null) moveJoystick.RefreshOpacity();
         }
 
         public void ApplySavedLayout()
@@ -191,6 +220,8 @@ namespace FlagBandits.UI
                 MobileControlSpec spec = MobileControlCatalog.All[i];
                 PlaceControl(spec.Id, MobileControlLayoutStore.GetOrDefault(spec));
             }
+            ApplySavedOpacity();
+            if (hints != null) hints.Reposition(targets);
         }
 
         public void PlaceControl(string id, MobileControlPlacement placement)
@@ -245,12 +276,6 @@ namespace FlagBandits.UI
             MobileControlLayoutStore.OnLayoutChanged += ApplySavedLayout;
             ApplySavedLayout();
 
-            bool fireOwnedByAimStick = fireButton != null && fireButton.GetComponent<FireAimJoystickUI>() != null;
-            if (fireButton != null && !fireOwnedByAimStick)
-            {
-                fireButton.OnPressedDown += HandleFireDown;
-                fireButton.OnReleased += HandleFireUp;
-            }
             if (jumpButton != null)
             {
                 jumpButton.OnPressedDown += HandleJumpDown;
@@ -258,11 +283,6 @@ namespace FlagBandits.UI
             if (reloadButton != null)
             {
                 reloadButton.OnPressedDown += HandleReloadDown;
-            }
-            if (grenadeButton != null)
-            {
-                grenadeButton.OnPressedDown += HandleGrenadeDown;
-                grenadeButton.OnReleased += HandleGrenadeUp;
             }
             if (contextButton != null)
             {
@@ -273,11 +293,6 @@ namespace FlagBandits.UI
         private void OnDisable()
         {
             MobileControlLayoutStore.OnLayoutChanged -= ApplySavedLayout;
-            if (fireButton != null)
-            {
-                fireButton.OnPressedDown -= HandleFireDown;
-                fireButton.OnReleased -= HandleFireUp;
-            }
             if (jumpButton != null)
             {
                 jumpButton.OnPressedDown -= HandleJumpDown;
@@ -286,18 +301,11 @@ namespace FlagBandits.UI
             {
                 reloadButton.OnPressedDown -= HandleReloadDown;
             }
-            if (grenadeButton != null)
-            {
-                grenadeButton.OnPressedDown -= HandleGrenadeDown;
-                grenadeButton.OnReleased -= HandleGrenadeUp;
-            }
             if (contextButton != null)
             {
                 contextButton.OnPressedDown -= HandleContextDown;
             }
 
-            grenadeButtonDown = false;
-            grenadeHoldElapsed = 0f;
             MobileInputState.ResetAll();
         }
 
@@ -344,13 +352,12 @@ namespace FlagBandits.UI
                 if (wasControlsVisible)
                 {
                     wasControlsVisible = false;
-                    grenadeButtonDown = false;
-                    grenadeHoldElapsed = 0f;
                     MobileInputState.ResetAll();
                 }
                 return;
             }
             wasControlsVisible = true;
+            CreateHintsOnce();
 
             var movement = localPlayer.GetComponent<PlayerMovement>();
             bool operatingMortar = movement != null && movement.IsOperatingMortar;
@@ -377,17 +384,14 @@ namespace FlagBandits.UI
                     && !loadout.IsCarryingFlag
                     && !climbingLadder;
                 grenadeButton.SetInteractable(canThrow);
-                if (loadout != null)
+                if (loadout != null && loadout.GrenadeCount != shownGrenadeCount)
                 {
-                    grenadeButton.SetLabel(loadout.GrenadeCount > 0 ? $"{loadout.GrenadeCount}" : "0");
+                    shownGrenadeCount = loadout.GrenadeCount;
+                    grenadeButton.SetLabel(shownGrenadeCount.ToString());
                 }
             }
 
-            if (grenadeButtonDown)
-            {
-                grenadeHoldElapsed += Time.unscaledDeltaTime;
-                MobileInputState.SetGrenadeState(true, grenadeHoldElapsed >= grenadeHoldArcDelay);
-            }
+            if (hints != null && hints.gameObject.activeSelf == operatingMortar) hints.gameObject.SetActive(!operatingMortar);
 
             UpdateContextButton(operatingMortar);
         }
@@ -396,61 +400,29 @@ namespace FlagBandits.UI
         {
             if (contextButton == null) return;
 
-            string rawPrompt = HudEvents.GetTopPrompt();
-            bool hasAction = operatingMortar || (!string.IsNullOrEmpty(rawPrompt) && IsActionablePrompt(rawPrompt));
+            // Prompts that are only information (door locked, mortar in use) have no label, so no button.
+            HudEvents.GetTopPrompt(out string label);
+            if (operatingMortar) label = "EXIT";
+            bool hasAction = !string.IsNullOrEmpty(label);
 
             if (contextButton.gameObject.activeSelf != hasAction)
             {
                 contextButton.gameObject.SetActive(hasAction);
             }
-
-            if (hasAction)
-            {
-                contextButton.SetLabel(ShortenContextLabel(rawPrompt, operatingMortar));
-            }
+            if (hasAction) contextButton.SetLabel(label);
         }
 
-        private static bool IsActionablePrompt(string prompt)
+        // Not in Awake: the tuning asset and the safe area are only ready once the player has spawned.
+        private void CreateHintsOnce()
         {
-            string upper = prompt.ToUpperInvariant();
-            if (upper.Contains("[E]")) return true;
-            if (upper.Contains("EXIT")) return true;
-            if (upper.Contains("LOCK DOOR")) return true;
-            if (upper.Contains("MORTAR") && !upper.Contains("IN USE") && !upper.Contains("DROP FLAG")) return true;
-            return false;
+            if (hintsCreated) return;
+            hintsCreated = true;
+            hints = TouchHintsUI.Create(controlsRoot.transform, transform as RectTransform);
+            if (hints != null) hints.Reposition(targets);
         }
 
-        private static string ShortenContextLabel(string prompt, bool operatingMortar)
-        {
-            if (operatingMortar) return "EXIT";
-            if (string.IsNullOrEmpty(prompt)) return "USE";
-
-            string upper = prompt.ToUpperInvariant();
-            if (upper.Contains("LOCK DOOR")) return "LOCK DOOR";
-            if (upper.Contains("MAN MORTAR")) return "USE MORTAR";
-            if (upper.Contains("PICK UP")) return "PICK UP";
-            if (upper.Contains("CLIMB")) return "CLIMB";
-            return prompt.Replace("[E]", string.Empty).Trim();
-        }
-
-        private static void HandleFireDown() => MobileInputState.SetFirePressed(true);
-        private static void HandleFireUp() => MobileInputState.SetFirePressed(false);
         private static void HandleJumpDown() => MobileInputState.TriggerJumpPressed();
         private static void HandleReloadDown() => MobileInputState.TriggerReloadPressed();
         private static void HandleContextDown() => MobileInputState.TriggerContextPressed();
-
-        private void HandleGrenadeDown()
-        {
-            grenadeButtonDown = true;
-            grenadeHoldElapsed = 0f;
-            MobileInputState.SetGrenadeState(true, false);
-        }
-
-        private void HandleGrenadeUp()
-        {
-            grenadeButtonDown = false;
-            grenadeHoldElapsed = 0f;
-            MobileInputState.SetGrenadeState(false, false);
-        }
     }
 }
