@@ -156,7 +156,7 @@ namespace FlagBandits.Bots
             foreach (var pickup in NetworkPickup.ActivePickups)
             {
                 if (!loadout.NeedsWeapon(settings)) return;
-                if (BotPickupFinder.IsAvailable(pickup) && pickup.TryTakeForBot(player)) loadout.Grant(pickup.Kind);
+                if (BotPickupFinder.IsAvailable(pickup) && pickup.TryTakeForBot(player)) loadout.Grant(pickup.Kind, pickup.DroppedAmmo);
             }
         }
 
@@ -165,6 +165,10 @@ namespace FlagBandits.Bots
             if (!RespawnTimer.IsRunning)
             {
                 StandDown();
+                if (loadout.TryGetDroppable(out PickupType kind, out int ammo))
+                {
+                    WeaponDrops.SpawnFromMaster(Runner, kind, ammo, transform.position);
+                }
                 MovedToSpawn = false;
                 RespawnTimer = TickTimer.CreateFromSeconds(Runner, health.RespawnDelay);
                 return;

@@ -104,6 +104,8 @@ namespace FlagBandits.Network
                 Debug.Log($"[NetworkBootstrap] Joined '{sessionName}' (Region: {regionInfo}) as {runner.LocalPlayer} (MasterClient: {runner.IsSharedModeMasterClient})");
             }
 
+            WeaponDrops.SetPrefab(pickupPrefab);
+
             if (runner.IsSharedModeMasterClient)
             {
                 await EnsureMatchManagerSpawned();

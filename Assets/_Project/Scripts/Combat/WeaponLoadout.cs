@@ -155,11 +155,12 @@ namespace FlagBandits.Combat
             return true;
         }
 
-        public bool GrantWeapon(WeaponSettings newWeapon)
+        /// <summary>Adds a gun. ammo = what is left in a dropped gun, or 0 for a fresh one.</summary>
+        public bool GrantWeapon(WeaponSettings newWeapon, int ammo = 0)
         {
             if (!CanEquipWeapon(newWeapon)) return false;
 
-            int grantAmount = newWeapon.startingAmmo > 0 ? newWeapon.startingAmmo : newWeapon.maxAmmo;
+            int grantAmount = ammo > 0 ? ammo : newWeapon.startingAmmo > 0 ? newWeapon.startingAmmo : newWeapon.maxAmmo;
             if (specialSettings == newWeapon)
             {
                 int cap = newWeapon.maxAmmo > 0 ? newWeapon.maxAmmo : int.MaxValue;
@@ -273,6 +274,20 @@ namespace FlagBandits.Combat
             return grenadeCount < MaxGrenades;
         }
 
+        /// <summary>True when picking this gun up would replace a different one that still has ammo.</summary>
+        public bool HoldsOtherWeapon(PickupType type)
+        {
+            return TryGetDroppable(out PickupType held, out _) && held != type;
+        }
+
+        /// <summary>The rifle or shotgun this player would leave behind now, and its ammo.</summary>
+        public bool TryGetDroppable(out PickupType type, out int ammo)
+        {
+            type = specialSettings == shotgunSettings ? PickupType.Shotgun : PickupType.Rifle;
+            ammo = specialAmmo;
+            return specialSettings != null && specialAmmo > 0;
+        }
+
         public bool CanAcceptPickup(PickupType type)
         {
             switch (type)
@@ -288,17 +303,17 @@ namespace FlagBandits.Combat
             }
         }
 
-        public bool GrantPickup(PickupType type)
+        public bool GrantPickup(PickupType type, int droppedAmmo = 0)
         {
             switch (type)
             {
                 case PickupType.Rifle:
-                    if (!GrantWeapon(rifleSettings)) return false;
+                    if (!GrantWeapon(rifleSettings, droppedAmmo)) return false;
                     ShowPickupToast($"+ ASSAULT RIFLE ({specialAmmo}/{specialSettings.maxAmmo})");
                     return true;
 
                 case PickupType.Shotgun:
-                    if (!GrantWeapon(shotgunSettings)) return false;
+                    if (!GrantWeapon(shotgunSettings, droppedAmmo)) return false;
                     ShowPickupToast($"+ COMBAT SHOTGUN ({specialAmmo}/{specialSettings.maxAmmo})");
                     return true;
 

@@ -497,10 +497,18 @@ namespace FlagBandits.Network
             if (playerShooter != null) playerShooter.enabled = false;
             if (weaponLoadout != null)
             {
+                if (weaponLoadout.TryGetDroppable(out PickupType kind, out int ammo)) RPC_DropWeapon(kind, ammo, deathPos);
                 weaponLoadout.SetCarryingFlag(false);
                 weaponLoadout.enabled = false;
             }
             if (playerInput != null) playerInput.enabled = false;
+        }
+
+        // Goes to everyone, because only the Master Client may spawn pickups and it can be any of them.
+        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+        private void RPC_DropWeapon(PickupType kind, int ammo, Vector3 position)
+        {
+            WeaponDrops.SpawnFromMaster(Runner, kind, ammo, position);
         }
 
         private void TeleportToSpawnWhileDead()

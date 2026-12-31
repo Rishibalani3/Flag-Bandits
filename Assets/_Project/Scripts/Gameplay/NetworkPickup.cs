@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using Fusion;
 using FlagBandits.Combat;
 using FlagBandits.Network;
@@ -25,6 +26,15 @@ namespace FlagBandits.Gameplay
         [Networked] public NetworkBool IsAvailable { get; set; }
         [Networked] public TickTimer RespawnTimer { get; set; }
         [Networked] public Vector3 AnchorPosition { get; set; }
+        /// <summary>Ammo left in a gun dropped by a dead player. 0 = a normal pickup on a map pad.</summary>
+        [Networked] public int DroppedAmmo { get; set; }
+
+        // A taken drop stays hidden for a moment, so the message to the winner still arrives.
+        private const float TakenDropSeconds = 1f;
+        private const int BlinksPerSecond = 6;
+
+        public bool IsDropped => DroppedAmmo > 0;
+        public PickupSettings Settings => settings;
 
         private Transform visualRoot;
         private Material indicatorMat;
@@ -34,6 +44,8 @@ namespace FlagBandits.Gameplay
         private float nextRequestTime;
         private bool isLocalPromptActive;
         private string localPromptText;
+        private string localTouchLabel;
+        private GameObject padRing;
 
         private float RespawnSeconds => settings != null && settings.respawnSeconds > 0f ? settings.respawnSeconds : 20f;
         private float PickupRadius => settings != null && settings.pickupRadius > 0f ? settings.pickupRadius : 1.35f;
@@ -50,6 +62,20 @@ namespace FlagBandits.Gameplay
             AnchorPosition = anchorPosition;
             IsAvailable = true;
             RespawnTimer = TickTimer.None;
+        }
+
+        /// <summary>Called by the Master Client while spawning a dead player's gun.</summary>
+        public void InitializeDropped(NetworkRunner runner, PickupType type, Vector3 groundPosition, int ammo)
+        {
+            InitializeFromMaster(type, groundPosition);
+            DroppedAmmo = ammo;
+            RespawnTimer = TickTimer.CreateFromSeconds(runner, settings.droppedLifetimeSeconds);
+        }
+
+        /// <summary>Seconds left on the timer: until a pad refills, or until a dropped gun disappears.</summary>
+        public float GetRemainingTime()
+        {
+            return RespawnTimer.RemainingTime(Runner) ?? 0f;
         }
 
         public void SetSettings(PickupSettings pickupSettings, WeaponSettings rifle, WeaponSettings shotgun, GrenadeSettings grenade)
@@ -120,12 +146,19 @@ namespace FlagBandits.Gameplay
                 {
                     lastHandledMatchRound = match.MatchRound;
                     ResetForNewRound();
+                    return;
                 }
 
                 if (match.State == MatchState.Ended)
                 {
                     return;
                 }
+            }
+
+            if (IsDropped)
+            {
+                if (RespawnTimer.Expired(Runner)) Runner.Despawn(Object);
+                return;
             }
 
             if (!IsAvailable && RespawnTimer.Expired(Runner))
@@ -144,7 +177,7 @@ namespace FlagBandits.Gameplay
 
             UpdateVisualState();
             CheckLocalPlayerProximity();
-            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 10); // no touch button: pickups are automatic
+            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 10, localTouchLabel); // only swapping needs a touch button
         }
 
         public float GetRemainingRespawnTime()
@@ -159,6 +192,11 @@ namespace FlagBandits.Gameplay
         private void ResetForNewRound()
         {
             if (!HasStateAuthority) return;
+            if (IsDropped)
+            {
+                Runner.Despawn(Object);
+                return;
+            }
             IsAvailable = true;
             RespawnTimer = TickTimer.None;
         }
@@ -167,6 +205,7 @@ namespace FlagBandits.Gameplay
         {
             isLocalPromptActive = false;
             localPromptText = null;
+            localTouchLabel = null;
 
             if (Runner == null || !Runner.IsRunning) return;
             if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.State == MatchState.Ended) return;
@@ -190,6 +229,14 @@ namespace FlagBandits.Gameplay
 
             if (IsAvailable)
             {
+                if (IsDropped && loadout.HoldsOtherWeapon(Kind))
+                {
+                    isLocalPromptActive = true;
+                    localPromptText = $"[E] SWAP FOR {GetDisplayLabel(Kind)} ({DroppedAmmo})";
+                    localTouchLabel = "Swap gun";
+                    if (!IsInteractPressed()) return;
+                }
+
                 if (loadout.CanAcceptPickup(Kind))
                 {
                     if (Time.time >= nextRequestTime)
@@ -204,7 +251,7 @@ namespace FlagBandits.Gameplay
                     localPromptText = $"{GetDisplayLabel(Kind)} FULL";
                 }
             }
-            else
+            else if (!IsDropped)
             {
                 float remaining = GetRemainingRespawnTime();
                 isLocalPromptActive = true;
@@ -212,11 +259,17 @@ namespace FlagBandits.Gameplay
             }
         }
 
+        private static bool IsInteractPressed()
+        {
+            return (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+                || FlagBandits.UI.MobileInputState.ConsumeContextPressed();
+        }
+
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
         private void RPC_RequestPickup(PlayerRef requester)
         {
             if (!NetworkPlayer.TryGetPlayer(requester, out var player)) return;
-            if (TryTake(player, PickupRadius + ServerRangeTolerance, MaxHeightDiff + 1.0f)) RPC_GrantPickup(requester, Kind);
+            if (TryTake(player, PickupRadius + ServerRangeTolerance, MaxHeightDiff + 1.0f)) RPC_GrantPickup(requester, Kind, DroppedAmmo);
         }
 
         /// <summary>
@@ -241,18 +294,18 @@ namespace FlagBandits.Gameplay
             if (horizDist > maxDistance || heightDiff > maxHeightDiff) return false;
 
             IsAvailable = false;
-            RespawnTimer = TickTimer.CreateFromSeconds(Runner, RespawnSeconds);
+            RespawnTimer = TickTimer.CreateFromSeconds(Runner, IsDropped ? TakenDropSeconds : RespawnSeconds);
             return true;
         }
 
         [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
-        private void RPC_GrantPickup(PlayerRef winner, PickupType grantedKind)
+        private void RPC_GrantPickup(PlayerRef winner, PickupType grantedKind, int droppedAmmo)
         {
             if (Runner == null || Runner.LocalPlayer != winner) return;
             if (!NetworkPlayer.TryGetPlayer(winner, out var localPlayer) || localPlayer == null) return;
 
             var loadout = localPlayer.GetComponent<WeaponLoadout>();
-            loadout?.GrantPickup(grantedKind);
+            loadout?.GrantPickup(grantedKind, droppedAmmo);
         }
 
         private void UpdateVisualState()
@@ -262,11 +315,13 @@ namespace FlagBandits.Gameplay
 
             if (visualRoot != null)
             {
-                visualRoot.gameObject.SetActive(IsAvailable);
+                bool isShown = IsAvailable && !IsBlinkedOff();
+                visualRoot.gameObject.SetActive(isShown);
+                if (padRing != null) padRing.SetActive(isShown || !IsDropped);
                 if (IsAvailable)
                 {
                     float bob = Mathf.Sin(Time.time * BobSpeed) * BobAmplitude;
-                    visualRoot.localPosition = new Vector3(0f, HoverHeight + bob, 0f);
+                    visualRoot.localPosition = new Vector3(0f, (IsDropped ? settings.droppedHoverHeight : HoverHeight) + bob, 0f);
                     visualRoot.Rotate(Vector3.up, RotateSpeed * Time.deltaTime, Space.World);
                 }
             }
@@ -277,6 +332,13 @@ namespace FlagBandits.Gameplay
                 if (indicatorMat.HasProperty("_BaseColor")) indicatorMat.SetColor("_BaseColor", col);
                 else indicatorMat.color = col;
             }
+        }
+
+        private bool IsBlinkedOff()
+        {
+            return IsDropped
+                && GetRemainingTime() < settings.droppedBlinkSeconds
+                && Mathf.FloorToInt(Time.time * BlinksPerSecond) % 2 == 0;
         }
 
         private void EnsureVisualsBuilt()
@@ -314,6 +376,7 @@ namespace FlagBandits.Gameplay
             ring.transform.localScale = new Vector3(1.05f, 0.02f, 1.05f);
             var ringRend = ring.GetComponent<Renderer>();
             ringRend.sharedMaterial = indicatorMat;
+            padRing = ring;
 
             GameObject root = new GameObject("PickupVisual");
             root.transform.SetParent(transform, false);

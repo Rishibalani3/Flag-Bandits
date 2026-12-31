@@ -98,6 +98,7 @@
 - 2026-12-30: Room size: Quick Play 5v5, Private Rooms up to 8v8 chosen by the host (Rishi). A Private Room closes itself while it is full for the chosen size.
 - 2026-12-30: Launch money model accepted by Rishi: cosmetics at direct prices + opt-in rewarded ads, no paid currency; season pass only after soft launch. Decisions 3–13 in `docs/design/MONETIZATION_RESEARCH.md` are open.
 - 2026-12-30: Player score = 100 kill, +50 if the victim carried a flag, 50 taking the enemy flag from its base, 300 capture (`CTFSettings`).
+- 2027-01-01: A dead player's rifle or shotgun drops with the ammo that was left, on every map (Rishi). It stays 15 s. Picked up automatically with no big gun or the same one, otherwise E to swap. The pistol, knife and grenades don't drop.
 - 2026-12-31: Map 2 = Desert Rally, before Sky Islands. Section 16 of `MAP_DESERT_RALLY.md` answered (Rishi): foot rifle + shotgun pads, carrier may drive, crew dies with the buggy, empty buggies can be stolen, roadkill 160, all three hazards (magnet last), burning oil planned, hazard and explosive damage x1.6 for 160 HP, a third buggy per team in 8v8. The map stays out of all menus and phone builds until Rishi says so.
 - 2026-12-30: Results screen: PLAY AGAIN is now REMATCH in the same room (restart delay 5 -> 10 s). Bots react slower and aim worse in a player's first 2 matches when they are the only human.
 
@@ -109,6 +110,12 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2027-01-01 | Weapons dropped on death | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: a dead player's or bot's rifle or shotgun lies on the ground for 15 s with its ammo and blinks for the last 3 s. At most 10 at once, gone in a new round. Bots use them too. Numbers in `PickupSettings.asset` (`dropWeaponOnDeath` turns it off).
+- Tested in the editor on both maps: 8 rules, bots, a second connection, dying in a buggy, 6 bots fighting, 0 errors.
+- Files changed: new `WeaponDrops.cs`; `NetworkPickup`, `PickupSettings`, `WeaponLoadout`, `BotLoadout`, `NetworkBot`, `NetworkPlayer`, `NetworkBootstrap`
+- Bugs/Notes: New synced data, so every phone needs the same new APK. Not tested: phone (the touch button says "Swap gun"), a second real player dying.
 
 ### 2026-12-31 | Map 2 - Desert Rally step 3 (buggies) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done:
