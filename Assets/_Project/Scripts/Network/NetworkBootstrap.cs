@@ -5,6 +5,7 @@ using Fusion;
 using Fusion.Photon.Realtime;
 using FlagBandits.Gameplay;
 using FlagBandits.Bots;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Network
 {
@@ -21,6 +22,7 @@ namespace FlagBandits.Network
         [SerializeField] private NetworkObject pickupPrefab;
         [SerializeField] private NetworkObject doorPrefab;
         [SerializeField] private NetworkObject mortarPrefab;
+        [SerializeField] private NetworkObject buggyPrefab;
         [SerializeField] private NetworkObject botPrefab;
         [SerializeField] private BotSettings botSettings;
         [SerializeField] private Transform[] spawnPoints;
@@ -102,6 +104,8 @@ namespace FlagBandits.Network
                 Debug.Log($"[NetworkBootstrap] Joined '{sessionName}' (Region: {regionInfo}) as {runner.LocalPlayer} (MasterClient: {runner.IsSharedModeMasterClient})");
             }
 
+            WeaponDrops.SetPrefab(pickupPrefab);
+
             if (runner.IsSharedModeMasterClient)
             {
                 await EnsureMatchManagerSpawned();
@@ -109,6 +113,7 @@ namespace FlagBandits.Network
                 await EnsurePickupsSpawned();
                 await EnsureDoorsSpawned();
                 await EnsureMortarSpawned();
+                await EnsureBuggiesSpawned();
             }
 
             if (runner == null || !runner.IsRunning) return;
@@ -290,6 +295,32 @@ namespace FlagBandits.Network
                     mortar.InitializeFromMaster(basePos);
                 }
             });
+        }
+
+        private async Task EnsureBuggiesSpawned()
+        {
+            var bays = FindObjectsByType<VehicleBay>(FindObjectsSortMode.None);
+            if (bays.Length == 0) return;
+
+            if (buggyPrefab == null)
+            {
+                Debug.LogWarning("[NetworkBootstrap] VehicleBays found in scene, but buggyPrefab is not assigned.");
+                return;
+            }
+            if (NetworkBuggy.ActiveBuggies.Count > 0) return;
+
+            int teamSize = RoomLaunchContext.HasActiveSession ? RoomLaunchContext.ActiveConfig.TeamSize : 0;
+            bool isBigRoom = teamSize >= buggyPrefab.GetComponent<NetworkBuggy>().Settings.thirdBuggyMinTeamSize;
+            foreach (var bay in bays)
+            {
+                if (bay.OnlyForBigTeams && !isBigRoom) continue;
+                Vector3 position = bay.transform.position;
+                Quaternion rotation = bay.transform.rotation;
+                await runner.SpawnAsync(buggyPrefab, position, rotation, null, (r, obj) =>
+                {
+                    obj.GetComponent<NetworkBuggy>().InitializeFromMaster(position, rotation.eulerAngles.y);
+                });
+            }
         }
 
         private async Task SpawnLocalPlayer()

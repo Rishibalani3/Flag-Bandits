@@ -212,6 +212,9 @@ includes the 48 px edge padding.
 | Rest look | A ghost ring at home at 50% of the control opacity, so new players see where to put their thumb. |
 | Sprint look | The knob turns `accent` and a small `»` chevron appears in the move direction. |
 
+> **Built (2026-12-31):** floating stick with auto-sprint at 0.80 / 0.70. While sprinting the ring
+> turns `accent` and an arrow sits outside the knob. Not built: Fixed mode, base follows thumb, axis snap.
+
 - Every stick and the look zone set `eventData.useDragThreshold = false`
   in `OnInitializePotentialDrag`. Otherwise uGUI's 10 px drag threshold adds
   a dead start to every touch, which is a v1 bug.
@@ -339,6 +342,10 @@ through walls or at teammates. Settings: **Off / Light (default) / Strong**.
 | **Swap** | Tap = `WeaponLoadout.CycleWeapon(+1)` (pistol → special → knife, skipping empty). The icon shows the weapon you **will switch to**. Locked (lock icon, 25%) while carrying the flag. Dock cards stay tappable too. |
 | **Context** | A pill that appears only when there is an action. It pops in (`panelPop`, 0.2 s). The label comes from the prompt's `mobileLabel` (7.14): `PICK UP`, `LOCK DOOR`, `UNLOCK DOOR`, `USE MORTAR`, `EXIT` (`danger` fill). Prompts without a `mobileLabel` (e.g. "Climb ladder") show no button. |
 
+> **Built (2026-12-31):** the grenade drag is a plain look swipe, the same as the Fire button (7.4), with
+> no edge turn. The cancel button goes below the grenade button when there is no room above it.
+> Pickups are automatic, so they never show a Context button. `LOCK DOOR` shows only on an open door.
+
 #### 7.8 State rules
 | State | Move | Fire stick | Jump | Grenade | Swap | Context |
 |---|---|---|---|---|---|---|
@@ -369,6 +376,9 @@ notification shade must never leave you firing or walking.
   calls and **zero GC allocations per frame**.
 - On touch devices, hide the grenade card in the bottom weapon dock (the
   grenade button shows the count). The dock keeps pistol, special, and knife.
+
+> **Built (2026-12-31):** the opacity slider is in the layout editor only, not in Settings. Disabled
+> controls use 42% of the chosen opacity (25% alpha at the default 60%), the resting move stick 40%.
 
 #### 7.10 Control layout editor (`MobileLayoutEditorUI`)
 **Entry points:** Settings → Controls → **[EDIT LAYOUT]** (main menu and
@@ -454,6 +464,10 @@ hidden on desktop and the mouse row on touch. All labels go in
 stick, "Hold & drag to aim + shoot", which disappears on the first shot. A
 second bubble by the move zone, "Push to the edge to sprint", disappears on
 the first sprint. Flag in PlayerPrefs `FB_TouchHintsShown`.
+
+> **Built (2026-12-31):** each hint leaves for good once the player has done it, and none show after 2
+> completed matches. The fire text is "Hold FIRE and drag to aim + shoot", because the bubble sits above
+> the whole button group and does not touch the Fire button. Texts are in `UIStrings`.
 
 #### 7.13 Tuning asset: `MobileControlsSettings` (ScriptableObject)
 `Assets/_Project/Settings/MobileControlsSettings.asset`, loaded like

@@ -12,7 +12,6 @@ namespace FlagBandits.UI
         IInitializePotentialDragHandler, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         [Header("Visuals")]
-        [SerializeField] private float restAlpha = 0.65f;
         [SerializeField] private float activeAlpha = 1.0f;
 
         private CanvasGroup canvasGroup;
@@ -28,7 +27,7 @@ namespace FlagBandits.UI
         private void OnEnable()
         {
             if (actionButton != null) actionButton.ExternalPointerControl = true;
-            SetAlpha(restAlpha);
+            RefreshOpacity();
         }
 
         private void OnDisable()
@@ -74,7 +73,13 @@ namespace FlagBandits.UI
         {
             activePointerId = int.MinValue;
             MobileInputState.SetFirePressed(false);
-            SetAlpha(restAlpha);
+            RefreshOpacity();
+        }
+
+        /// <summary>Re-reads the player's controls opacity.</summary>
+        public void RefreshOpacity()
+        {
+            SetAlpha(activePointerId != int.MinValue ? activeAlpha : MobileControlLayoutStore.Opacity);
         }
 
         private void SetAlpha(float alpha)

@@ -1,12 +1,12 @@
 # PROGRESS — Flag Bandits
 
-## Active session: NO
+## Active session: YES — Claude Code, Opus 5.6, 2026-12-31
 
 ## Current Status
 
-- Phase: 10 (Mobile). First phone test of the 2026-12-30 APK done (`Xiaomi 2412DPC0AI`); its fixes (frozen match, Leave, fire drag) need a second phone test.
+- Phase: 10 (Mobile). Rishi confirmed the phone-test fixes (frozen match, Leave, fire drag). The new touch controls of 2026-12-31 need a phone test.
 - Done: Phases 0–9 verified; Phase 10: lag, Quick Play, camera, touch controls, layout editor with presets, pop-ups, team colours, ping, player stats, 8v8 private rooms (tested in the editor, see the log).
-- Next up: fix what the phone test finds, then the rest of `UI_DESIGN.md` §7 (grenade aim stick, controls opacity, first-match hints).
+- Next up: phone test of the new APK (sprint, grenade aim + cancel, opacity, hints; also internet off, Android back, layout editor dragging, frame rate).
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: None! Note: HyperOS 3.0 blocks `adb install` (`INSTALL_FAILED_USER_RESTRICTED`) — fastest sideload is `adb push Builds\FlagBandits-test.apk /sdcard/Download/` and tap in File Manager.
@@ -14,14 +14,22 @@
 
 ## Next session
 
-- Task: Phase 10 — fix issues from the phone test of the 2026-12-30 APK, then `docs/design/UI_DESIGN.md` §7.7 (grenade aim stick, dragging like the Fire button in §7.4). All phones need the same APK: older ones use another region and room format.
+- Task: Phase 10 — add what Rishi finds in the phone test of the 2026-12-31 APK to "Phone test findings" below. **Log only, don't fix, until Rishi says so** (2026-12-31). All phones need the same APK. Optional leftovers of `UI_DESIGN.md` §7: Fixed move stick, base follows thumb, axis snap, aim assist setting, lock icons.
 - Tool: Claude Code → Opus, High for lag or netcode issues; Antigravity → Flash, Medium for UI touch-ups.
+
+## Phone test findings (log only, fix when Rishi says so)
+
+<!-- - [ ] YYYY-MM-DD | what happened | where / how to repeat it | phone -->
+- None yet for the 2026-12-31 APK.
 
 ## Open Questions
 
-- **Post-MVP maps (not blocking Phase 9):** Rishi to approve section 16 of `docs/design/MAP_DESERT_RALLY.md` and section 16 of `docs/design/MAP_SKY_ISLANDS.md` before either map is built.
+- None. Both map specs (Desert Rally, Sky Islands) were answered by Rishi on 2026-12-31.
 
 ## Backlog — Combat Balance, Game Feel & Engagement
+
+### Tools
+- [ ] **Android build pipeline:** `.\tools\build-android.ps1` works (steps 1 to 3 of `docs/design/ANDROID_BUILD_PIPELINE.md`). Left: test the phone copy, step 4 (build by itself after a merge), step 5 (signing key before the Play Store).
 
 ### Rooms
 - [ ] **Revisit room sizes:** Private Rooms go up to 8v8 for now (`RoomSettings.maxTeamSize`), Quick Play stays 5v5. Decide the final sizes after playtests: Ruined Town was designed for 5v5, and 16 players need a frame-rate check on cheap phones.
@@ -90,6 +98,8 @@
 - 2026-12-30: Room size: Quick Play 5v5, Private Rooms up to 8v8 chosen by the host (Rishi). A Private Room closes itself while it is full for the chosen size.
 - 2026-12-30: Launch money model accepted by Rishi: cosmetics at direct prices + opt-in rewarded ads, no paid currency; season pass only after soft launch. Decisions 3–13 in `docs/design/MONETIZATION_RESEARCH.md` are open.
 - 2026-12-30: Player score = 100 kill, +50 if the victim carried a flag, 50 taking the enemy flag from its base, 300 capture (`CTFSettings`).
+- 2027-01-01: A dead player's rifle or shotgun drops with the ammo that was left, on every map (Rishi). It stays 15 s. Picked up automatically with no big gun or the same one, otherwise E to swap. The pistol, knife and grenades don't drop.
+- 2026-12-31: Map 2 = Desert Rally, before Sky Islands. Section 16 of `MAP_DESERT_RALLY.md` answered (Rishi): foot rifle + shotgun pads, carrier may drive, crew dies with the buggy, empty buggies can be stolen, roadkill 160, all three hazards (magnet last), burning oil planned, hazard and explosive damage x1.6 for 160 HP, a third buggy per team in 8v8. The map stays out of all menus and phone builds until Rishi says so.
 - 2026-12-30: Results screen: PLAY AGAIN is now REMATCH in the same room (restart delay 5 -> 10 s). Bots react slower and aim worse in a player's first 2 matches when they are the only human.
 
 ## Log (newest first)
@@ -100,6 +110,66 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2027-01-01 | Weapons dropped on death | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: a dead player's or bot's rifle or shotgun lies on the ground for 15 s with its ammo and blinks for the last 3 s. At most 10 at once, gone in a new round. Bots use them too. Numbers in `PickupSettings.asset` (`dropWeaponOnDeath` turns it off).
+- Tested in the editor on both maps: 8 rules, bots, a second connection, dying in a buggy, 6 bots fighting, 0 errors.
+- Files changed: new `WeaponDrops.cs`; `NetworkPickup`, `PickupSettings`, `WeaponLoadout`, `BotLoadout`, `NetworkBot`, `NetworkPlayer`, `NetworkBootstrap`
+- Bugs/Notes: New synced data, so every phone needs the same new APK. Not tested: phone (the touch button says "Swap gun"), a second real player dying.
+
+### 2026-12-31 | Map 2 - Desert Rally step 3 (buggies) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. Two-seat buggy (`Scripts/Vehicles/`, `Buggy.prefab`): E or the touch action button to get in and out, W/S gas and brake, A/D steer (the move stick on touch). 18 m/s, 13.5 with the flag aboard. Numbers in `VehicleSettings.asset`.
+  2. 400 HP. A wreck kills everyone inside, drops the flag and comes back to its bay after 20 s. Left alone, it returns after 25 s. The train destroys it.
+  3. 2 bays per team, a third one in 8v8. Buggies can't reach the flags or the spawn shed.
+  4. The driver's client owns the buggy, the Master Client owns it while nobody drives.
+  5. After Rishi's first drive ("feels good"): the camera swings to the front in 0.4 s when getting in (`VehicleSettings.faceFrontSeconds`).
+- Tested in the editor: speed, turning, walls, ramp, jump at 4 speeds, getting in and out, flag, wreck, train, new round, gunner shots, two connections (128 ms behind, ownership swap about 0.3 s, driver quits the game), 6 bots walk around parked buggies.
+- Files changed: new `Vehicles/` scripts, `VehicleSetup`, `Buggy.prefab`, `VehicleSettings.asset`, `M_Buggy.mat`; `Player.prefab` (+`VehicleRider`), `NetworkPlayer`, `NetworkBootstrap`, `PlayerMovement`, `PlayerShooter`, `WeaponLoadout`, `ThirdPersonCamera`, `TrainHazard`, `DesertRallyBlockoutBuilder`, `Map_DesertRally.unity`
+- Bugs/Notes: New synced data, so every phone needs the same new APK. Not tested: phone, touch driving feel, two real players in one buggy, 8v8 bays. No sounds, speed or health display yet: that needs a `UI_DESIGN.md` section first. No roadkill yet: buggies pass through players.
+
+### 2026-12-31 | Map 2 - Desert Rally step 2 (train) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. `MapClock`: seconds since the round started, the same for everyone, from one synced number (`NetworkMatchManager.RoundStartTick`). Sky Islands' whales can use it too.
+  2. Train every 40 s, first at 25 s, alternating direction, with bells, lights, horn and rumble (placeholder sounds made in code). It kills players on the track, the kill feed says "Train", and carriers drop the flag. Numbers in `TrainSettings.asset`.
+  3. Bots wait at the edge of the track until the train has passed (`TrainCrossingLink`, `BotMotor`).
+- Tested in the editor: timetable equals the spec, 6 hit cases (track, tunnel wall, niche, beside the track, on the Skull, carrier), 6 bots with 9 trains and 14 crossings and no train deaths, two connections at most 0.39 m apart, clock survives the host leaving.
+- Files changed: new `MapClock`, `MapTrain`, `Train*` scripts, `TrainSettings.asset`, `M_Signal.mat`; `NetworkMatchManager`, `NetworkHealth`, `BotMotor`, `DesertRallyBlockoutBuilder`, `Map_DesertRally.unity`
+- Bugs/Notes: `NetworkMatchManager` has a new synced value, so every phone needs the same new APK. Not tested on a phone or between two devices. Bots can't pick up a flag lying in the middle of the track (returns after 10 s).
+
+### 2026-12-31 | Map 2 - Desert Rally step 1 (greybox) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. Spec v1.1: 8 questions answered, brought up to date with the game (160 HP, Red team, 8v8, touch sprint).
+  2. New builder `DesertRallyBlockoutBuilder.cs` (menu Flag Bandits -> Build Desert Rally Blockout) and scene `Map_DesertRally.unity`: bases, flags, spawns, 4 weapon pads, 2 ladders per side, NavMesh, track crossings for bots.
+  3. Checked in the editor: 0 console errors, both halves mirror exactly, 9 of 9 spawn spots per team clear, routes 155 / 178 / 185 / 183 m, all standing room reaches the base, all 4 ladders climbed, one bot per team did a full flag run, 5v5 bots at 60 FPS (PC).
+  4. After Rishi's first playtest: spawn shed roof 3 -> 4.5 m and doorways 2 x 2.4 -> 3.5 x 4.5 m, because the camera was squeezed. All checks repeated, 0 errors.
+- Files changed: `DesertRallyBlockoutBuilder.cs`, `Map_DesertRally.unity` + NavMesh folder, `M_Sand.mat`, `MAP_DESERT_RALLY.md`
+- Bugs/Notes: Rishi walked the whole map for 5 minutes and approved the size for 5v5 and 8v8. Not in Build Settings or RoomSettings on purpose. Not tested: phone, two real players, draw calls. In big teams, the spare spawn spot on the highway side (6th player or 4th bot) can be seen from the highway.
+
+### 2026-12-31 | Phase 10 — Player speed and ladder prompt fix | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. Players now move at the speeds in PlayerSettings: walk 6.0 (was about 4.5), sprint 9.0, flag carrier 4.5 m/s. Cause: between network ticks Fusion draws the player at an older, smoothed position, and the CharacterController started the next step from there. `Physics.SyncTransforms()` before each networked step fixes it.
+  2. "Climb ladder" shows only at ladders: the check now looks only at `LadderZone` triggers on the `Ladder` layer.
+  3. Measured in Play mode on Ruined Town and Desert Rally: speeds, jump 1.67 m, all 12 ladders climbed, prompt right at 158 spots, 0 console errors.
+- Files changed: `PlayerMovement.cs`
+- Bugs/Notes: Not tested on a phone, with a second real player, or on ramps. Bots run at 6.5 m/s, so a walking player is now nearly as fast and a sprinting one faster: check bot difficulty and route times. Phone builds made before this fix still have the slow movement.
+
+### 2026-12-31 | Tools — One-command Android build | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: `tools/build-android.ps1` + `tools/AndroidBuild.cs` build the newest pushed commit in a second copy (`C:\UnityBuilds\FlagBandits`), so Unity stays usable. APKs go to `C:\UnityBuilds\APKs`, named by date and commit; version code = commit count; Windows alert when done or failed.
+- Tested: real build of `1c37d63` (41.9 MB, correct version and Photon settings), repeat run, broken code (stops in 25 s and names the line), damaged or old APK, second build at the same time, low memory, unknown commit.
+- Bugs/Notes: Copying to a phone not tested with a real phone, and this APK was not installed anywhere. Needs about 3 GB of free memory next to an open Unity. Only builds pushed code.
+
+### 2026-12-31 | Phase 10 — Touch sprint, grenade aim, opacity, labels, hints | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. **Touch sprint:** pushing the move stick to 80% sprints, coming back under 70% stops it. The ring turns yellow with an arrow. Flag carriers still cannot sprint.
+  2. **Grenade button aims** (`GrenadeAimStickUI.cs`): quick tap throws, hold or drag shows the arc and turns the camera like the Fire button, letting go on the red X keeps the grenade.
+  3. **Controls opacity** 20–100% in the layout editor (match and main menu), saved with the layout, works with UNDO/RESET/CANCEL.
+  4. **Action button** uses the short touch labels. Fixed two labels that would have shown a button that does nothing (pickups, doors already locked).
+  5. **First-match hints** (`TouchHintsUI.cs`): how to shoot and how to sprint; each goes away once done.
+  6. Locking the phone or pulling the notification shade lets go of all controls (no stuck fire or walking).
+- Tested in the editor with a simulated touchscreen in a Quick Play match: all of the above. A single movement step gives walk 6.00, sprint 9.00, carrier 4.50 m/s, **but real speed in a live match is about 25% lower** (fixed the same day, see "Player speed and ladder prompt fix"). A grenade drag turns the camera exactly as far as a look swipe.
+- Files changed: Scripts under UI/Mobile, Player, Gameplay (`NetworkDoor`, `NetworkPickup`), `HudEvents.cs`, `UIStrings`, `MobileControlsSettings`, UI_DESIGN.md
+- Bugs/Notes: APK built 2026-12-31 18:29 (`Builds/FlagBandits-test.apk`, 43.9 MB, succeeded in 10 min 20 s, not yet copied to a phone). Not tested on a phone yet.
 
 ### 2026-12-31 | Phase 10 — Merge mobile controls v2 (main) into the current work | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done:

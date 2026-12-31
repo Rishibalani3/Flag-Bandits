@@ -60,6 +60,7 @@ namespace FlagBandits.UI
             if (!active) activePrompts.Clear();
         }
 
+        /// <param name="mobileLabel">Text of the touch action button. Leave null when pressing it would do nothing.</param>
         public static void ReportPrompt(int sourceId, string text, int priority, string mobileLabel = null)
         {
             if (string.IsNullOrEmpty(text))

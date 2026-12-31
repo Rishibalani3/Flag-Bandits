@@ -20,6 +20,7 @@ namespace FlagBandits.UI
         private RectTransform area;
         private RectTransform controlsRoot;
         private Canvas controlsLayer;
+        private CanvasGroup controlsGroup;
 
         public bool IsLiveMatch => false;
 
@@ -60,6 +61,7 @@ namespace FlagBandits.UI
             area = MobileUiFactory.CreateStretched("SafeArea", transform);
             area.gameObject.AddComponent<SafeAreaFitter>().Configure(theme, true);
             controlsRoot = MobileUiFactory.CreateStretched("ControlsRoot", area);
+            controlsGroup = controlsRoot.gameObject.AddComponent<CanvasGroup>();
 
             var items = new List<(MobileControlSpec, RectTransform)>();
             for (int i = 0; i < MobileControlCatalog.All.Count; i++)
@@ -137,8 +139,14 @@ namespace FlagBandits.UI
             }
         }
 
+        public void PreviewOpacity(float opacity)
+        {
+            if (controlsGroup != null) controlsGroup.alpha = opacity;
+        }
+
         public void ApplySavedLayout()
         {
+            PreviewOpacity(MobileControlLayoutStore.Opacity);
             for (int i = 0; i < MobileControlCatalog.All.Count; i++)
             {
                 MobileControlSpec spec = MobileControlCatalog.All[i];

@@ -86,6 +86,10 @@ namespace FlagBandits.UI
         public string graphicsTab = "Graphics";
         public string accountTab = "Account";
 
+        [Header("Touch Hints")]
+        public string fireHint = "Hold FIRE and drag\nto aim + shoot";
+        public string sprintHint = "Push to the edge\nto sprint";
+
         [Header("Loading Tips")]
         public string[] loadingTips = new[]
         {

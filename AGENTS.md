@@ -198,6 +198,7 @@ and a central super-weapon.
 1. Basic gun at spawn
 2. Better weapons as map pickups
 3. One center super-weapon per map
+4. A dead player's rifle or shotgun drops with its remaining ammo (15 s)
 
 ### Maps
 

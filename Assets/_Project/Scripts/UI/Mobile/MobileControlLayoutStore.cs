@@ -14,15 +14,30 @@ namespace FlagBandits.UI
         private const string LegacyPrefsKey = "FB_MobileControlLayout_v1";
         public const float MinScale = 0.65f;
         public const float MaxScale = 1.60f;
+        public const float MinOpacity = 0.2f;
+        public const float MaxOpacity = 1f;
+        public const float DefaultOpacity = 0.6f;
 
         [Serializable]
         private class LayoutData
         {
+            public float opacity; // 0 in saves made before the setting existed
             public List<MobileControlPlacement> entries = new List<MobileControlPlacement>();
         }
 
         private static readonly Dictionary<string, MobileControlPlacement> Entries = new Dictionary<string, MobileControlPlacement>();
         private static bool loaded;
+        private static float opacity = DefaultOpacity;
+
+        /// <summary>How visible every control is while it is not touched.</summary>
+        public static float Opacity
+        {
+            get
+            {
+                EnsureLoaded();
+                return opacity;
+            }
+        }
 
         /// <summary>Raised after a layout is saved.</summary>
         public static event Action OnLayoutChanged;
@@ -31,6 +46,7 @@ namespace FlagBandits.UI
         private static void ResetStatic()
         {
             Entries.Clear();
+            opacity = DefaultOpacity;
             loaded = false;
             OnLayoutChanged = null;
         }
@@ -40,6 +56,7 @@ namespace FlagBandits.UI
             if (loaded) return;
             loaded = true;
             Entries.Clear();
+            opacity = DefaultOpacity;
 
             // v1 stored raw anchored positions, which drift between aspect ratios.
             if (PlayerPrefs.HasKey(LegacyPrefsKey)) PlayerPrefs.DeleteKey(LegacyPrefsKey);
@@ -50,7 +67,9 @@ namespace FlagBandits.UI
             try
             {
                 LayoutData data = JsonUtility.FromJson<LayoutData>(json);
-                if (data == null || data.entries == null) return;
+                if (data == null) return;
+                opacity = CleanOpacity(data.opacity);
+                if (data.entries == null) return;
                 for (int i = 0; i < data.entries.Count; i++)
                 {
                     MobileControlPlacement entry = data.entries[i];
@@ -82,14 +101,27 @@ namespace FlagBandits.UI
             else Entries[spec.Id] = placement;
         }
 
+        /// <summary>Sets the opacity of all controls in memory. Call Save() to persist.</summary>
+        public static void SetOpacity(float value)
+        {
+            EnsureLoaded();
+            opacity = CleanOpacity(value);
+        }
+
         public static void Save()
         {
             EnsureLoaded();
-            var data = new LayoutData();
+            var data = new LayoutData { opacity = opacity };
             data.entries.AddRange(Entries.Values);
             PlayerPrefs.SetString(PrefsKey, JsonUtility.ToJson(data));
             PlayerPrefs.Save();
             OnLayoutChanged?.Invoke();
+        }
+
+        private static float CleanOpacity(float value)
+        {
+            if (!float.IsFinite(value) || value <= 0f) return DefaultOpacity;
+            return Mathf.Clamp(value, MinOpacity, MaxOpacity);
         }
 
         private static bool IsFinite(MobileControlPlacement p)

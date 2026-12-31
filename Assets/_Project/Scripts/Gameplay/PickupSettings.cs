@@ -21,6 +21,22 @@ namespace FlagBandits.Gameplay
         [Tooltip("Extra distance tolerance for Master Client RPC validation")]
         public float serverRangeTolerance = 1.8f;
 
+        [Header("Dropped Weapons")]
+        [Tooltip("A dead player's rifle or shotgun stays on the ground with the ammo that was left")]
+        public bool dropWeaponOnDeath = true;
+
+        [Tooltip("Seconds until a dropped weapon disappears")]
+        public float droppedLifetimeSeconds = 15f;
+
+        [Tooltip("It blinks during its last seconds")]
+        public float droppedBlinkSeconds = 3f;
+
+        [Tooltip("When there are more, the oldest one disappears")]
+        public int maxDroppedWeapons = 10;
+
+        [Tooltip("Height above the ground where a dropped weapon hovers")]
+        public float droppedHoverHeight = 0.5f;
+
         [Header("Visuals")]
         [Tooltip("Height above the pad center where the floating pickup model hovers")]
         public float hoverHeight = 1.0f;

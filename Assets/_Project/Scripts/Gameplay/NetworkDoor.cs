@@ -169,13 +169,8 @@ namespace FlagBandits.Gameplay
 
             ApplyDoorPhysicsAndVisual(immediate: false);
             HandleLocalInteractionAndPrompt();
-            string doorMobileLabel = null;
-            if (isLocalPromptActive)
-            {
-                doorMobileLabel = localPromptText != null && localPromptText.ToUpperInvariant().Contains("UNLOCK")
-                    ? "UNLOCK DOOR"
-                    : "LOCK DOOR";
-            }
+            // Only an open door can be used. Locked and cooldown prompts are information.
+            string doorMobileLabel = isLocalPromptActive && State == DoorState.Open ? "LOCK DOOR" : null;
             FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 15, doorMobileLabel);
         }
 

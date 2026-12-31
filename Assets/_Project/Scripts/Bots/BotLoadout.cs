@@ -51,14 +51,23 @@ namespace FlagBandits.Bots
             return special;
         }
 
-        public void Grant(PickupType kind)
+        /// <summary>The gun this bot would leave behind now, and its ammo.</summary>
+        public bool TryGetDroppable(out PickupType kind, out int ammo)
+        {
+            kind = SpecialType == WeaponType.Shotgun ? PickupType.Shotgun : PickupType.Rifle;
+            ammo = SpecialAmmo;
+            return Special != null;
+        }
+
+        /// <summary>Adds a gun. droppedAmmo = what is left in a dropped gun, or 0 for a fresh one.</summary>
+        public void Grant(PickupType kind, int droppedAmmo = 0)
         {
             WeaponSettings granted = GetWeapon(kind);
             if (granted == null) return;
 
             int carried = Special == granted ? SpecialAmmo : 0;
             SpecialType = granted.weaponType;
-            SpecialAmmo = Mathf.Min(granted.maxAmmo, carried + granted.startingAmmo);
+            SpecialAmmo = Mathf.Min(granted.maxAmmo, carried + (droppedAmmo > 0 ? droppedAmmo : granted.startingAmmo));
         }
 
         public void ConsumeShot(WeaponSettings fired)

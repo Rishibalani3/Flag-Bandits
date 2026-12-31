@@ -30,6 +30,8 @@ namespace FlagBandits.Gameplay
         [Networked] public int MatchRound { get; set; }
         [Networked] public TickTimer MatchTimer { get; set; }
         [Networked] public TickTimer RestartTimer { get; set; }
+        /// <summary>Tick at which the current round started. MapClock counts from it.</summary>
+        [Networked] public int RoundStartTick { get; set; }
 
         public event Action<int, int> OnScoreChanged;
         public event Action<Team> OnMatchEnded;
@@ -83,6 +85,7 @@ namespace FlagBandits.Gameplay
                 WinningTeam = Team.None;
                 State = MatchState.Playing;
                 MatchRound = 1;
+                RoundStartTick = Runner.Tick;
                 MatchTimer = TickTimer.CreateFromSeconds(Runner, MatchDurationSeconds);
                 RestartTimer = TickTimer.None;
             }
@@ -208,6 +211,7 @@ namespace FlagBandits.Gameplay
             WinningTeam = Team.None;
             State = MatchState.Playing;
             MatchRound++;
+            RoundStartTick = Runner.Tick;
             MatchTimer = TickTimer.CreateFromSeconds(Runner, MatchDurationSeconds);
             RestartTimer = TickTimer.None;
             ReturnAllFlagsToBase();
