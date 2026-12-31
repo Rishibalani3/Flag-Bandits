@@ -5,6 +5,7 @@ using Fusion;
 using FlagBandits.Combat;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
+using FlagBandits.UI;
 
 namespace FlagBandits.Vehicles
 {
@@ -20,17 +21,22 @@ namespace FlagBandits.Vehicles
         private const float ClaimInterval = 0.5f;
         private const float EnterTolerance = 1.5f; // extra meters, because the owner sees other players a bit late
         private const float ParkedDistance = 2f;
+        private const float MinSpeedForBoost = 0.5f; // m/s forwards
 
         private static readonly List<NetworkBuggy> activeBuggies = new List<NetworkBuggy>();
         public static IReadOnlyList<NetworkBuggy> ActiveBuggies => activeBuggies;
 
         [SerializeField] private VehicleSettings settings;
         [SerializeField] private GameObject visual;
+        [SerializeField] private GameObject boostFlame;
 
         [Networked] public NetworkId DriverId { get; set; }
         [Networked] public NetworkId GunnerId { get; set; }
         [Networked] public float Health { get; set; }
         [Networked] public NetworkBool IsWrecked { get; set; }
+        /// <summary>Forward speed in m/s, negative in reverse.</summary>
+        [Networked] public float Speed { get; set; }
+        [Networked] private TickTimer BoostTimer { get; set; }
         [Networked] public Vector3 HomePosition { get; set; }
         [Networked] public float HomeYaw { get; set; }
         /// <summary>Counts down to the return to the bay, after a wreck or when left alone.</summary>
@@ -49,14 +55,18 @@ namespace FlagBandits.Vehicles
         private NetworkTransform networkTransform;
         private VehicleMotor motor;
         private float nextClaimTime;
+        private bool wasBoosting;
 
         public VehicleSettings Settings => settings;
+        public MountedGun Gun { get; private set; }
+        public bool IsBoosting => BoostTimer.IsRunning && !BoostTimer.Expired(Runner);
         public bool IsEmpty => !DriverId.IsValid && !GunnerId.IsValid;
 
-        public void Configure(VehicleSettings vehicleSettings, GameObject visualRoot)
+        public void Configure(VehicleSettings vehicleSettings, GameObject visualRoot, GameObject flame)
         {
             settings = vehicleSettings;
             visual = visualRoot;
+            boostFlame = flame;
         }
 
         /// <summary>Called by the Master Client while spawning.</summary>
@@ -93,6 +103,7 @@ namespace FlagBandits.Vehicles
             navObstacle = GetComponent<NavMeshObstacle>();
             networkTransform = GetComponent<NetworkTransform>();
             motor = new VehicleMotor(settings, transform, box);
+            Gun = GetComponent<MountedGun>();
             activeBuggies.Add(this);
             if (HasStateAuthority) Round = GetCurrentRound();
         }
@@ -137,8 +148,40 @@ namespace FlagBandits.Vehicles
                 input = movement.ReadDriveInput();
             }
 
-            float topSpeed = settings.maxSpeed * (HasFlagAboard() ? settings.flagSpeedMultiplier : 1f);
+            bool hasFlag = HasFlagAboard();
+            float topSpeed = settings.maxSpeed * (hasFlag ? settings.flagSpeedMultiplier : 1f);
+            if (UpdateBoost(input.y, hasFlag, topSpeed))
+            {
+                // Full throttle by itself, so a jump always has the speed it was built for.
+                input.y = 1f;
+                topSpeed = hasFlag ? settings.flagBoostSpeed : settings.boostSpeed;
+            }
+
             motor.Step(input.y, input.x, topSpeed, Runner.DeltaTime);
+            Speed = motor.Speed;
+        }
+
+        // Braking or hitting a wall ends a boost early.
+        private bool UpdateBoost(float throttle, bool hasFlag, float normalTopSpeed)
+        {
+            bool isBraking = throttle < 0f;
+            if (!isBraking && motor.IsGrounded && motor.Speed > MinSpeedForBoost && BoostPad.IsOnAny(transform.position))
+            {
+                BoostTimer = TickTimer.CreateFromSeconds(Runner, settings.boostSeconds);
+                motor.Boost(hasFlag ? settings.flagBoostSpeed : settings.boostSpeed);
+            }
+            else if (isBraking || motor.Speed < normalTopSpeed * 0.5f)
+            {
+                BoostTimer = TickTimer.None;
+            }
+            return IsBoosting;
+        }
+
+        private void StopMoving()
+        {
+            motor.Stop();
+            Speed = 0f;
+            BoostTimer = TickTimer.None;
         }
 
         private bool TryGetLocalDriver(out NetworkPlayer driver)
@@ -178,7 +221,7 @@ namespace FlagBandits.Vehicles
             Quaternion rotation = Quaternion.Euler(0f, HomeYaw, 0f);
             transform.SetPositionAndRotation(HomePosition, rotation);
             networkTransform.Teleport(HomePosition, rotation);
-            motor.Stop();
+            StopMoving();
         }
 
         // ---- Everyone ----
@@ -189,12 +232,22 @@ namespace FlagBandits.Vehicles
             if (visual.activeSelf != isIntact) visual.SetActive(isIntact);
             if (box.enabled != isIntact) box.enabled = isIntact;
             if (navObstacle != null && navObstacle.enabled != isIntact) navObstacle.enabled = isIntact;
+            ShowBoost(isIntact && IsBoosting);
 
             if (!HasStateAuthority && ShouldOwn() && Time.unscaledTime >= nextClaimTime)
             {
                 nextClaimTime = Time.unscaledTime + ClaimInterval;
                 Object.RequestStateAuthority();
             }
+        }
+
+        private void ShowBoost(bool isBoosting)
+        {
+            if (isBoosting == wasBoosting) return;
+            wasBoosting = isBoosting;
+            boostFlame.SetActive(isBoosting);
+            NetworkPlayer local = NetworkPlayer.LocalHumanPlayer;
+            if (isBoosting && TryGetRide(local, out NetworkBuggy ride, out _) && ride == this) UISoundEffects.PlayBoost();
         }
 
         // The driver, or the Master Client when nobody drives (also after the driver left the game).
@@ -240,7 +293,7 @@ namespace FlagBandits.Vehicles
             if (driverSeat)
             {
                 DriverId = riderId;
-                motor.Stop();
+                StopMoving();
             }
             else
             {
@@ -256,14 +309,26 @@ namespace FlagBandits.Vehicles
         }
 
         /// <summary>
-        /// Guns, grenades and the mortar call this on the attacker's own client, so the local player is the attacker.
+        /// Grenades and the mortar call this on the attacker's own client, so the local player is the attacker.
         /// </summary>
         public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal)
         {
+            TakeShot(amount, false);
+        }
+
+        /// <summary>
+        /// Same for guns. Weapons of players on foot do less damage to a buggy, a mounted gun does all of it.
+        /// Returns the damage done: 0 for a wreck or an own buggy.
+        /// </summary>
+        public float TakeShot(float amount, bool fromMountedGun)
+        {
             NetworkPlayer attacker = NetworkPlayer.LocalHumanPlayer;
-            if (IsWrecked || attacker == null || attacker.Object == null || !attacker.Object.IsValid) return;
-            if (GetCrewTeam() == attacker.PlayerTeam) return;
-            RPC_ReceiveDamage(amount * settings.smallArmsMultiplier, attacker.PlayerTeam, attacker.Object.Id);
+            if (IsWrecked || attacker == null || attacker.Object == null || !attacker.Object.IsValid) return 0f;
+            if (GetCrewTeam() == attacker.PlayerTeam) return 0f;
+
+            float damage = fromMountedGun ? amount : amount * settings.smallArmsMultiplier;
+            RPC_ReceiveDamage(damage, attacker.PlayerTeam, attacker.Object.Id);
+            return damage;
         }
 
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
@@ -291,7 +356,7 @@ namespace FlagBandits.Vehicles
             WreckerName = attackerName;
             WreckLabel = label;
             IsWrecked = true; // the riders see this and die, which also drops the flag
-            motor.Stop();
+            StopMoving();
             ReturnTimer = TickTimer.CreateFromSeconds(Runner, settings.respawnSeconds);
         }
 

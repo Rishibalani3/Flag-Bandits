@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Fusion;
+using FlagBandits.Combat;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
 using FlagBandits.Player;
@@ -28,6 +29,7 @@ namespace FlagBandits.Vehicles
         private NetworkTransform networkTransform;
         private PlayerMovement movement;
         private CharacterController controller;
+        private WeaponLoadout loadout;
         private ThirdPersonCamera followCamera;
 
         private NetworkBuggy lastRide;   // owner only: where to get out
@@ -38,6 +40,8 @@ namespace FlagBandits.Vehicles
 
         /// <summary>The buggy this player sits in, or null. Own shots pass through it.</summary>
         public Transform VehicleRoot { get; private set; }
+        /// <summary>The machine gun this player sits at, or null. Only known on the player's own client.</summary>
+        public MountedGun Gun { get; private set; }
 
         private void Awake()
         {
@@ -46,6 +50,7 @@ namespace FlagBandits.Vehicles
             networkTransform = GetComponent<NetworkTransform>();
             movement = GetComponent<PlayerMovement>();
             controller = GetComponent<CharacterController>();
+            loadout = GetComponent<WeaponLoadout>();
         }
 
         private void OnDisable()
@@ -86,6 +91,7 @@ namespace FlagBandits.Vehicles
         {
             transform.position = ride.GetSeatPosition(isDriver);
             if (isDriver) transform.rotation = ride.transform.rotation;
+            else if (NetworkPlayer.LocalHumanPlayer == player) movement.FaceAimDirection(true); // others see the gun turn with it
         }
 
         private void GetOut(NetworkBuggy ride)
@@ -135,7 +141,7 @@ namespace FlagBandits.Vehicles
             if (NetworkBuggy.TryGetRide(player, out NetworkBuggy ride, out _))
             {
                 int percent = Mathf.CeilToInt(100f * ride.Health / ride.Settings.maxHealth);
-                HudEvents.ReportPrompt(GetInstanceID(), $"[E] Get out (buggy {percent}%)", PromptPriority, "Get out");
+                HudEvents.ReportPrompt(GetInstanceID(), $"[E] Get out\nBuggy {percent}%{GetGunStatus()}", PromptPriority, "Get out");
                 if (IsInteractPressed()) ride.RPC_LeaveSeat(player.Object.Id);
                 return;
             }
@@ -148,6 +154,13 @@ namespace FlagBandits.Vehicles
 
             HudEvents.ReportPrompt(GetInstanceID(), driverSeat ? "[E] Drive buggy" : "[E] Get in as gunner", PromptPriority, driverSeat ? "Drive" : "Get in");
             if (IsInteractPressed()) nearest.RPC_RequestSeat(player.Object.Id);
+        }
+
+        // Placeholder until UI_DESIGN.md has a buggy display.
+        private string GetGunStatus()
+        {
+            if (Gun == null || !loadout.IsUsingMountedWeapon) return "";
+            return Gun.IsOverheated ? "  GUN HOT" : $"  Heat {Mathf.RoundToInt(Gun.Heat * 100f)}%";
         }
 
         private bool IsInteractPressed()
@@ -191,7 +204,12 @@ namespace FlagBandits.Vehicles
             if (movement != null) movement.IsDriving = isDriving;
 
             if (isRiding) FollowSeat(ride, isDriver);
-            if (NetworkPlayer.LocalHumanPlayer == player) UpdateCamera(isRiding ? ride : null, isDriving);
+            if (NetworkPlayer.LocalHumanPlayer == player)
+            {
+                UpdateCamera(isRiding ? ride : null, isDriving);
+                Gun = isRiding && !isDriving ? ride.Gun : null;
+                loadout.SetMountedWeapon(Gun != null ? Gun.Settings : null);
+            }
             VehicleRoot = isRiding ? ride.transform : null;
         }
 

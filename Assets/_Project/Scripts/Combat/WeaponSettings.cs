@@ -74,6 +74,13 @@ namespace FlagBandits.Combat
         [Tooltip("Maximum ammo capacity")]
         public int maxAmmo = 0;
 
+        [Header("Overheating")]
+        [Tooltip("Seconds of non-stop fire until the gun overheats. 0 = never")]
+        public float overheatSeconds = 0f;
+
+        [Tooltip("Seconds a hot gun needs to cool down completely")]
+        public float cooldownSeconds = 0f;
+
         [Header("Visuals & FX")]
         [Tooltip("Duration in seconds that the bullet tracer line is visible")]
         public float tracerDuration = 0.04f;

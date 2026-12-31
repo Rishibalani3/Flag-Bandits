@@ -3,17 +3,21 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEditor;
 using Fusion;
+using FlagBandits.Combat;
 using FlagBandits.Vehicles;
 
 namespace FlagBandits.Editor
 {
-    /// <summary>Creates VehicleSettings, Buggy.prefab and its greybox look, and lets Player.prefab ride. Re-runnable.</summary>
+    /// <summary>Creates VehicleSettings, WeaponSettings_VehicleMG, Buggy.prefab and its greybox look, and lets Player.prefab ride. Re-runnable.</summary>
     public static class VehicleSetup
     {
         public const string BuggyPrefabPath = "Assets/_Project/Prefabs/Buggy.prefab";
         private const string PlayerPrefabPath = "Assets/_Project/Prefabs/Player.prefab";
         private const string SettingsPath = "Assets/_Project/Settings/VehicleSettings.asset";
+        private const string GunSettingsPath = "Assets/_Project/Settings/WeaponSettings_VehicleMG.asset";
         private const string MaterialsDir = "Assets/_Project/Materials/Blockout";
+        private const float GunHeightAboveSeat = 0.75f;
+        private const float GunSideOffset = 0.5f; // beside the gunner, so they can see it from behind
         private static readonly Color BodyColor = new Color(0.93f, 0.45f, 0.13f);
 
         [MenuItem("Flag Bandits/Setup Buggy")]
@@ -26,7 +30,7 @@ namespace FlagBandits.Editor
                 AssetDatabase.CreateAsset(settings, SettingsPath);
             }
 
-            CreateBuggyPrefab(settings);
+            CreateBuggyPrefab(settings, LoadGunSettings());
             AddRiderToPlayer();
             Fusion.Editor.NetworkProjectConfigImporter.RebuildPrefabHash();
             AssetDatabase.Refresh();
@@ -34,7 +38,7 @@ namespace FlagBandits.Editor
             Debug.Log("[VehicleSetup] Buggy.prefab, VehicleSettings.asset and Player.prefab are ready.");
         }
 
-        private static void CreateBuggyPrefab(VehicleSettings settings)
+        private static void CreateBuggyPrefab(VehicleSettings settings, WeaponSettings gunSettings)
         {
             var root = new GameObject("Buggy");
             try
@@ -59,7 +63,10 @@ namespace FlagBandits.Editor
 
                 var networkObject = root.AddComponent<NetworkObject>();
                 root.AddComponent<NetworkTransform>();
-                root.AddComponent<NetworkBuggy>().Configure(settings, CreateVisual(root.transform));
+                GameObject visual = CreateVisual(root.transform);
+                root.AddComponent<NetworkBuggy>().Configure(settings, visual, CreateBoostFlame(visual.transform));
+                AddMountedGun(root, visual.transform, settings, gunSettings);
+                root.AddComponent<Roadkill>();
 
                 // The driver takes it over, and it stays when the driver leaves the game.
                 NetworkObjectFlags flags = networkObject.Flags | NetworkObjectFlags.AllowStateAuthorityOverride;
@@ -101,6 +108,56 @@ namespace FlagBandits.Editor
                 }
             }
             return visual;
+        }
+
+        private static GameObject CreateBoostFlame(Transform visual)
+        {
+            var flame = new GameObject("BoostFlame");
+            flame.transform.SetParent(visual, false);
+            Material material = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsDir}/M_Interact.mat");
+            foreach (float x in new[] { -0.45f, 0.45f })
+            {
+                AddPart(PrimitiveType.Cube, "Flame", new Vector3(x, 0.6f, -2.1f), new Vector3(0.25f, 0.25f, 0.8f), material, flame.transform);
+            }
+            flame.SetActive(false);
+            return flame;
+        }
+
+        // The gun circles around the gunner, high enough to look over the driver's head.
+        private static void AddMountedGun(GameObject root, Transform visual, VehicleSettings settings, WeaponSettings gunSettings)
+        {
+            Material dark = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsDir}/M_Ground.mat");
+            var pivot = new GameObject("GunPivot").transform;
+            pivot.SetParent(visual, false);
+            pivot.localPosition = settings.gunnerSeat + Vector3.up * GunHeightAboveSeat;
+
+            AddPart(PrimitiveType.Cube, "Receiver", new Vector3(GunSideOffset, 0f, 0.8f), new Vector3(0.22f, 0.24f, 0.6f), dark, pivot);
+            AddPart(PrimitiveType.Cube, "AmmoBox", new Vector3(GunSideOffset + 0.22f, -0.04f, 0.75f), new Vector3(0.2f, 0.26f, 0.32f), LoadBodyMaterial(), pivot);
+            Transform barrel = AddPart(PrimitiveType.Cube, "Barrel", new Vector3(GunSideOffset, 0.03f, 1.4f), new Vector3(0.1f, 0.1f, 0.7f), dark, pivot);
+            var muzzle = new GameObject("Muzzle").transform;
+            muzzle.SetParent(pivot, false);
+            muzzle.localPosition = new Vector3(GunSideOffset, 0.03f, 1.8f);
+            root.AddComponent<MountedGun>().Configure(gunSettings, pivot, barrel, muzzle);
+        }
+
+        // MAP_DESERT_RALLY.md section 12.
+        private static WeaponSettings LoadGunSettings()
+        {
+            var gun = AssetDatabase.LoadAssetAtPath<WeaponSettings>(GunSettingsPath);
+            if (gun != null) return gun;
+            gun = ScriptableObject.CreateInstance<WeaponSettings>();
+            gun.weaponType = WeaponType.VehicleMG;
+            gun.weaponName = "Mounted MG";
+            gun.damage = 10f;
+            gun.fireRate = 12f;
+            gun.maxRange = 60f;
+            gun.enableDamageFalloff = false;
+            gun.spreadAngleDegrees = 1.5f;
+            gun.overheatSeconds = 4f;
+            gun.cooldownSeconds = 2.5f;
+            gun.tracerColor = new Color(1f, 0.6f, 0.15f, 1f);
+            AssetDatabase.CreateAsset(gun, GunSettingsPath);
+            return gun;
         }
 
         private static Transform AddPart(PrimitiveType shape, string name, Vector3 center, Vector3 scale, Material material, Transform parent)

@@ -17,8 +17,8 @@ using FlagBandits.Vehicles;
 namespace FlagBandits.Editor
 {
     /// <summary>
-    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 3:
-    /// greybox, bases, foot pickups, NavMesh, bot links, the train and buggy bays. Boost pads, worm, magnet and mortar come in later steps.
+    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 4:
+    /// greybox, bases, foot pickups, NavMesh, bot links, the train, buggy bays and boost pads. Worm, magnet and mortar come in later steps.
     /// Re-runnable: replaces the Map_DesertRally root and saves the scene and its baked NavMesh.
     /// The scene is not added to Build Settings or RoomSettings until Rishi says so.
     /// </summary>
@@ -36,7 +36,7 @@ namespace FlagBandits.Editor
         private const int WalkableArea = 0;
         private const int NotWalkableArea = 1;
 
-        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks, Hazards, VehicleBlockers, VehicleBays }
+        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks, Hazards, VehicleBlockers, VehicleBays, BoostPads }
 
         private enum MatId { Sand, Ground, Wall, Roof, Cover, Wood, TeamBlue, TeamRed, Interact, Signal }
 
@@ -265,6 +265,10 @@ namespace FlagBandits.Editor
         private static readonly Vector3 ShedBlockerCenter = new Vector3(-85f, 1.5f, 0f);
         private static readonly Vector3 ShedBlockerSize = new Vector3(10f, 3f, 21f);
 
+        // Section 6.1: speeds buggies up before the highway jump.
+        private static readonly Vector3 BoostPadCenter = new Vector3(-20f, 5.05f, 30f);
+        private static readonly Vector3 BoostPadSize = new Vector3(4f, 0.1f, 7f);
+
         // Section 9.4: Blue positions of the foot pads. The gadget pads are for vehicles (step 7).
         private static readonly Vector3 RiflePad = new Vector3(-27f, 0.05f, 21.5f);
         private static readonly Vector3 ShotgunPad = new Vector3(-4f, 0.05f, 0f);
@@ -335,6 +339,8 @@ namespace FlagBandits.Editor
             CreateBayPair("BAY_1", new Vector3(-67f, 0f, 10f), 0f, false, groups[GroupId.VehicleBays]);
             CreateBayPair("BAY_2", new Vector3(-67f, 0f, -10f), 180f, false, groups[GroupId.VehicleBays]);
             CreateBayPair("BAY_3", new Vector3(-65f, 0f, -2.8f), 90f, true, groups[GroupId.VehicleBays]);
+
+            CreateBoostPadPair("BP_Boost", BoostPadCenter, BoostPadSize, groups[GroupId.BoostPads], materials[MatId.Interact]);
 
             // Links come after the bake, so their ends can snap onto the finished NavMesh.
             foreach (LinkSpec link in Links)
@@ -514,6 +520,24 @@ namespace FlagBandits.Editor
                 bay.transform.position = Mirror(bluePosition, east);
                 bay.transform.rotation = Quaternion.Euler(0f, east ? -blueYaw : blueYaw, 0f);
                 bay.AddComponent<VehicleBay>().Configure(onlyForBigTeams);
+            }
+        }
+
+        /// <summary>Flat plates without a collider, so nothing trips over them.</summary>
+        private static void CreateBoostPadPair(string name, Vector3 blueCenter, Vector3 size, Transform parent, Material material)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                bool east = side == 1;
+                ProBuilderMesh mesh = ShapeGenerator.GenerateCube(PivotLocation.Center, size);
+                GameObject pad = mesh.gameObject;
+                pad.name = name + (east ? "_E" : "_W");
+                pad.transform.SetParent(parent, false);
+                pad.transform.position = Mirror(blueCenter, east);
+                ApplyMaterial(mesh, material);
+                RemoveColliders(pad);
+                pad.AddComponent<BoostPad>().Configure(new Vector2(size.x, size.z));
+                GameObjectUtility.SetStaticEditorFlags(pad, MapStaticFlags);
             }
         }
 

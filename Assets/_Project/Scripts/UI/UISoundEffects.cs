@@ -23,6 +23,8 @@ namespace FlagBandits.UI
         [SerializeField] private AudioClip meleeWhooshClip;
         [SerializeField] private AudioClip heartbeatClip;
         [SerializeField] private AudioClip footstepClip;
+        [SerializeField] private AudioClip mountedGunShotClip;
+        [SerializeField] private AudioClip boostClip;
 
         private AudioSource audioSource;
 
@@ -49,6 +51,8 @@ namespace FlagBandits.UI
             if (shotgunShotClip == null) shotgunShotClip = CreateNoisePunchClip("SFX_Shotgun", 0.19f, 110f, 0.34f, 0.42f);
             if (meleeWhooshClip == null) meleeWhooshClip = CreateNoisePunchClip("SFX_Melee", 0.12f, 420f, 0.10f, 0.22f);
             if (heartbeatClip == null) heartbeatClip = CreateToneClip("SFX_Heartbeat", new[] { 62f, 52f }, 0.09f, 0.24f);
+            if (mountedGunShotClip == null) mountedGunShotClip = CreateNoisePunchClip("SFX_MountedGun", 0.08f, 170f, 0.26f, 0.30f);
+            if (boostClip == null) boostClip = CreateNoisePunchClip("SFX_Boost", 0.7f, 90f, 0.25f, 0.45f);
             if (footstepClip == null) footstepClip = CreateNoisePunchClip("SFX_Footstep", 0.035f, 140f, 0.045f, 0.09f);
         }
 
@@ -79,6 +83,9 @@ namespace FlagBandits.UI
                 case WeaponType.Shotgun:
                     Instance.PlayOneShotPitched(Instance.shotgunShotClip, 0.85f, Random.Range(0.92f, 1.02f));
                     break;
+                case WeaponType.VehicleMG:
+                    Instance.PlayOneShotPitched(Instance.mountedGunShotClip, 0.55f, jitter);
+                    break;
                 case WeaponType.Melee:
                     Instance.PlayOneShotPitched(Instance.meleeWhooshClip, 0.65f, jitter);
                     break;
@@ -89,6 +96,7 @@ namespace FlagBandits.UI
         }
 
         public static void PlayHeartbeat() => Instance?.PlayOneShot(Instance.heartbeatClip, 0.55f);
+        public static void PlayBoost() => Instance?.PlayOneShot(Instance.boostClip, 0.8f);
         public static void PlayFootstep() => Instance?.PlayOneShotPitched(Instance.footstepClip, 0.35f, Random.Range(0.88f, 1.12f));
 
         private void PlayOneShot(AudioClip clip, float volume)
