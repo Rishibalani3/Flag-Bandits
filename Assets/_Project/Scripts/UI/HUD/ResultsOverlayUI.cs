@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using FlagBandits.Economy;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
 
@@ -8,8 +9,8 @@ namespace FlagBandits.UI
 {
     /// <summary>
     /// End-of-match Results overlay (Phase 8b Step 4, UI_DESIGN.md section 13).
-    /// Displays VICTORY / DEFEAT / DRAW, final scores, MVP card, placeholder coins,
-    /// [2x COINS — watch ad] stub, [PLAY AGAIN], and [MENU].
+    /// Displays VICTORY / DEFEAT / DRAW, final scores, MVP card, [PLAY AGAIN], and [MENU].
+    /// The placeholder coins and [2x COINS — watch ad] stub stay hidden until EconomySettings turns them on.
     /// </summary>
     public class ResultsOverlayUI : MonoBehaviour
     {
@@ -36,6 +37,8 @@ namespace FlagBandits.UI
         [SerializeField] private UIButtonWidget menuButton;
         [SerializeField] private UIToast resultsToast;
 
+        private const float CardHeight = 680f;
+        private const float CardHeightWithCoins = 770f;
         private const float StatsRefreshInterval = 0.5f;
         private float nextStatsRefreshTime;
         private NetworkMatchManager boundMatch;
@@ -56,12 +59,18 @@ namespace FlagBandits.UI
             if (overlayRoot != null) overlayRoot.SetActive(false);
         }
 
-        // Makes room for two stat lines (MVP and you) and keeps the coins clear of the ad button.
+        // Hides coins and ads while they are switched off. Makes room for two stat lines (MVP and you)
+        // and keeps the coins clear of the ad button.
         private void FitCard()
         {
-            if (cardPanel != null) cardPanel.sizeDelta = new Vector2(cardPanel.sizeDelta.x, 770f);
+            var economy = EconomyLocator.Settings;
+            bool showCoins = economy != null && economy.coinsEnabled;
+            if (watchAdButton != null) watchAdButton.gameObject.SetActive(economy != null && economy.ShowAds);
+
+            if (cardPanel != null) cardPanel.sizeDelta = new Vector2(cardPanel.sizeDelta.x, showCoins ? CardHeightWithCoins : CardHeight);
             if (coinsEarnedText != null && coinsEarnedText.transform.parent is RectTransform coinsPill && coinsPill != cardPanel)
             {
+                coinsPill.gameObject.SetActive(showCoins);
                 coinsPill.anchoredPosition = new Vector2(0f, -112f);
             }
             if (mvpStatsText == null) return;
