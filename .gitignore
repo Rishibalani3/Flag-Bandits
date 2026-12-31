@@ -55,3 +55,6 @@ Assets/Photon/FusionDemos/
 Assets/Photon/FusionDemos.meta
 Assets/Photon/FusionMenu/
 Assets/Photon/FusionMenu.meta
+
+# Android NDK/CMake intermediates
+/.utmp/
