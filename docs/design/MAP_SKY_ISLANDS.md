@@ -1,6 +1,10 @@
-# Map 3 — Sky Islands (spec v1, build-ready, by Claude)
+# Map 3 — Sky Islands (spec v2, by Claude)
 
-> Post-MVP map. Build it **exactly** after Rishi approves section 16. If a number
+> **v2, 2026-12-31:** all 8 questions answered by Rishi (section 16), numbers checked against the
+> current game (160 HP, 32 ticks/s, 8v8 rooms), touch jetpack added (section 17), build order split
+> into small steps (section 14). Nothing is built yet. **Start with step 1: the jetpack prototype.**
+>
+> Post-MVP map. Build it **exactly** as written. If a number
 > looks wrong or two objects overlap badly, write it under PROGRESS.md → "Open
 > Questions" and ask Rishi. Don't improvise.
 
@@ -11,7 +15,6 @@
 | Moment | What happens | Why it's different |
 |---|---|---|
 | **The Trust Fall** | You grab the flag, run off the front of the enemy base and drop 12 m into empty sky… onto the back of a passing whale. It carries you home | The best escape on the map looks like a mistake. It only works if you know the timing |
-| **The High-Five** | You're out of fuel and falling. A teammate flies into you, and the touch gives you their fuel | A mid-air rescue that needs no button. It's how half-fuel carriers survive |
 | **The Balloon Flag** | A carrier dies over the void. The flag pops a balloon and **hangs in mid-air for 10 s** | Both teams jump into nothing to grab it |
 | **Burn the Bridge** | The Cracker Bridge falls apart 0.8 s behind whoever crosses it | The carrier's escape destroys the chasers' path |
 | **Pop-Up Surprise** | An updraft shoots you from the lowest island through the hole in the Donut, right beside the anti-air gunner | The deadliest gun on the map has a hole in the floor next to it |
@@ -24,12 +27,13 @@ Falling always kills. Everything above is a way to *almost* fall.
 ## 1. Conventions (read first)
 
 - Same conventions as `MAP_RUINED_TOWN.md` section 1, but **y = 0 is the top of the home islands**. There is no ground.
-- **Blue (Team A) = West (−X). Orange (Team B) = East (+X).** North = +Z (Crown). South = −Z (Ring Run).
+- **Blue (Team A) = West (−X). Red (Team B) = East (+X).** North = +Z (Crown). South = −Z (Ring Run).
+- **Colours are per viewer:** every player sees their own team as Blue and the enemy as Red (`TeamView`). "Blue" and "Red" in this file mean the real Team A and Team B. Team-coloured blocks must use the materials `M_TeamBlue` / `M_TeamRed`, and the scene needs a `TeamMaterialSwapper`, as in Ruined Town.
 - **Mirror rule:** every `_W_` object has an `_E_` twin at **(−x, y, z)**. rotY → −rotY, rotZ → −rotZ. Wedges flip their high edge. Objects without `_W_` are single.
 - Boxes are **Center** + **Size**, axis-aligned. The box is the collider. Rocky undersides are **visual only, no collider**.
 - Player pivot = capsule center: **spawn y = surface + 1.1**. Pad and link points use surface height.
 - **Kill plane: y = −24** (`killY`). It's instant death, not a teleport.
-- **Every number that affects gameplay is a tuning knob** in a ScriptableObject (section 12). Damage values assume 100 HP: scale them if player HP changes in Phase 9.
+- **Every number that affects gameplay is a tuning knob** in a ScriptableObject (section 12). Damage values are for the current **160 HP** (`HealthSettings_Player`: healing starts 4 s after the last hit, 20 HP/s, half for carriers). Recheck section 8 if that changes.
 
 ## 2. Metrics → geometry rules
 
@@ -37,16 +41,20 @@ Falling always kills. Everything above is a way to *almost* fall.
 
 | Value | Number | Notes |
 |---|---|---|
-| Control | jump, then **hold Jump in the air** | Same button on mobile, so no new control |
+| Control (PC) | jump, then **hold Jump in the air** | Touch: section 17 |
+| **Waits for the top of the jump** | yes (`waitForJumpTop`) | Holding Jump from the ground burns nothing until the jump stops rising. Without this rule, holding the button costs a carrier 15 to 20% of their reach, and four hops then need 90% or more of it. Walking off an edge or pressing again later starts the thrust at once |
 | Fuel | **1.6 s** of thrust. **Carrier 0.8 s** (locked half-fuel rule) | |
 | Thrust / gravity | 34 up / −20 m/s² | |
 | Max climb speed | 7.5 m/s | |
 | Refuel | only while grounded: after 0.2 s, at 1.6 fuel-seconds per second | A carrier is full after 0.7 s, a normal player after 1.2 s |
-| Speed in the air | unchanged: 6 / 9 / 4.5 m/s | |
+| Speed in the air | unchanged: 6 walk / 9 sprint / 4.5 carrier m/s | Touch players sprint by pushing the move stick to the edge, so their normal air speed is 9. Carriers can't sprint |
+| Jump helpers | existing: 0.10 s late jump after an edge, 0.12 s early jump before landing | A press within 0.10 s of leaving an edge is a normal jump and costs no fuel |
 
 Picking up the flag cuts your fuel to 0.8 s at once if you have more.
 
-### 2.2 Reach (simulated at 64 ticks/s: full jump, then thrust from the top of the jump)
+### 2.2 Reach (full jump, then thrust from the top of the jump)
+
+Re-simulated on 2026-12-31 at the game's current 32 ticks/s: every number below still holds within 0.3 m. Not tried in the game yet. Build steps 1 to 2b do that.
 
 Max climb: **13.0 m** normal, **7.1 m** carrier.
 
@@ -82,7 +90,7 @@ Max climb: **13.0 m** normal, **7.1 m** carrier.
 ### 2.4 Unchanged rules
 Cover ≤ 1.2 m. Walls ≥ 2.2 m (the jetpack clears them, so walls here only block shots). Flag pickup radius 1.8 m, capture 2.2 m, max height difference 2.5 m. No ladders on this map.
 
-**Fall times:** Home deck → kill plane 1.55 s. Home deck → whale 1.1 s. Crown (y 12) → kill plane 1.9 s. That's how long a teammate has for a High-Five.
+**Fall times:** Home deck → kill plane 1.55 s. Home deck → whale 1.1 s. Crown (y 12) → kill plane 1.9 s.
 
 ## 3. Views (schematic, not to scale)
 
@@ -118,7 +126,7 @@ The whales swim an oval through (±34, 0) and (0, ±22), 12 m below home level.
 | Belly | −6 to −12 | Hidden from the cannon, one mistake from death |
 | Ring Run | 0 to 6, no floor | Fastest, all or nothing |
 
-## 4. Bases (Blue shown. Orange = mirror)
+## 4. Bases (Blue shown. Red = mirror)
 
 Home island: **x −60..−40, z −11..11**, top y 0. The front edge (x −40) between the two porches is open. That's where Trust Falls start.
 
@@ -128,7 +136,7 @@ Home island: **x −60..−40, z −11..11**, top y 0. The front edge (x −40) 
 | B_W_Pedestal | (−50, 0.5, 0) | (5, 1, 5) | top **y = 1.0** |
 | B_W_RampE | (−46.25, 0.5, 0) | (2.5, 1, 2.5) | wedge. High edge x = −47.5, low edge x = −45. 21.8° |
 | B_W_RampS | (−50, 0.5, −3.75) | (2.5, 1, 2.5) | wedge. High edge z = −2.5, low edge z = −5 |
-| HM_W_SpawnScreen | (−54.75, 1.2, 0) | (0.5, 2.4, 15) | front wall of the spawn room. Leaves a 3 m exit at each end |
+| HM_W_SpawnScreen | (−54.75, 1.2, 0) | (0.5, 2.4, 17) | front wall of the spawn room. Leaves a 2 m exit at each end |
 | HM_W_WallBack | (−59.75, 1.5, 0) | (0.5, 3, 22) |  |
 | HM_W_SpawnLip | (−53.75, 2.7, 0) | (0.5, 0.6, 21) | stops sniper shots under the roof edge. 2.4 m clearance |
 | HM_W_WallN | (−56.5, 1.5, 10.75) | (6, 3, 0.5) | protects the spawns |
@@ -141,19 +149,21 @@ Home island: **x −60..−40, z −11..11**, top y 0. The front edge (x −40) 
 
 **TeamBaseZone:** `Base_TeamA` at (−50, 0, 0), `FlagPedestal` at **(−50, 1.0, 0)**. `Base_TeamB` at (50, 0, 0), `FlagPedestal` at (50, 1.0, 0).
 
-**Spawns** (inside the spawn room, in index order):
+**Spawns** (inside the spawn room, in index order). Place these 5:
 
-| Index | Blue (yaw 90) | Orange (yaw −90) |
+| Index | Blue (yaw 90) | Red (yaw −90) |
 |---|---|---|
-| 0 | (−57, 1.1, 0) | (57, 1.1, 0) |
-| 1 | (−57, 1.1, 2.5) | (57, 1.1, 2.5) |
-| 2 | (−57, 1.1, −2.5) | (57, 1.1, −2.5) |
-| 3 | (−57, 1.1, 5) | (57, 1.1, 5) |
-| 4 | (−57, 1.1, −5) | (57, 1.1, −5) |
+| 0 | (−57.8, 1.1, 0) | (57.8, 1.1, 0) |
+| 1 | (−57.8, 1.1, 1.8) | (57.8, 1.1, 1.8) |
+| 2 | (−57.8, 1.1, −1.8) | (57.8, 1.1, −1.8) |
+| 3 | (−57.8, 1.1, 3.6) | (57.8, 1.1, 3.6) |
+| 4 | (−57.8, 1.1, −3.6) | (57.8, 1.1, −3.6) |
+
+`TeamBaseZone` adds 4 more by itself for 8v8: (−57.8, ±6.1) and (−56.0, ±3.6). Bots fill the **last** slots first, so those are used even in a 1v1. The v1 positions put two of them inside the SpawnScreen, which is why the row moved and the screen grew. Checked: all 9 slots are clear of walls and can't be seen from K1, K2 or K3, standing or flying up to 13 m above them.
 
 The jetpack stays off for 0.5 s after a respawn, so nobody launches into the roof.
 
-## 5. Islands (Blue half shown. Orange = mirror)
+## 5. Islands (Blue half shown. Red = mirror)
 
 ### 5.1 Deck: Orchard
 
@@ -230,12 +240,16 @@ The hole is **6 × 6 m** at the exact center. The cannon is on the north side at
 | Aim limits | pitch −10° to +75°, full 360° |
 | Shell speed / reload | 45 m/s / 1.2 s |
 | Burst radius | 5 m |
-| Damage | 40 at the center → 15 at the edge |
-| **Fuel drain** | **0.8 s**: half a normal tank, or **a carrier's whole tank** |
+| Damage | **65** at the center → **25** at the edge (3 direct hits kill, as planned at 100 HP) |
+| **Fuel drain** | **0.8 s** (half a tank) from normal players, **0.2 s** (a quarter) from a flag carrier |
 | Players on the ground | **0 damage, 0 drain** (`groundedMultiplier` 0) |
 | Operator | exposed, can't hold the flag (same as the mortar) |
 
-It doesn't really kill people, **it makes them fall**. That's what the High-Five and the whales are for.
+It mostly doesn't kill people, **it makes them fall**.
+
+**Why carriers lose less:** with the full 0.8 s, a carrier hit in about the first half of a Deck or Crown hop always falls (simulated), and without the High-Five nobody can save them. With 0.2 s, one hit never drops a carrier who flies the hop well, but one hit plus starting the thrust 0.3 s late does on every uphill hop. A second hit in the same hop comes too late to matter for fuel (reload 1.2 s), but it still costs up to 65 HP. If the cannon feels harmless against carriers in step 11, raise `carrierFuelDrain` to 0.3. At 0.4 they fall again as with the full drain.
+
+**Aiming needs its own view:** the player camera only looks up 35°, and the cannon aims up to 75°. Use `ThirdPersonCamera.SetExternalViewOverride`, as the mortar does. The touch action button already shows any prompt's short label, but its EXIT label is tied to `IsOperatingMortar`, so the cannon needs the same state.
 
 ### 6.3 Range and sightlines (muzzle at (0, 8, 7.5))
 
@@ -301,19 +315,16 @@ The first ring is 8 m from the pier, and a carrier gets there with an empty tank
 
 - **Every 18 s both bases have a whale below them at the same moment**, so it's fair for both teams.
 - The whale stays under the open front edge for about **4 s**. A whale call plays 3 s before.
-- **Trust Fall check:** the fall is 12 m and takes 1.1 s. A carrier drifts 4.9 m and lands at x 35.1. The whale's back covers x 30.5–37.5 ✅. A sprinter overshoots (9.9 m), so let go of the stick.
+- **Trust Fall check:** the fall is 12 m and takes 1.1 s. A carrier drifts 4.9 m and lands at x 35.1. The whale's back covers x 30.5–37.5 ✅. A sprinter overshoots (9.9 m), so let go of the stick. That includes touch players without the flag, who sprint at the edge of the stick.
 - The ride from one base to the other takes **18 s**, which is faster than walking with the flag. You refuel while you ride.
 - Getting off: whale (−12) → Porch (−6) → Home (0). Each climb is 6 m of the carrier's 7.1 m ✅.
 - Collision check: the whale plus a 2 m tall rider was tested at 720 points of the lap. It touches nothing ✅. Rocky undersides must stay above y −9 anywhere near the oval.
 - **Never drop the flag on a whale:** a flag dropped above one ignores it and gets a balloon instead (7.5).
 
-### 7.4 The High-Five (`JetpackSettings`)
-When two teammates pass within **2 m** in the air and one has **less than 0.2 s** of fuel:
-- the one who's low gains **0.6 s** (never above their own maximum) and stops falling for a moment,
-- the other loses 0.6 s (never below 0),
-- the same pair can't do it again for 3 s. Big clap sound, "SAVED!" banner, and it counts as an assist.
+### 7.4 Backlog: the High-Five (not in this build)
+Rishi, 2026-12-31: keep it in the backlog and maybe add it later. The idea: a falling player with under 0.2 s of fuel who passes within 2 m of a teammate in the air takes 0.6 s of fuel from them, with a 3 s cooldown per pair.
 
-For a carrier, 0.6 s is three quarters of a tank. **Escorts are worth more here than on any other map.**
+**Easy to add later** if two rules are kept: fuel stays one number in its own script (`PlayerJetpack`), and only the owner changes it, through methods like `AddFuel` and `DrainFuel`. The cannon needs `DrainFuel` anyway. What's missing after that is the touch check, one RPC, a sound and a banner. The game also has no "assist" stat today, so a reward would need a new `StatEvent`. If it's added, look at the carrier's cannon drain (6.2) again.
 
 ### 7.5 The Balloon Flag (`MapRules_SkyIslands`)
 - Carrier dies above an island: the flag drops onto it as usual (the check goes 25 m down).
@@ -322,19 +333,26 @@ For a carrier, 0.6 s is three quarters of a tank. **Escorts are worth more here 
 
 ## 8. Weapons
 
-| Weapon | Damage | Rate | Range | Ammo | Notes |
-|---|---|---|---|---|---|
-| Pistol | 20 | 5/s | 60 | ∞ | existing, everyone |
-| **SMG** (new) | 11 | 13/s | 30 | 40 / 120 | 3° spread. Best in the air |
-| Shotgun | 12 × 8 | 1.25/s | 22 | 8 / 16 | existing |
-| **Sniper** (new) | 80 | 0.7/s | **55** | 5 / 10 | 2.5× zoom, accuracy drops to 4° in the air |
-| **Grenade launcher** (new) | 70 → 20 | 1/s | 24 m/s arc | 4 / 8 | explodes on contact, 3.5 m splash |
+Damage gets weaker with distance (`WeaponSettings` falloff). "Kill" = hits needed from the full 160 HP, and the time from the first to the last hit if none miss.
+
+| Weapon | Damage | Falloff | Rate | Range | Ammo | Kill, up close | Notes |
+|---|---|---|---|---|---|---|---|
+| Pistol | 20 | 12–35 m, down to ×0.45 | 5/s | 60 | ∞ | 8 hits, 1.4 s | existing, everyone |
+| **SMG** (new) | 11 | 10–28 m, down to ×0.5 | 13/s | 30 | 40 / 120 | 15 hits, 1.1 s | 3° spread. Best in the air |
+| Shotgun | 12 × 8 | 6–20 m, down to ×0.25 | 1.25/s | 22 | 8 / 16 | 2 shots, 0.8 s | existing |
+| **Sniper** (new) | 80 | **none, keep it off** | 0.7/s | **55** | 5 / 10 | **2 hits, 1.4 s** | 2.5× zoom, accuracy drops to 4° in the air |
+| **Grenade launcher** (new) | 70 → 20 | by blast distance | 1/s | 24 m/s arc | 4 / 8 | 3 direct hits, 2 s | explodes on contact, 3.5 m splash |
+
+- **Sniper:** 2 × 80 is exactly 160. Any falloff, or healing between the hits (starts after 4 s), makes it 3 hits.
+- **Launcher:** Rishi chose to keep 70 damage (3 hits). One pickup holds 4 shots, so it can kill about one player alone.
+- **Pistol against the cannon operator:** 10 hits from K3 (18 m), 13 from K2 (26.5 m). The sniper needs 2 from either.
+- **Zoom button:** right mouse on PC. On touch there's no button for it yet (section 17.6).
 
 Friendly fire is off for all of them and for the cannon. Your own grenades still hurt you at ×0.5.
 
 ### 8.1 Pickups (mirrored unless "single")
 
-| Pickup | Blue | Orange | Notes |
+| Pickup | Blue | Red | Notes |
 |---|---|---|---|
 | PK_SMG | (−30.5, 2.05, −4) | (30.5, 2.05, −4) | Orchard, first stop from home |
 | PK_SMG_Pier | (−34, 0.05, −21) | (34, 0.05, −21) | Pier, start of the Ring Run |
@@ -342,7 +360,7 @@ Friendly fire is off for all of them and for the cannon. Your own grenades still
 | PK_Sniper | (−19, 14.05, 24.5) | (19, 14.05, 24.5) | K2 |
 | PK_GrenadeLauncher | (0, −8.95, −5.5) | single | Cellar, contested |
 
-Respawn 20 s (existing `PickupSettings`). Sniper 40 s.
+Respawn 20 s (existing `PickupSettings`). Sniper 40 s: today one `respawnSeconds` covers every pickup, so this needs its own field.
 
 ### 8.2 Sniper sightlines (55 m range)
 
@@ -354,7 +372,7 @@ Respawn 20 s (existing `PickupSettings`). Sniper 40 s.
 | K2 ↔ K2 | 44.0 | ⚠ sniper duel across the Crown |
 | K2 / K3 → cannon operator | 26.5 / 18.4 | ⚠ the main answer to the cannon |
 | K1 above a base → its flag | 23.6 | ⚠ an attacker who gets this far earns it |
-| K1, K2, K3 → any of the 5 spawns (feet to head) | 29–63 | ✅ always blocked by the spawn room |
+| K1, K2, K3 → any of the 9 spawn slots (feet to head) | 19–78 | ✅ always blocked by the spawn room |
 
 ## 9. Player counts
 
@@ -362,7 +380,10 @@ Respawn 20 s (existing `PickupSettings`). Sniper 40 s.
 |---|---|
 | 1v1 / 2v1 | Whales and rings give a lone carrier a way home. The cannon can only be used by someone who isn't chasing |
 | 3v3 | One each for the Crown, Deck and escort |
-| 5v5 | All four layers are active, with a gunner and a sniper per team |
+| 5v5 (Quick Play maximum) | All four layers are active, with a gunner and a sniper per team |
+| 6v6 to 8v8 (Private Rooms only, the host picks) | Works on paper: 9 spawn slots per team and six routes. **Not designed for it**, so playtest it and check the frame rate (section 15) |
+
+Private Rooms start with 2 players in total, bots included, and teams can be uneven.
 
 ## 10. NavMesh and bots
 
@@ -405,9 +426,8 @@ With these links the home, Porch, Root, Cellar, Donut, Orchard, Crown and Pier i
 |---|---|
 | Routes | Deck, Belly and Crown. Never the rings, Cracker Bridge or whales |
 | Balloon flag over the void | `NavMesh.SamplePosition` finds nothing within 4 m, so today a bot would stop. New rule: go to the nearest island edge within 15 m and shoot enemies who try for it |
-| Weapons | SMG and shotgun. No sniper or grenade launcher in v1 |
+| Weapons | SMG and shotgun. No sniper or grenade launcher in v1. `BotLoadout` only knows rifle and shotgun today, so the SMG must be added |
 | Cannon | Bots don't use it in v1 |
-| High-Five | Bots can **give** one. They don't fly out to do it |
 | `rallyDistance` 42 | Attackers group up on the Donut. Fine, because the cannon can't hurt players on the ground |
 
 This map is good for bots from the first version: they can run three full capture routes. A bot carrier needs about 21 s for the Deck route.
@@ -429,17 +449,19 @@ Core tension: **every route home trades floor for time.** The five running route
 
 | Asset | Fields (starting values) |
 |---|---|
-| `MapRules_SkyIslands` | killY −24, fallKills true, jetpackEnabled true, flagBalloonMinY −6, flagBalloonMaxY 16, knockoutCreditSeconds 5 |
-| `JetpackSettings` | fuelSeconds 1.6, carrierFuelMultiplier 0.5, thrust 34, maxRiseSpeed 7.5, refuelDelay 0.2, refuelPerSecond 1.6, respawnLockSeconds 0.5, highFiveRadius 2, highFiveFuel 0.6, highFiveLowFuel 0.2, highFiveCooldown 3 |
+| `MapRules_SkyIslands` (read by a `MapRulesSource` in the scene. **No source in the scene = today's rules**) | jetpackEnabled true, killY −24, fallKills true, flagBalloonMinY −6, flagBalloonMaxY 16, knockoutCreditSeconds 5 |
+| `JetpackSettings` | fuelSeconds 1.6, carrierFuelMultiplier 0.5, thrust 34, maxRiseSpeed 7.5, refuelDelay 0.2, refuelPerSecond 1.6, respawnLockSeconds 0.5, waitForJumpTop true, touchFlyMode (section 17), lowFuelFraction 0.25 |
 | `RingSettings` | radius 2.2, boostSpeed 16, carrierBoostMultiplier 0.75, boostSeconds 0.9, reuseSeconds 3 |
 | `UpdraftSettings` | riseSpeed 14, refuels true |
 | `WhaleSettings` | radiusX 34, radiusZ 22, lapSeconds 36, topY −12, backSize (7, 16), callLeadSeconds 3 |
 | `CrumbleSettings` | fallDelay 0.8, returnSeconds 8 |
-| `AACannonSettings` | minRange 8, maxRange 38, minPitch −10, maxPitch 75, shellSpeed 45, reloadSeconds 1.2, burstRadius 5, proximityRadius 3, maxDamage 40, minDamage 15, fuelDrain 0.8, groundedMultiplier 0, interactRadius 2.6, maxOperateDistance 3.4 |
-| `WeaponSettings_SMG`, `_Sniper`, `_GrenadeLauncher` | section 8 |
+| `AACannonSettings` | minRange 8, maxRange 38, minPitch −10, maxPitch 75, shellSpeed 45, reloadSeconds 1.2, burstRadius 5, proximityRadius 3, maxDamage 65, minDamage 25, fuelDrain 0.8, carrierFuelDrain 0.2, groundedMultiplier 0, interactRadius 2.6, maxOperateDistance 3.4 |
+| `WeaponSettings_SMG`, `_Sniper`, `_GrenadeLauncher` | section 8. Turn `enableDamageFalloff` **off** on the sniper (it's on by default) |
+| `PickupSettings` (new field) | sniperRespawnSeconds 40 |
+| `MobileControlsSettings` (new fields, all maps) | touchSprintMode Edge, sprintButtonOffset 200, sprintButtonReach 140, sprintButtonAngle 35, sprintButtonSize 120 |
 | `BotSettings` (new fields) | jetHopApex 2, updraftSpeed 14, balloonGuardDistance 15 |
 
-If you change `fuelSeconds`, `thrust`, `carrierFuelMultiplier` or the walk speed, **recheck section 2.3**. Those numbers decide whether hops are possible.
+If you change `fuelSeconds`, `thrust`, `maxRiseSpeed`, `carrierFuelMultiplier`, the jump height or the walk speed, **recheck section 2.3**. Those numbers decide whether hops are possible.
 
 ## 13. Netcode (Fusion 2 Shared Mode)
 
@@ -447,38 +469,91 @@ If you change `fuelSeconds`, `thrust`, `carrierFuelMultiplier` or the walk speed
 |---|---|---|---|
 | Jetpack | each player | fuel (1 float), `IsAirborne`, `IsThrusting` (for the flame) | Part of client-owned movement |
 | Rings, updrafts | each player | none | Pure local checks against their own player. **No network cost** |
-| Whales | nobody (calculated) | none | `MapClock` start tick from the Master Client. `t = (Runner.Tick − StartTick) × Runner.DeltaTime` |
+| Whales | nobody (calculated) | none | `MapClock` start tick from the Master Client (Desert Rally's train uses the same `MapClock`: build it once, share it). `t = (Runner.Tick − StartTick) × Runner.DeltaTime` |
 | Whale riders | each player | none extra | The owner adds the whale's movement to their own each tick |
 | Cracker stones | Master Client | 9 "touched" ticks | The player's owner reports the first touch. Lag can only make a stone fall *late*, never early |
 | Cannon | Master Client | operator, aim, shell, reload | Same pattern as `NetworkMortar`. Victim's owner applies the damage and drain, and ignores both if it's on the ground |
-| High-Five | the player who's low | RPC to the helper | The falling player's owner detects the touch, refuels itself, and tells the helper's owner to lose 0.6 s |
 | Balloon flag | Master Client | existing flag state | Uses the existing `Dropped` state and `WorldAnchorPosition` |
 | Falling | each player | existing health | The owner kills itself below `killY` |
 
-- **Known look:** other riders are drawn slightly in the past, so at 100 ms delay they appear to slide up to about 0.6 m on a whale's back. The back is flat and 16 m long, so they never look like they're floating. If it bothers players, send positions relative to the whale.
-- **Kill credit:** an enemy who hurt or drained you in the last 5 s gets the kill when you fall.
+- **Known look:** other riders are drawn slightly in the past, so they appear to slide on a whale's back: about 0.7 to 1.1 m at the 189 ms delay measured on 2026-12-30. The back is flat and 16 m long, so they never look like they're floating. If it bothers players, send positions relative to the whale.
+- **Kill credit:** an enemy who hurt you in the last 5 s gets the kill when you fall (and the carrier bonus if you had the flag). `NetworkHealth` keeps only the last attacker's name and team today, so it must also remember their id and the time.
 
 ## 14. Build instructions
 
 1. **Editor script:** `Assets/_Project/Scripts/Editor/SkyIslandsBlockoutBuilder.cs`, menu `Flag Bandits/Build Sky Islands Blockout`. Same approach as `RuinedTownBlockoutBuilder`: data table, mirrored in code, re-runnable.
-2. **Scene:** `Assets/_Project/Scenes/Map_SkyIslands.unity`. Add it to `RoomSettings.availableMapScenes` and `availableMapLabels` ("Sky Islands").
+2. **Scene:** `Assets/_Project/Scenes/Map_SkyIslands.unity`. Add it to the Build Settings scene list, and to the **end** of `RoomSettings.availableMapScenes` and `availableMapLabels` ("Sky Islands"). Quick Play always loads the first map in that list, so Ruined Town must stay first. Sky Islands is then Private Rooms only until Rishi decides otherwise.
 3. **Hierarchy:** the Ruined Town groups (minus `Ladders` and `Doors`) plus `AirFeatures` (rings, updrafts), `Whales`, `CrackerBridge` and `Cannon`.
 4. **Colliders:** BoxCollider on everything except wedges (MeshCollider). Whales: one kinematic BoxCollider on a new layer `MovingPlatform`. Rings and updrafts: no colliders, calculated.
 5. **Static:** islands and cover. Not whales, stones, rings or pickups.
 
-### Build order (stop at any line and the map still works)
+### Build order
 
-| Step | Work | Tier |
-|---|---|---|
-| 1 | Greybox, bases, `MapRules`: falling kills, balloon flag | STRONG |
-| 2 | Jetpack + carrier half fuel + fuel ring on the HUD | STRONG |
-| 3 | Updrafts, then NavMesh links + bot hops | STRONG |
-| 4 | `MapClock` + whales | STRONG |
-| 5 | Rings | FAST |
-| 6 | Anti-air cannon | STRONG |
-| 7 | High-Five | STRONG |
-| 8 | SMG, sniper, grenade launcher | FAST |
-| 9 | Cracker Bridge | FAST |
+One step per session. Test it, then **play one Ruined Town match (Quick Play, with bots)** before the next step. Steps 1, 2a and 2b come first because every island distance depends on how the jetpack really feels.
+
+| Step | Build | Done when | Could break in Ruined Town | Tier |
+|---|---|---|---|---|
+| **1** | **Jetpack prototype in a test scene, PC only** (details below) | Every test lane gives the expected result | Jump and gravity: jump height 1.8 m, ladders, late and early jump, jumping off a ladder | STRONG |
+| 2a | Jetpack on the phone: fly with the stick and with Jump (17.2, A and B) | Both ways work, and the lanes still pass with each | Move stick, sprint at the edge, the Jump button. A Jump button stuck on after locking the phone | STRONG |
+| 2b | Sprint button above the stick (17.2, C; rules in 17.4), in the same test APK | Rishi has tried every mix on his phone and picked one way to fly **and** one way to sprint | **Sprint on every map.** Keep `touchSprintMode` on Edge until Rishi picks, so Ruined Town plays as today. If he picks the button: test sprint, strafing, carriers and the sprint hint there | STRONG |
+| 3 | Greybox of the map, bases, spawns, pickup markers. Bots off | 8 test players spawn clear of walls. All of section 2.3 can be flown, with and without the flag | Nothing in play, only the map list: check that Quick Play still opens Ruined Town | FAST |
+| 4 | `MapRules` falling: below `killY` you die, "The Void" label, 5 s kill credit | You die every time and nobody goes home with the flag. The right player gets the kill | Falling out of the map must still put you back at spawn there. Kill feed, score and carrier bonus | STRONG |
+| 5 | Jetpack online: flame, `IsAirborne`, respawn lock, fuel display (needs the UI_DESIGN additions in 17.6) | Two clients see each other's flames. Picking up the flag cuts the fuel at once | Player prefab and respawn. The fuel display must not show there | STRONG |
+| 6 | Balloon flag | Drop it over the void: it hangs 10 s, both teams can touch it, then it goes home | Flag drops on roofs, stairs and ladders. The 10 s return | STRONG |
+| 7 | Updrafts (center and both geysers) | They lift a carrier to the Donut and to K1 | Nothing: no shared code outside the jetpack | FAST |
+| 8 | NavMesh, links, bot hops, bots on | Bots capture by the Deck, Belly and Crown | Bots on ladders and roof drops, because `BotMotor` handles those links too | STRONG |
+| 9 | `MapClock` + whales (reuse Desert Rally's `MapClock` if it exists) | Trust Fall lands 9 of 10. Both clients see the same whale place | Flag drop check and camera collision, if the new layer is set up wrong | STRONG |
+| 10 | Rings | Run times match 7.2. A carrier who misses one falls | Nothing | FAST |
+| 11 | Anti-air cannon | No effect on grounded players. Carrier loses 0.2 s, others 0.8 s | The mortar, if code is shared with it: mount, exit, touch buttons | STRONG |
+| 12 | SMG (and bots use it) | 15 hits kill up close | Rifle and shotgun pickups and ammo. Add new enum values **at the end** of `WeaponType` and `PickupType`, or saved pickups change type | FAST |
+| 13 | Sniper: zoom, no falloff, 40 s respawn | 2 hits kill at 50 m | Camera view and sensitivity after zooming. Pickup times must stay 20 s | FAST |
+| 14 | Grenade launcher | 3 direct hits kill | Hand grenades: bounce, timer, damage | FAST |
+| 15 | Cracker Bridge | Stones fall for everyone at the same time and come back | Nothing | FAST |
+| 16 | Full playtest: 5v5, then 8v8, on a cheap phone | The checklist below. Rishi decides on flag throwing and the High-Five | – | Mixed |
+
+### Step 1 in detail: the jetpack prototype
+
+**Goal:** find out if the reach numbers in 2.2 are true in the game. No network, no map, no art.
+
+**Before starting:** Unity must be free (the Desert Rally session uses it too), and the open changes in `PlayerMovement.cs` should be committed first.
+
+1. **New files**
+   - `Scripts/Player/JetpackSettings.cs` + `Settings/JetpackSettings.asset`: the values in section 12.
+   - `Scripts/Player/PlayerJetpack.cs`: holds the fuel and nothing else. It gives `Fuel`, `IsThrusting`, `AddFuel`, `DrainFuel`, and one method that takes the current vertical speed and returns the new one.
+   - `Scripts/Gameplay/MapRules.cs` (ScriptableObject, only `jetpackEnabled` for now) and `MapRulesSource.cs` (scene component that points to it).
+   - `Scripts/Editor/JetpackTestSceneBuilder.cs`, menu `Flag Bandits/Build Jetpack Test Scene`, makes `Scenes/Test_Jetpack.unity`. Copy the light, camera and `Player` prefab setup of `OfflineTest.unity`, which already runs the player without Photon.
+2. **Change in `PlayerMovement` (small):**
+   - If the scene has a `MapRulesSource` with `jetpackEnabled`, add `PlayerJetpack` to the player at runtime. **Otherwise nothing changes**, so the prefab and Ruined Town are untouched.
+   - Read "Jump held" next to the existing "Jump pressed". Ignore it while `IsEditingLayout`.
+   - In `HandleJumpAndGravity`, after gravity is added: `speed = max(speed, min(speed + thrust × dt, maxRiseSpeed))` while Jump is held, fuel is left, the player is off the ground, and the jump has reached its top (`waitForJumpTop`). It must never slow down a rise that is already faster, such as the jump itself.
+   - Only with a jetpack: set upward speed to 0 when the body hits a ceiling.
+   - No thrust on ladders or while operating the mortar.
+3. **Test scene:** start pads are 8 × 1 × 8 with the top at y = 20 and the front edge at x = 0. Landing pads are 8 × 1 × 8 and start at x = gap. Lanes are 14 m apart in z. A miss falls to y −10, where the existing reset puts you back at the start.
+
+| Lane | Gap | Landing top y | Stands for | Carrier | Normal player |
+|---|---|---|---|---|---|
+| 1 | 7.0 | 22 | Home → Orchard | lands | lands |
+| 2 | 7.0 | 24 | Orchard → Donut | lands | lands |
+| 3 | 8.0 | 22 | K1 → K2 → K3 | lands | lands |
+| 4 | 8.0 | 20 | Home → Pier | lands | lands |
+| 5 | 8.5 | 19 | Root → Cellar, and back | lands both ways | lands |
+| 6 | 8.1 | 18 | Porch → Root, and back | lands both ways | lands |
+| 7 | 12.0 | 20 | too far for a carrier (reach 11.0) | **must fall** | lands (reach 21) |
+| 8 | 0 | 26 | Porch → Home climb (6 m) | lands | lands |
+| 9 | 0 | 32 | 12 m climb | **must fall short** (7.3 m) | lands (13 m) |
+| 10 | 2.5 | 8, pad 7 × 1 × 16 | Trust Fall: walk off, no jump | lands about 4.9 m out | sprinting overshoots |
+| 11 | – | ceiling underside at y 24 over the start pad | ceiling test | drops at once, never sticks | same |
+
+4. **Debug keys and text (test scene only):** a key that switches carrier on and off (`SetCarryingFlag`), and on-screen fuel, height, highest point and distance of the last flight.
+5. **Done when:**
+   - [ ] Every lane gives the result in the table, **by just holding Jump from the ground**. Carrier lanes: 9 of 10 tries.
+   - [ ] Highest climb is about 13 m normal and 7 m carrier.
+   - [ ] A carrier who takes off again at once, without waiting 0.7 s, falls on lanes 1 to 6.
+   - [ ] Results are the same at 30 and 60 FPS (offline movement runs per frame, online at 32 ticks/s).
+   - [ ] Ruined Town: jump height, ladders and a full bot match feel exactly as before. 0 console errors.
+6. **If a lane fails:** first change `JetpackSettings`, then re-measure. Move islands (2.3) only if no setting feels good, and write the new numbers into this spec before step 3.
+
+**Steps 2a and 2b** add the touch controls to the same scene, in their own test APK (don't leave the test scene in the Build Settings list). Put two switches on the test screen, one for the flying mode and one for the sprint mode, so Rishi can compare without a new APK. Not checked yet: whether `GameHUD.prefab` with its touch controls runs in a scene without Photon. If it doesn't, use `NetworkTest.unity` as the base instead.
 
 ### ⚠ Existing code that must change first (found while checking the code)
 
@@ -489,9 +564,11 @@ If you change `fuelSeconds`, `thrust`, `carrierFuelMultiplier` or the walk speed
 | `PlayerMovement` vertical speed | Hitting a ceiling doesn't stop upward speed, so a jetpack would stick to island undersides | Set upward speed to 0 on a ceiling hit |
 | `PlayerMovement` input | Jump is a single press | Also read "Jump held" (keyboard + `MobileInputState`) |
 | `BotMotor.TickDrop` | Only made for falling | Add the `JetHop` arc |
-| `NetworkHealth.ResolveAttackerName` | A death with no attacker shows as "Self" | Add a "The Void" label and the 5 s kill credit |
+| `NetworkHealth.ResolveAttackerName` | A death with no attacker shows as "Self". The last attacker's id isn't kept | Add a "The Void" label and the 5 s kill credit |
+| `WeaponLoadout.GrantPickup`, `NetworkPickup`, `BotLoadout` | Know only rifle, shotgun and grenades. An unknown pickup gives nothing | Add the SMG, sniper and launcher |
+| `PlayerSettings.fallResetY` | One value (−10) for all maps, and the whales swim at −12 | `MapRules.killY` replaces it on this map only |
 
-The HUD needs a fuel ring around the crosshair. **That needs a UI_DESIGN.md addition first.**
+All of these were checked again in the code on 2026-12-31. The HUD needs a fuel display. **That needs a UI_DESIGN.md addition first** (section 17.6).
 
 ### Acceptance checklist
 - [ ] 0 console errors with 2 MPPM players.
@@ -503,14 +580,17 @@ The HUD needs a fuel ring around the crosshair. **That needs a UI_DESIGN.md addi
 - [ ] Both clients see the whales within 1 m of each other.
 - [ ] A carrier who misses a ring falls. A sprinter without the flag can skip one.
 - [ ] The cannon does nothing to players standing on islands, and can't aim at the Belly.
-- [ ] No spawn can be hit from K1, K2 or K3.
-- [ ] High-Five works between two real clients, and with a bot giving.
+- [ ] No spawn slot can be hit from K1, K2 or K3.
+- [ ] One cannon hit never drops a carrier who flies the hop well. A hit plus a late start on an uphill hop does.
+- [ ] 8v8: 16 players and bots spawn without overlapping, in both bases.
+- [ ] Touch: a player can take off, fly to the next island and shoot on the way.
+- [ ] Ruined Town: no jetpack, no fuel display, and Quick Play still opens it.
 - [ ] NavMesh links form one graph. Bots capture by the Deck, Belly and Crown routes.
 - [ ] Under 150 draw calls from K3 looking across the whole map.
 
 ## 15. Performance (low-end Android)
 
-- 78 boxes from 42 table rows: the lightest of the three maps. Estimate, to be checked with the Frame Debugger:
+- 78 boxes from 42 table rows: the lightest of the three maps. Estimate for 5v5, to be checked with the Frame Debugger:
 
 | Item | Draw calls (estimate) |
 |---|---|
@@ -521,7 +601,8 @@ The HUD needs a fuel ring around the crosshair. **That needs a UI_DESIGN.md addi
 | Flags, balloons, pickups, VFX | 15–20 |
 | UI | 15–20 |
 | Sky dome + cloud cards | 3–5 |
-| **Total** | **≈ 80–117 of 150** |
+| **Total, 5v5** | **≈ 80–117 of 150** |
+| **Total, 8v8** (16 players ≈ 40–56) | **≈ 95–138 of 150**. Tight, so measure it on a cheap phone |
 
 - The whole map can be visible at once, so there's no occlusion to rely on. Keep island undersides under 300 triangles and use an LOD at 50 m.
 - Clouds: at most 12 see-through cards, never in front of the play area (overdraw is what kills low-end phones).
@@ -529,15 +610,92 @@ The HUD needs a fuel ring around the crosshair. **That needs a UI_DESIGN.md addi
 - No real-time shadows. A **blob shadow under every player in the air** is required, because it's how you judge landings.
 - Final art keeps these colliders.
 
-## 16. Open Questions (Rishi to approve before building)
+## 16. Rishi's answers (all given 2026-12-31)
 
-| # | Question | My recommendation |
+| # | Question | Answer |
 |---|---|---|
-| 1 | The High-Five is a new rule that isn't in AGENTS.md. Approve it? | Yes. It's the heart of this map, and it makes half fuel a team problem |
-| 2 | The balloon flag changes "flag falls = back to base". Approve it? | Yes. Most of it already exists in the code |
-| 3 | The cannon drains fuel and can't hurt players on the ground. OK? | Yes. It keeps the cannon scary without making the Donut unplayable |
-| 4 | Should carriers be allowed on whales (18 s home, hard to reach)? | Yes. If it's too safe, raise the whale's lap time |
-| 5 | Is a 40 s sniper respawn, 2-shot kill OK? | Yes to start |
-| 6 | Friendly names: Bonnie, Clyde, Donut, Cracker Bridge. Keep them? | Yes, they make callouts easy |
-| 7 | Jetpack only on this map, or everywhere? (The backlog mentions a booster) | Only here for now. Ruined Town's walls and spawns weren't checked for flying |
-| 8 | Optional extra, not in this spec: throwing the flag to a teammate | Decide after the first playtest. It would affect all maps |
+| 1 | High-Five (a teammate's touch gives fuel) | **Not now. Backlog**, maybe later (7.4) |
+| 2 | Balloon flag: it hangs in the air for 10 s instead of going straight home | **Yes** |
+| 3 | The cannon only affects players in the air | **Yes**, with damage raised to 65 for 160 HP |
+| 4 | Flag carriers may ride the whales | **Yes**. If it's too safe, make the lap slower |
+| 5 | Sniper: 2 hits to kill, back every 40 s | **Yes**, to start |
+| 6 | Names Bonnie, Clyde, Donut, Cracker Bridge | **Keep them** |
+| 7 | Jetpack only on this map | **Yes** |
+| 8 | Throwing the flag to a teammate | **Decide after the first playtest.** Backlog, affects all maps |
+
+Extra decisions from the update, same day:
+
+| Topic | Answer |
+|---|---|
+| Cannon drain on a flag carrier | **0.2 s** instead of the whole tank |
+| Grenade launcher at 160 HP | **Keep 70** damage (3 direct hits) |
+| Jetpack on touch | **Open.** Rishi wants the left thumb to fly, like Mini Militia. Decided on the phone after build step 2b (section 17) |
+| Sprint button like CoD Mobile | **Build it for the phone test** (step 2b). Whether it replaces sprint at the edge of the stick is decided there, because it would change every map |
+
+## 17. Jetpack on touch (proposal, decide on the phone after build step 2b)
+
+### 17.1 The problem
+Fire and Jump both belong to the right thumb. If flying means holding Jump, you can't aim or shoot while the jetpack burns. Rishi's idea (2026-12-31): fly with the **left** thumb on the move stick, like Mini Militia.
+
+Mini Militia is 2D, so stick up can mean "fly". Here stick up means "run forward", and the edge of the stick is already sprint. So the stick may only fly **in the air**.
+
+### 17.2 The options to try on the phone
+
+| | How it works | Good | Bad |
+|---|---|---|---|
+| **A. Stick** | Tap Jump. In the air, stick at the edge = jetpack on, ease back = off | The right thumb stays free to aim and shoot. Closest to Mini Militia | You can't fly straight up. Every sprint jump burns some fuel |
+| **B. Hold Jump** | Hold Jump to fly, drag the same thumb to look around | Same as PC. Can go straight up | No shooting while it burns: let go, then press Fire |
+| **A + B** (my pick to try first) | Both work at the same time | Stick for fighting, Jump for going straight up | Two ways to explain to new players |
+| **C. Sprint button** (Rishi's idea, like CoD Mobile) | A sprint button above the stick: drag up to it to sprint. Goes together with A, B or A + B | Sprint and flying are clearly apart. Harder to sprint by accident | Changes sprint on **every map**. Sprinting needs a longer drag |
+
+**All of them get built and compared (Rishi, 2026-12-31).** Two settings, so switching takes no code:
+- `JetpackSettings.touchFlyMode`: Stick / HoldJump / Both
+- `MobileControlsSettings.touchSprintMode`: Edge (today's sprint, stays the default until Rishi picks) / Button
+
+Try them in this order: Both + Edge, then Both + Button, then Stick or HoldJump alone.
+
+### 17.3 Exact rules for flying
+
+| Topic | Rule |
+|---|---|
+| Stick on / off | The sprint values that exist: on at 0.80, off under 0.70 (`MobileControlsSettings`) |
+| Needs a Jump press first | The stick flies only after Jump was pressed since you last stood on the ground, on take-off or in the air. So running off the base edge for a Trust Fall burns nothing |
+| Top of the jump | The same as PC: nothing burns until the jump stops rising |
+| Speed | Sprint mode Edge: stick at the edge = 9 m/s in the air, as today. Sprint mode Button: see 17.4. A carrier always flies at 4.5 |
+| Jump button drag (B) | Turns the camera exactly like the Fire button drag: same gain, same Fire drag slider, no drag threshold |
+| Let go of everything | Locking the phone, opening pause or the layout editor stops the thrust (`MobileInputState.ResetAll` must also clear "Jump held") |
+
+### 17.4 Exact rules for the sprint button
+
+| Topic | Rule |
+|---|---|
+| Look | A round 120 px button with a running-man icon, 200 px straight above the center of the stick. It shows only while a thumb is on the stick, and moves with the stick, because the stick appears where the thumb lands |
+| Start | The thumb is 140 px or more from the stick's center and within 35° of straight up. The knob itself still stops at 96 px |
+| Lock | Once on, sprint stays on in **any direction** while the stick is pushed. It stops when the stick comes back under 0.70 or the thumb lifts. Without this lock, touch players could only sprint forwards, while PC players sprint in every direction |
+| Stick at the edge, on the ground | Walks (6 m/s). It no longer sprints by itself in this mode |
+| In the air | The edge **and** the sprint button both fly. A thumb that was sprinting is already up at the button, so "fly only below the button" would stop the jetpack on every sprint jump |
+| Speed in the air | What you had at take-off: 9 if sprint was on, 6 if not. Easing back stops the thrust but keeps that speed until you land |
+| Flag carrier | Button greyed out with a lock icon. Carriers can't sprint, but they fly with the edge of the stick as usual |
+| Room on screen | At the default spot, and in the Claw layout, it clears the other buttons. If the thumb lands high up, draw the button inside the safe area. The 140 px distance still decides |
+| Layout editor | The button belongs to the stick: no new entry, and saved layouts keep working |
+
+### 17.5 Fuel display
+- A thin arc on the right side of the crosshair, all platforms. It empties downwards, and hides when the tank is full and you're on the ground.
+- Under 25% fuel it turns `danger` **and blinks**, so it doesn't depend on color alone. Empty = one short click sound.
+- A carrier's arc is half as long, so half fuel is visible without text.
+- With option B or A + B, the Jump button also shows the fuel as a ring around it. With option A, the move stick's sprint arrow becomes a flame while it burns.
+- Colors and sizes come from `UITheme`. Shown only on maps with a jetpack.
+
+### 17.6 What `UI_DESIGN.md` needs before step 5 (not edited here)
+
+Only the options Rishi picks go in.
+
+| Section | Addition |
+|---|---|
+| 6 In-Game HUD | The fuel arc. The rule "the HUD must never cover the crosshair" needs an exception for it: thin, beside the crosshair, only in the air |
+| 7.2 Layout | The Jump button keeps its place and id (`jump`), so saved layouts and presets still work |
+| 7.3 Move stick | Edge of the stick in the air = jetpack (option A). The sprint button and its lock, instead of sprint at the edge (option C) |
+| 7.7 Other controls | Jump: hold and drag (option B). Action button labels `USE CANNON` and `EXIT` |
+| 7.8 State rules | New rows: "In the air", "Out of fuel" and "Cannon" (same as Mortar) |
+| 7.12 Hints | With option C, the sprint hint changes from "Push to the edge to sprint" to "Drag up to the button to sprint", on every map. A flying hint that shows only on this map, for example "Tap JUMP, then push the stick to the edge to fly" |
+| 7.7 / 7.8 Sniper zoom | **No touch button exists for zoom.** This map has no hand grenade pickups, so the Grenade button could become ZOOM while you hold the sniper. Rishi to decide before step 13 |
