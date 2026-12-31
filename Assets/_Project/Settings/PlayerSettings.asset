@@ -19,6 +19,8 @@ MonoBehaviour:
   jumpHeight: 1.8
   gravity: -20
   groundedGravity: -2
+  jumpBufferTime: 0.12
+  coyoteTime: 0.1
   rotationSpeed: 15
   mouseSensitivity: 2
   invertY: 0

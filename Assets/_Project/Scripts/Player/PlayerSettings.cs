@@ -28,6 +28,12 @@ namespace FlagBandits.Player
         [Tooltip("Small downward force applied when grounded to stick to ground")]
         public float groundedGravity = -2f;
 
+        [Tooltip("Jump input buffer window before landing (seconds)")]
+        public float jumpBufferTime = 0.12f;
+
+        [Tooltip("Coyote time after walking off a ledge (seconds)")]
+        public float coyoteTime = 0.10f;
+
         [Header("Rotation")]
         [Tooltip("How quickly the character turns to face aim/move direction")]
         public float rotationSpeed = 15f;

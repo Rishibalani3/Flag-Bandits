@@ -25,6 +25,8 @@ namespace FlagBandits.Player
         private bool isCarryingFlag;
         private bool isOperatingMortar;
         private bool jumpRequested;
+        private float jumpBufferTimer;
+        private float coyoteTimer;
         private Vector2 lastInput;
 
         private LadderZone activeLadder;
@@ -159,6 +161,7 @@ namespace FlagBandits.Player
             {
                 FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
                 jumpRequested = false;
+                jumpBufferTimer = 0f;
                 IsMoving = false;
                 CheckGrounded();
                 HandleJumpAndGravity(deltaTime);
@@ -230,9 +233,13 @@ namespace FlagBandits.Player
         private void CheckGrounded()
         {
             isGrounded = controller.isGrounded;
-            if (isGrounded && verticalVelocity.y < 0f)
+            if (isGrounded)
             {
-                verticalVelocity.y = settings.groundedGravity;
+                coyoteTimer = settings != null ? settings.coyoteTime : 0.10f;
+                if (verticalVelocity.y < 0f)
+                {
+                    verticalVelocity.y = settings.groundedGravity;
+                }
             }
         }
 
@@ -374,9 +381,11 @@ namespace FlagBandits.Player
                 return;
             }
 
-            if (jumpRequested)
+            if (jumpRequested || jumpBufferTimer > 0f)
             {
                 jumpRequested = false;
+                jumpBufferTimer = 0f;
+                coyoteTimer = 0f;
                 DetachFromLadder(0.35f);
                 verticalVelocity.y = Mathf.Sqrt(2f * settings.jumpHeight * -settings.gravity);
                 return;
@@ -472,14 +481,27 @@ namespace FlagBandits.Player
 
         private void HandleJumpAndGravity(float deltaTime)
         {
-            if (isGrounded && jumpRequested)
+            if (jumpRequested)
             {
-                verticalVelocity.y = Mathf.Sqrt(2f * settings.jumpHeight * -settings.gravity);
+                jumpBufferTimer = settings != null ? settings.jumpBufferTime : 0.12f;
                 jumpRequested = false;
             }
-            else if (!isGrounded)
+            else if (jumpBufferTimer > 0f)
             {
-                jumpRequested = false;
+                jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - deltaTime);
+            }
+
+            if (!isGrounded && coyoteTimer > 0f)
+            {
+                coyoteTimer = Mathf.Max(0f, coyoteTimer - deltaTime);
+            }
+
+            if (jumpBufferTimer > 0f && coyoteTimer > 0f)
+            {
+                verticalVelocity.y = Mathf.Sqrt(2f * settings.jumpHeight * -settings.gravity);
+                jumpBufferTimer = 0f;
+                coyoteTimer = 0f;
+                isGrounded = false;
             }
 
             verticalVelocity.y += settings.gravity * deltaTime;
