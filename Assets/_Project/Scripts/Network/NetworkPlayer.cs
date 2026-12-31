@@ -6,6 +6,7 @@ using FlagBandits.Player;
 using FlagBandits.Combat;
 using FlagBandits.Gameplay;
 using FlagBandits.Bots;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Network
 {
@@ -103,6 +104,7 @@ namespace FlagBandits.Network
         private PlayerShooter playerShooter;
         private WeaponLoadout weaponLoadout;
         private WeaponVisuals weaponVisuals;
+        private VehicleRider vehicleRider;
 
         private Renderer playerRenderer;
         private Color originalColor = Color.white;
@@ -168,6 +170,7 @@ namespace FlagBandits.Network
             playerShooter = GetComponent<PlayerShooter>();
             weaponLoadout = GetComponent<WeaponLoadout>();
             weaponVisuals = GetComponent<WeaponVisuals>();
+            vehicleRider = GetComponent<VehicleRider>();
 
             if (networkHealth != null)
             {
@@ -284,6 +287,8 @@ namespace FlagBandits.Network
             {
                 weaponLoadout.SetCarryingFlag(carrying);
             }
+
+            if (vehicleRider != null && vehicleRider.TickRide()) return;
 
             if (playerMovement != null && playerMovement.enabled)
             {
@@ -501,6 +506,7 @@ namespace FlagBandits.Network
         private void TeleportToSpawnWhileDead()
         {
             respawnTeleported = true;
+            if (vehicleRider != null) vehicleRider.ForgetRide();
 
             Vector3 targetPos = playerMovement != null ? playerMovement.SpawnPosition : transform.position;
             Quaternion targetRot = playerMovement != null ? playerMovement.SpawnRotation : transform.rotation;

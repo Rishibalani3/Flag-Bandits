@@ -69,6 +69,22 @@ namespace FlagBandits.Player
             externalViewRot = rotation;
         }
 
+        /// <summary>While riding: ignore the vehicle's own collider and look from further away. Null = on foot.</summary>
+        public void SetVehicle(Transform ridden, float extraDistance)
+        {
+            vehicle = ridden;
+            extraCameraDistance = ridden != null ? extraDistance : 0f;
+        }
+
+        /// <summary>Direction the player looks in, in degrees. 0 = north (+Z).</summary>
+        public float Yaw => yaw;
+
+        /// <summary>Turns the view along with a vehicle.</summary>
+        public void TurnBy(float degrees)
+        {
+            yaw += degrees;
+        }
+
         public void ClearExternalViewOverride()
         {
             hasExternalViewOverride = false;
@@ -107,6 +123,9 @@ namespace FlagBandits.Player
         }
 
         public bool IsCursorLocked => isCursorLocked;
+
+        private Transform vehicle;
+        private float extraCameraDistance;
 
         private void Awake()
         {
@@ -335,7 +354,7 @@ namespace FlagBandits.Player
                 currentClearance + LegClearanceStep * 3f, ease, ref currentLift);
             position = MoveAlongLeg(position, rotation * Vector3.right, config.cameraShoulderOffset.x,
                 currentClearance + LegClearanceStep * 2f, ease, ref currentShoulder);
-            position = MoveAlongLeg(position, rotation * Vector3.back, config.cameraDistance,
+            position = MoveAlongLeg(position, rotation * Vector3.back, config.cameraDistance + extraCameraDistance,
                 currentClearance + LegClearanceStep, ease, ref currentDistance);
 
             unshakenPosition = position;
@@ -380,6 +399,7 @@ namespace FlagBandits.Player
                 Collider hitCollider = collisionHits[i].collider;
                 if (hitCollider is CharacterController) continue;
                 if (hitCollider.transform.root == ownRoot) continue;
+                if (vehicle != null && hitCollider.transform.root == vehicle) continue;
 
                 float hitDistance = collisionHits[i].distance;
                 // Distance 0 means the sphere already overlaps this collider at the start.

@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 using FlagBandits.Player;
 using FlagBandits.Network;
 using FlagBandits.UI;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Combat
 {
@@ -21,6 +22,7 @@ namespace FlagBandits.Combat
 
         private PlayerInput playerInput;
         private PlayerMovement playerMovement;
+        private VehicleRider vehicleRider;
         private NetworkShooter networkShooter;
         private WeaponLoadout weaponLoadout;
         private WeaponVisuals weaponVisuals;
@@ -41,6 +43,7 @@ namespace FlagBandits.Combat
         {
             playerInput = GetComponent<PlayerInput>();
             playerMovement = GetComponent<PlayerMovement>();
+            vehicleRider = GetComponent<VehicleRider>();
             networkShooter = GetComponent<NetworkShooter>();
             weaponLoadout = GetComponent<WeaponLoadout>();
             weaponVisuals = GetComponent<WeaponVisuals>();
@@ -108,7 +111,7 @@ namespace FlagBandits.Combat
                 return;
             }
 
-            if (playerMovement != null && (playerMovement.IsClimbingLadder || playerMovement.IsOperatingMortar))
+            if (playerMovement != null && playerMovement.AreHandsBusy)
             {
                 return;
             }
@@ -607,9 +610,11 @@ namespace FlagBandits.Combat
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
             Transform rootTransform = transform.root;
+            Transform vehicleRoot = vehicleRider != null ? vehicleRider.VehicleRoot : null;
             for (int i = 0; i < hits.Length; i++)
             {
-                if (hits[i].transform.root != rootTransform)
+                Transform hitRoot = hits[i].transform.root;
+                if (hitRoot != rootTransform && (vehicleRoot == null || hitRoot != vehicleRoot))
                 {
                     closestHit = hits[i];
                     return true;

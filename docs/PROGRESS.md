@@ -110,6 +110,17 @@
 - Bugs/Notes:
 -->
 
+### 2026-12-31 | Map 2 - Desert Rally step 3 (buggies) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. Two-seat buggy (`Scripts/Vehicles/`, `Buggy.prefab`): E or the touch action button to get in and out, W/S gas and brake, A/D steer (the move stick on touch). 18 m/s, 13.5 with the flag aboard. Numbers in `VehicleSettings.asset`.
+  2. 400 HP. A wreck kills everyone inside, drops the flag and comes back to its bay after 20 s. Left alone, it returns after 25 s. The train destroys it.
+  3. 2 bays per team, a third one in 8v8. Buggies can't reach the flags or the spawn shed.
+  4. The driver's client owns the buggy, the Master Client owns it while nobody drives.
+  5. After Rishi's first drive ("feels good"): the camera swings to the front in 0.4 s when getting in (`VehicleSettings.faceFrontSeconds`).
+- Tested in the editor: speed, turning, walls, ramp, jump at 4 speeds, getting in and out, flag, wreck, train, new round, gunner shots, two connections (128 ms behind, ownership swap about 0.3 s, driver quits the game), 6 bots walk around parked buggies.
+- Files changed: new `Vehicles/` scripts, `VehicleSetup`, `Buggy.prefab`, `VehicleSettings.asset`, `M_Buggy.mat`; `Player.prefab` (+`VehicleRider`), `NetworkPlayer`, `NetworkBootstrap`, `PlayerMovement`, `PlayerShooter`, `WeaponLoadout`, `ThirdPersonCamera`, `TrainHazard`, `DesertRallyBlockoutBuilder`, `Map_DesertRally.unity`
+- Bugs/Notes: New synced data, so every phone needs the same new APK. Not tested: phone, touch driving feel, two real players in one buggy, 8v8 bays. No sounds, speed or health display yet: that needs a `UI_DESIGN.md` section first. No roadkill yet: buggies pass through players.
+
 ### 2026-12-31 | Map 2 - Desert Rally step 2 (train) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done:
   1. `MapClock`: seconds since the round started, the same for everyone, from one synced number (`NetworkMatchManager.RoundStartTick`). Sky Islands' whales can use it too.

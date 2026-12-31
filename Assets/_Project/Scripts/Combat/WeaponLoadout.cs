@@ -349,7 +349,7 @@ namespace FlagBandits.Combat
                 return;
             }
 
-            if (playerMovement != null && (playerMovement.IsClimbingLadder || playerMovement.IsOperatingMortar)) return;
+            if (playerMovement != null && playerMovement.AreHandsBusy) return;
             if (grenadeCount <= 0 || Time.time < nextGrenadeTime) return;
             if (grenadePrefab == null)
             {
@@ -365,7 +365,7 @@ namespace FlagBandits.Combat
             bool showArc = FlagBandits.UI.MobileInputState.IsGrenadeAiming
                 && !isCarryingFlag
                 && grenadeCount > 0
-                && (playerMovement == null || (!playerMovement.IsClimbingLadder && !playerMovement.IsOperatingMortar));
+                && (playerMovement == null || !playerMovement.AreHandsBusy);
 
             if (!showArc)
             {

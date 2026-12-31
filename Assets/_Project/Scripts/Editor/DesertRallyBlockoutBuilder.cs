@@ -12,12 +12,13 @@ using FlagBandits.Gameplay;
 using FlagBandits.Network;
 using FlagBandits.Player;
 using FlagBandits.UI;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Editor
 {
     /// <summary>
-    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 and 2:
-    /// greybox, bases, foot pickups, NavMesh, bot links and the train. Vehicles, worm, magnet and mortar come in later steps.
+    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 3:
+    /// greybox, bases, foot pickups, NavMesh, bot links, the train and buggy bays. Boost pads, worm, magnet and mortar come in later steps.
     /// Re-runnable: replaces the Map_DesertRally root and saves the scene and its baked NavMesh.
     /// The scene is not added to Build Settings or RoomSettings until Rishi says so.
     /// </summary>
@@ -35,7 +36,7 @@ namespace FlagBandits.Editor
         private const int WalkableArea = 0;
         private const int NotWalkableArea = 1;
 
-        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks, Hazards }
+        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks, Hazards, VehicleBlockers, VehicleBays }
 
         private enum MatId { Sand, Ground, Wall, Roof, Cover, Wood, TeamBlue, TeamRed, Interact, Signal }
 
@@ -258,6 +259,12 @@ namespace FlagBandits.Editor
         private const float SpawnY = 1.1f;
         private static readonly float[] SpawnZ = { 0f, 2.2f, -2.2f, 4.4f, -4.4f };
 
+        // Section 5: walls only for buggies. No drive-by flag grabs and no driving into the spawn shed.
+        private static readonly Vector3 PedestalBlockerCenter = new Vector3(-76f, 1.5f, 0f);
+        private static readonly Vector3 PedestalBlockerSize = new Vector3(10.5f, 3f, 10.5f);
+        private static readonly Vector3 ShedBlockerCenter = new Vector3(-85f, 1.5f, 0f);
+        private static readonly Vector3 ShedBlockerSize = new Vector3(10f, 3f, 21f);
+
         // Section 9.4: Blue positions of the foot pads. The gadget pads are for vehicles (step 7).
         private static readonly Vector3 RiflePad = new Vector3(-27f, 0.05f, 21.5f);
         private static readonly Vector3 ShotgunPad = new Vector3(-4f, 0.05f, 0f);
@@ -322,6 +329,12 @@ namespace FlagBandits.Editor
             CreateTrackVolume(groups[GroupId.NavLinks]);
             surface.BuildNavMesh();
             BotSetup.SaveNavMeshAsAsset(surface, ScenePath);
+
+            CreateBlockerPair("VB_Pedestal", PedestalBlockerCenter, PedestalBlockerSize, groups[GroupId.VehicleBlockers]);
+            CreateBlockerPair("VB_Shed", ShedBlockerCenter, ShedBlockerSize, groups[GroupId.VehicleBlockers]);
+            CreateBayPair("BAY_1", new Vector3(-67f, 0f, 10f), 0f, false, groups[GroupId.VehicleBays]);
+            CreateBayPair("BAY_2", new Vector3(-67f, 0f, -10f), 180f, false, groups[GroupId.VehicleBays]);
+            CreateBayPair("BAY_3", new Vector3(-65f, 0f, -2.8f), 90f, true, groups[GroupId.VehicleBays]);
 
             // Links come after the bake, so their ends can snap onto the finished NavMesh.
             foreach (LinkSpec link in Links)
@@ -473,6 +486,34 @@ namespace FlagBandits.Editor
                 var sphere = trigger.AddComponent<SphereCollider>();
                 sphere.isTrigger = true;
                 sphere.radius = 1f;
+            }
+        }
+
+        private static void CreateBlockerPair(string name, Vector3 blueCenter, Vector3 size, Transform parent)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                bool east = side == 1;
+                var blocker = new GameObject(name + (east ? "_E" : "_W"));
+                blocker.transform.SetParent(parent, false);
+                blocker.transform.position = Mirror(blueCenter, east);
+                var box = blocker.AddComponent<BoxCollider>();
+                box.size = size;
+                box.isTrigger = true;
+                blocker.AddComponent<VehicleBlocker>();
+            }
+        }
+
+        private static void CreateBayPair(string name, Vector3 bluePosition, float blueYaw, bool onlyForBigTeams, Transform parent)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                bool east = side == 1;
+                var bay = new GameObject(name + (east ? "_E" : "_W"));
+                bay.transform.SetParent(parent, false);
+                bay.transform.position = Mirror(bluePosition, east);
+                bay.transform.rotation = Quaternion.Euler(0f, east ? -blueYaw : blueYaw, 0f);
+                bay.AddComponent<VehicleBay>().Configure(onlyForBigTeams);
             }
         }
 
@@ -653,6 +694,7 @@ namespace FlagBandits.Editor
             SetPrefab(so, "pickupPrefab", "WeaponPickup");
             SetPrefab(so, "doorPrefab", "LockableDoor");
             SetPrefab(so, "mortarPrefab", "CenterMortar");
+            SetPrefab(so, "buggyPrefab", "Buggy");
             so.FindProperty("sessionName").stringValue = DevSessionName;
             var roomSettings = AssetDatabase.LoadAssetAtPath<RoomSettings>(RoomSettingsPath);
             if (roomSettings != null) so.FindProperty("fixedRegion").stringValue = roomSettings.fixedRegion;

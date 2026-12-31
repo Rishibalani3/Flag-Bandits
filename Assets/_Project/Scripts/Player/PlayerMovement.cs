@@ -43,6 +43,12 @@ namespace FlagBandits.Player
         public bool IsMoving { get; private set; }
         public bool IsClimbingLadder => activeLadder != null;
         public bool IsOperatingMortar => isOperatingMortar;
+        /// <summary>Set by VehicleRider while this player sits at a buggy's wheel.</summary>
+        public bool IsDriving { get; set; }
+        /// <summary>No shooting or throwing right now.</summary>
+        public bool AreHandsBusy => IsClimbingLadder || IsOperatingMortar || IsDriving;
+        /// <summary>Move input for driving: x = steer, y = throttle.</summary>
+        public Vector2 ReadDriveInput() => ReadMoveInput();
         public void SetOperatingMortar(bool operating)
         {
             isOperatingMortar = operating;
