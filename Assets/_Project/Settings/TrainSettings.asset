@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b9b1e75310ee3b45a67870f40b43712, type: 3}
+  m_Name: TrainSettings
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Gameplay.TrainSettings
+  length: 48
+  width: 4
+  height: 4
+  speed: 16
+  period: 40
+  firstPass: 25
+  warningSeconds: 4
+  playerDamage: 200
+  vehicleDamage: 9999
+  killerName: Train
+  killLabel: Run over
+  botLinkCloseLead: 2.5
+  botLinkOpenDelay: 0.3
+  lampBlinkSeconds: 0.35
+  bellVolume: 0.5
+  hornVolume: 0.7
+  rumbleVolume: 0.8

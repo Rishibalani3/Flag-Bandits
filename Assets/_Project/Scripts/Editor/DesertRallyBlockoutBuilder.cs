@@ -16,8 +16,8 @@ using FlagBandits.UI;
 namespace FlagBandits.Editor
 {
     /// <summary>
-    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build step 1:
-    /// greybox, bases, foot pickups, NavMesh and bot links. Vehicles, train, worm, magnet and mortar come in later steps.
+    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 and 2:
+    /// greybox, bases, foot pickups, NavMesh, bot links and the train. Vehicles, worm, magnet and mortar come in later steps.
     /// Re-runnable: replaces the Map_DesertRally root and saves the scene and its baked NavMesh.
     /// The scene is not added to Build Settings or RoomSettings until Rishi says so.
     /// </summary>
@@ -30,13 +30,14 @@ namespace FlagBandits.Editor
         private const string PrefabsDir = "Assets/_Project/Prefabs";
         private const string PlayerSettingsPath = "Assets/_Project/Settings/PlayerSettings.asset";
         private const string RoomSettingsPath = "Assets/_Project/Settings/RoomSettings.asset";
+        private const string TrainSettingsPath = "Assets/_Project/Settings/TrainSettings.asset";
         private const string LadderName = "Ladder";
         private const int WalkableArea = 0;
         private const int NotWalkableArea = 1;
 
-        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks }
+        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks, Hazards }
 
-        private enum MatId { Sand, Ground, Wall, Roof, Cover, Wood, TeamBlue, TeamRed, Interact }
+        private enum MatId { Sand, Ground, Wall, Roof, Cover, Wood, TeamBlue, TeamRed, Interact, Signal }
 
         private enum Shape { Box, Visual, WedgeNegX, WedgePosX, WedgePosZ }
 
@@ -208,6 +209,13 @@ namespace FlagBandits.Editor
             new Piece("SK_C_MortarMount", 0f, 12.6f, 0f, 1.2f, 1.2f, 1.2f, GroupId.Mortar, MatId.Interact),
         };
 
+        // Materials this map adds to Ruined Town's set. Signal is not M_TeamRed, which changes with the viewer's team.
+        private static readonly Dictionary<MatId, Color> NewMaterialColors = new Dictionary<MatId, Color>
+        {
+            { MatId.Sand, new Color(0.80f, 0.66f, 0.44f) },
+            { MatId.Signal, new Color(1f, 0.12f, 0.08f) },
+        };
+
         // Section 4: invisible, they only stop players from walking out through the train portal.
         private static readonly HashSet<string> InvisiblePieces = new HashSet<string> { "ENV_PortalBlock_N", "ENV_PortalBlock_S" };
 
@@ -218,7 +226,7 @@ namespace FlagBandits.Editor
             new LadderSpec("L2", new Vector3(-10.1f, 5f, -3f), new Vector3(0.2f, 10f, 1f), new Vector3(-10.5f, 5.5f, -3f), new Vector3(0.8f, 11f, 1.2f), Vector3.right, 10f, 1.5f),
         };
 
-        // ---- Section 10: Links. Bots cross the track only through CROSS_*, which the train will close in step 2. ----
+        // ---- Section 10: Links. Bots cross the track only through CROSS_*, where they wait for the train. ----
         private static readonly LinkSpec[] Links =
         {
             new LinkSpec("LINK_L1", new Vector3(-41.2f, 0f, -12.8f), new Vector3(-41.2f, 3f, -11.3f), 0.8f, true, true, true),
@@ -233,6 +241,15 @@ namespace FlagBandits.Editor
 
         private static readonly Vector3 TrackVolumeCenter = new Vector3(0f, 3f, 0f);
         private static readonly Vector3 TrackVolumeSize = new Vector3(7f, 6f, 100f);
+
+        // Section 8.1: the train and its warning signals. One wagon is a quarter of the train, with a gap behind it.
+        private const float HalfTrack = 50f;
+        private const int WagonCount = 4;
+        private const float WagonGap = 0.4f;
+        private const float WheelHeight = 0.5f;
+        private const float SignalPostX = 3.3f;
+        private const float SignalHeight = 2.6f;
+        private static readonly float[] SignalZ = { 30f, 22.6f, 15.1f, -12.4f, -32.4f };
 
         // Section 5: Blue positions. The spawn order is the spec's index order.
         private static readonly Vector3 BasePosition = new Vector3(-76f, 0f, 0f);
@@ -297,6 +314,10 @@ namespace FlagBandits.Editor
             Transform spawnA = CreateTeamBase("Base_TeamA", Team.TeamA, groups[GroupId.Bases]);
             Transform spawnB = CreateTeamBase("Base_TeamB", Team.TeamB, groups[GroupId.Bases]);
             SetupNetworkingAndCamera(spawnA, spawnB);
+
+            TrainSettings trainSettings = LoadTrainSettings();
+            CreateTrain(trainSettings, groups[GroupId.Hazards], materials);
+            foreach (float z in SignalZ) CreateSignal(z, groups[GroupId.Hazards], materials);
 
             CreateTrackVolume(groups[GroupId.NavLinks]);
             surface.BuildNavMesh();
@@ -514,6 +535,90 @@ namespace FlagBandits.Editor
             link.bidirectional = spec.Bidirectional;
             link.area = spec.IsLadder ? ladderArea : WalkableArea;
             link.UpdateLink();
+
+            // The unmirrored links are the track crossings.
+            if (!spec.Mirrored) go.AddComponent<TrainCrossingLink>();
+        }
+
+        private static TrainSettings LoadTrainSettings()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<TrainSettings>(TrainSettingsPath);
+            if (settings != null) return settings;
+            settings = ScriptableObject.CreateInstance<TrainSettings>();
+            AssetDatabase.CreateAsset(settings, TrainSettingsPath);
+            return settings;
+        }
+
+        private static void CreateTrain(TrainSettings settings, Transform parent, Dictionary<MatId, Material> materials)
+        {
+            var train = new GameObject("Train");
+            train.transform.SetParent(parent, false);
+            var body = new GameObject("Body");
+            body.transform.SetParent(train.transform, false);
+
+            // The front of the train is at the body's origin and the wagons follow behind it.
+            float spacing = settings.length / WagonCount;
+            float boxHeight = settings.height - WheelHeight;
+            for (int i = 0; i < WagonCount; i++)
+            {
+                var center = new Vector3(0f, WheelHeight + boxHeight * 0.5f, -spacing * (i + 0.5f));
+                var size = new Vector3(settings.width, boxHeight, spacing - WagonGap);
+                CreateProp(i == 0 ? "Engine" : $"Wagon_{i}", center, size, body.transform, materials[i == 0 ? MatId.Interact : MatId.Cover]);
+            }
+            CreateProp("Undercarriage", new Vector3(0f, WheelHeight * 0.5f, -settings.length * 0.5f),
+                new Vector3(settings.width * 0.7f, WheelHeight, settings.length - WagonGap), body.transform, materials[MatId.Ground]);
+
+            AudioSource rumble = CreateSound("Rumble", body.transform, new Vector3(0f, 2f, -spacing), true, 8f, 60f);
+            AudioSource horn = CreateSound("Horn", train.transform, new Vector3(0f, 2f, 0f), false, 40f, 160f);
+            train.AddComponent<MapTrain>().Configure(settings, body.transform, HalfTrack, rumble, horn);
+            train.AddComponent<TrainHazard>();
+        }
+
+        private static void CreateSignal(float z, Transform parent, Dictionary<MatId, Material> materials)
+        {
+            var signal = new GameObject($"Signal_Z{z:0}");
+            signal.transform.SetParent(parent, false);
+            signal.transform.position = new Vector3(0f, 0f, z);
+
+            var lamps = new Renderer[2];
+            for (int side = 0; side < 2; side++)
+            {
+                float x = side == 0 ? -SignalPostX : SignalPostX;
+                CreateProp("Post", new Vector3(x, SignalHeight * 0.5f, 0f), new Vector3(0.2f, SignalHeight, 0.2f), signal.transform, materials[MatId.Wall]);
+                lamps[side] = CreateProp("Lamp", new Vector3(x, SignalHeight, 0f), new Vector3(0.6f, 0.6f, 0.6f), signal.transform, materials[MatId.Signal]);
+            }
+            AudioSource bell = CreateSound("Bell", signal.transform, Vector3.up * SignalHeight, true, 6f, 45f);
+            signal.AddComponent<TrainSignal>().Configure(lamps, bell);
+        }
+
+        /// <summary>A moving or blinking box: no collider and not static.</summary>
+        private static Renderer CreateProp(string name, Vector3 localCenter, Vector3 size, Transform parent, Material material)
+        {
+            GameObject prop = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            prop.name = name;
+            RemoveColliders(prop);
+            prop.transform.SetParent(parent, false);
+            prop.transform.localPosition = localCenter;
+            prop.transform.localScale = size;
+            var renderer = prop.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            return renderer;
+        }
+
+        private static AudioSource CreateSound(string name, Transform parent, Vector3 localPosition, bool loop, float fullVolumeDistance, float silentDistance)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = loop;
+            source.spatialBlend = 1f;
+            source.dopplerLevel = 0f;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = fullVolumeDistance;
+            source.maxDistance = silentDistance;
+            return source;
         }
 
         // The NavMesh stops 0.5 m before edges, so spec points near an edge move just inside it.
@@ -586,10 +691,10 @@ namespace FlagBandits.Editor
             {
                 string path = $"{MaterialsDir}/M_{id}.mat";
                 var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (material == null && id == MatId.Sand)
+                if (material == null && NewMaterialColors.TryGetValue(id, out Color color))
                 {
                     material = new Material(AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsDir}/M_Ground.mat"));
-                    material.SetColor("_BaseColor", new Color(0.80f, 0.66f, 0.44f));
+                    material.SetColor("_BaseColor", color);
                     AssetDatabase.CreateAsset(material, path);
                 }
                 if (material == null) Debug.LogError($"[DesertRallyBlockoutBuilder] Material {path} not found.");

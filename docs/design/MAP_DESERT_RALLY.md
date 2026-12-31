@@ -303,7 +303,7 @@ Ladder rules are the same as Ruined Town section 7.
 | Size (W × H × L) | 4 × 4 × 48 m, on x −2..2 |
 | Speed / period / first pass | 16 m/s / 40 s / t = 25 s |
 | Direction | alternates: south → north, then north → south |
-| Warning | 4 s of bells and flashing lights at every crossing before the nose enters the map |
+| Warning | 4 s of bells and flashing lights at every crossing before the nose enters the map, until it has left. Signal posts at x = ±3.3, z = 30, 22.6, 15.1, −12.4, −32.4 |
 | Damage | 200 to players (dead), 9999 to vehicles |
 
 Nose reaches a crossing at `(z + 50) / 16` s after entering (northbound). Each crossing is **blocked for 3.0 s**, and the train is gone 9.25 s after entering. A 6-minute match has 9 passes.
@@ -428,9 +428,9 @@ Gadget pads: radius 2 m, respawn 20 s, one gadget slot per buggy (a new one repl
 | CROSS_S | (−4.5, 0, −14) | (4.5, 0, −14) |
 | CROSS_DUNE | (−4.5, 0, −34) | (4.5, 0, −34) |
 
-**Train safety for bots:** `TrainCrossingLink` turns a link off from **2.5 s** before the nose arrives until 0.3 s after the tail leaves. A bot already on it needs 1.4 s (1.9 s with the flag), so it always gets across. Links are closed about 15% of the time.
+**Train safety for bots:** each crossing link has a `TrainCrossingLink`. It counts as closed from **2.5 s** before the nose arrives until 0.3 s after the tail leaves, and `BotMotor` waits at the edge of the track while it is closed. The link itself stays on: switching it off would leave a bot with half a path that it never renews. A bot already on it needs 1.4 s (1.9 s with the flag), so it always gets across.
 
-The existing `BotMotor` already walks flat non-ladder links, so crossings need no motor change.
+Apart from that wait, crossings use the normal flat links of `BotMotor`.
 
 **Bot stages** (each one is playable by itself):
 
@@ -473,7 +473,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 
 | System | Owner | Synced data | How |
 |---|---|---|---|
-| `MapClock` | Master Client | 1 start tick, reset every round | `t = (Runner.Tick − StartTick) × Runner.DeltaTime`. Survives the host leaving |
+| `MapClock` | Master Client | 1 start tick (`NetworkMatchManager.RoundStartTick`), reset every round | `t = (Runner.Tick − StartTick) × Runner.DeltaTime`. Survives the host leaving |
 | Train, worm | nobody (calculated) | none | Each owner tests its own player/buggy in `FixedUpdateNetwork` and applies damage or launch to itself |
 | Buggy | **driver**. Master Client while empty | position, HP, driver id, gunner id, gadget | See below |
 | MG, rockets | the gunner's client reports hits | RPC | The buggy's owner or the victim's owner validates, as with guns today |
@@ -503,7 +503,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | Step | Work | Tier |
 |---|---|---|
 | 1 ✅ | Greybox, bases, NavMesh, bots stage A (built 2026-12-31) | FAST |
-| 2 | `MapClock` + train + crossing links | STRONG |
+| 2 ✅ | `MapClock` + train + crossing links (built 2026-12-31) | STRONG |
 | 3 | Buggy: drive, seats, ownership, HP, flag drop | STRONG |
 | 4 | Boost pads, highway jump, mounted MG, roadkill | STRONG |
 | 5 | Mortar asset, bots stage B | STRONG |
@@ -522,8 +522,8 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 - [ ] 0 console errors with 2 MPPM players and 4 buggies (6 in 8v8).
 - [ ] Boosted buggies clear the gap 10 out of 10 times, with and without the flag. Unboosted ones never do.
 - [ ] Buggies can't enter the ribcage, climb the Skull, or touch a pedestal.
-- [ ] Both clients see the train at the same crossing within 1 m.
-- [ ] The niche is safe during a train pass. The rest of the tunnel isn't.
+- [x] Both clients see the train at the same crossing within 1 m. (0.39 m at most, two connections on one PC with about 84 ms ping. Not tested between two phones.)
+- [x] The niche is safe during a train pass. The rest of the tunnel isn't.
 - [ ] Sprinting out of WORM_3 lands a player on the Skull.
 - [ ] Flag drops on: train, magnet drop kill, mine, MG kill, driver disconnecting.
 - [ ] The driver closing the game leaves a usable buggy.
@@ -583,7 +583,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 **Step 1 leaves out on purpose:** the `VehicleBlocker` layer and boxes, vehicle bays, boost and gadget pads, hazard markers and `MortarSpawnPoint`. Each comes with its own step. Only the mortar's block stands on the Skull.
 
 **Still open, not needed for step 1:**
-- Bots can't reach a flag dropped in the middle of the track (about x −1.7..1.7), because they only cross on links (worked out from the NavMesh, not tested). It returns by itself after 10 s. Decide in step 2, when the train starts killing carriers there.
+- Bots can't reach a flag dropped in the middle of the track (about x −1.7..1.7), because they only cross on links (worked out from the NavMesh, not tested). It returns by itself after 10 s. Now more likely, because the train kills carriers there. Rishi to decide after playing.
 - The two outermost 8v8 spawn spots (z = ±6.9) can be seen from the Skull top through the shed exits, at 75.3 m or more. The rifle reaches 75 m, so nobody can be hit there today.
 - The spare spawn spot on the highway side (z = +6.9, slot 5) can be seen and shot from the highway and its ramp, about 50 m away. It is used by the 6th player of a team or by its 4th bot. The 5 placed spawns and the other 3 spare spots are hidden from there.
 - `BotSettings.rallyDistance` is 42 m, tuned for Ruined Town. Here it makes bot groups wait at x = ±34, inside mortar range and next to the magnet. Look at it in step 5.

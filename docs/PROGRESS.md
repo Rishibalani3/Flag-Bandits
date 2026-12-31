@@ -110,6 +110,15 @@
 - Bugs/Notes:
 -->
 
+### 2026-12-31 | Map 2 - Desert Rally step 2 (train) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. `MapClock`: seconds since the round started, the same for everyone, from one synced number (`NetworkMatchManager.RoundStartTick`). Sky Islands' whales can use it too.
+  2. Train every 40 s, first at 25 s, alternating direction, with bells, lights, horn and rumble (placeholder sounds made in code). It kills players on the track, the kill feed says "Train", and carriers drop the flag. Numbers in `TrainSettings.asset`.
+  3. Bots wait at the edge of the track until the train has passed (`TrainCrossingLink`, `BotMotor`).
+- Tested in the editor: timetable equals the spec, 6 hit cases (track, tunnel wall, niche, beside the track, on the Skull, carrier), 6 bots with 9 trains and 14 crossings and no train deaths, two connections at most 0.39 m apart, clock survives the host leaving.
+- Files changed: new `MapClock`, `MapTrain`, `Train*` scripts, `TrainSettings.asset`, `M_Signal.mat`; `NetworkMatchManager`, `NetworkHealth`, `BotMotor`, `DesertRallyBlockoutBuilder`, `Map_DesertRally.unity`
+- Bugs/Notes: `NetworkMatchManager` has a new synced value, so every phone needs the same new APK. Not tested on a phone or between two devices. Bots can't pick up a flag lying in the middle of the track (returns after 10 s).
+
 ### 2026-12-31 | Map 2 - Desert Rally step 1 (greybox) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done:
   1. Spec v1.1: 8 questions answered, brought up to date with the game (160 HP, Red team, 8v8, touch sprint).

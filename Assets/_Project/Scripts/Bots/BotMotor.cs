@@ -126,6 +126,11 @@ namespace FlagBandits.Bots
 
             if (!traversingLink && agent.isOnOffMeshLink)
             {
+                if (IsWaitingForTrain())
+                {
+                    WaitAtLink(deltaTime, faceDirection);
+                    return;
+                }
                 BeginLink();
             }
 
@@ -138,6 +143,21 @@ namespace FlagBandits.Bots
             PlaceFeetAt(agent.nextPosition);
             TurnTowards(faceDirection ?? agent.velocity, deltaTime);
             CheckStuck(deltaTime);
+        }
+
+        private bool IsWaitingForTrain()
+        {
+            return agent.currentOffMeshLinkData.owner is NavMeshLink link
+                && link.TryGetComponent(out TrainCrossingLink crossing)
+                && crossing.IsClosed;
+        }
+
+        private void WaitAtLink(float deltaTime, Vector3? faceDirection)
+        {
+            PlaceFeetAt(agent.nextPosition);
+            if (faceDirection.HasValue) TurnTowards(faceDirection.Value, deltaTime);
+            stuckCheckPosition = transform.position;
+            stuckTimer = 0f;
         }
 
         private void BeginLink()

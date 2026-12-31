@@ -125,13 +125,14 @@ namespace FlagBandits.Network
             Vector3 shooterPos = default,
             Gameplay.Team attackerTeam = Gameplay.Team.None,
             NetworkId attackerId = default,
-            string weaponLabel = null)
+            string weaponLabel = null,
+            string attackerName = null)
         {
             if (!HasStateAuthority) return;
             if (IsDead) return;
             if (settings != null && settings.isInvulnerable) return;
 
-            string killerName = ResolveAttackerName(attackerId, attackerTeam);
+            string killerName = string.IsNullOrEmpty(attackerName) ? ResolveAttackerName(attackerId, attackerTeam) : attackerName;
             string weaponName = string.IsNullOrEmpty(weaponLabel) ? "Weapon" : weaponLabel;
             LastAttackerTeam = attackerTeam;
             LastAttackerName = killerName;
@@ -161,6 +162,15 @@ namespace FlagBandits.Network
                     RPC_BroadcastKill(attackerId, attackerTeam, killerName, weaponName, Object.Id, victimTeam, victimName);
                 }
             }
+        }
+
+        /// <summary>
+        /// Damage from the map itself, such as the train. Nobody gets points, and the kill feed shows hazardName.
+        /// Call it on the victim's client.
+        /// </summary>
+        public void ApplyHazardDamage(float amount, Vector3 source, string hazardName, string label)
+        {
+            ApplyDamage(amount, source, weaponLabel: label, attackerName: hazardName);
         }
 
         private void ReportDeathStats(NetworkId attackerId)
