@@ -31,7 +31,9 @@ namespace FlagBandits.Player
 
         private LadderZone activeLadder;
         private float ladderDetachCooldown;
+        private int ladderMask;
         private readonly Collider[] ladderOverlapBuffer = new Collider[8];
+        private readonly LadderZone[] laddersInReach = new LadderZone[8];
 
         private Vector3 spawnPosition;
         private Quaternion spawnRotation;
@@ -60,6 +62,7 @@ namespace FlagBandits.Player
         {
             controller = GetComponent<CharacterController>();
             playerInput = GetComponent<PlayerInput>();
+            ladderMask = LayerMask.GetMask("Ladder");
 
             if (cameraTransform == null && Camera.main != null)
             {
@@ -150,6 +153,14 @@ namespace FlagBandits.Player
 
             if (controller == null || !controller.enabled) return;
 
+            // Between ticks Fusion draws the player at a smoothed, older position, and physics copies that
+            // into the CharacterController. Fusion puts the transform back before the tick, but the
+            // controller only follows after a sync. Without it, every step starts too far back.
+            if (IsNetworked)
+            {
+                Physics.SyncTransforms();
+            }
+
             if (ladderDetachCooldown > 0f)
             {
                 ladderDetachCooldown = Mathf.Max(0f, ladderDetachCooldown - deltaTime);
@@ -184,7 +195,7 @@ namespace FlagBandits.Player
             {
                 FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), "Climbing ladder", 5);
             }
-            else if (ladderDetachCooldown <= 0f && OverlapLadderTriggers(0.2f) > 0)
+            else if (ladderDetachCooldown <= 0f && FindLaddersInReach(0.2f) > 0)
             {
                 FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), "Climb ladder", 4);
             }
@@ -346,19 +357,15 @@ namespace FlagBandits.Player
                 return;
             }
 
-            int hitCount = OverlapLadderTriggers(0.05f);
-            if (hitCount <= 0) return;
+            int ladderCount = FindLaddersInReach(0.05f);
+            if (ladderCount <= 0) return;
 
             float feetY = transform.position.y + controller.center.y - (controller.height * 0.5f);
             Vector3 moveDirFlat = new Vector3(moveDirection.x, 0f, moveDirection.z).normalized;
 
-            for (int i = 0; i < hitCount; i++)
+            for (int i = 0; i < ladderCount; i++)
             {
-                Collider hit = ladderOverlapBuffer[i];
-                if (hit == null) continue;
-
-                LadderZone ladder = hit.GetComponent<LadderZone>();
-                if (ladder == null) continue;
+                LadderZone ladder = laddersInReach[i];
 
                 if (feetY >= ladder.TopY - 0.15f) continue;
 
@@ -451,25 +458,34 @@ namespace FlagBandits.Player
             }
         }
 
-        private int OverlapLadderTriggers(float radiusPadding)
+        /// <summary>Fills laddersInReach with the ladders the player touches and returns how many.</summary>
+        private int FindLaddersInReach(float radiusPadding)
         {
             Vector3 center = transform.TransformPoint(controller.center);
             float halfCyl = Mathf.Max(0f, (controller.height * 0.5f) - controller.radius);
             Vector3 p1 = center + Vector3.up * halfCyl;
             Vector3 p2 = center - Vector3.up * halfCyl;
-            return Physics.OverlapCapsuleNonAlloc(p1, p2, controller.radius + radiusPadding, ladderOverlapBuffer, ~0, QueryTriggerInteraction.Collide);
+            int hitCount = Physics.OverlapCapsuleNonAlloc(p1, p2, controller.radius + radiusPadding, ladderOverlapBuffer, ladderMask, QueryTriggerInteraction.Collide);
+
+            // The ladder's wooden mesh is on the same layer, so keep only the LadderZone triggers.
+            int ladderCount = 0;
+            for (int i = 0; i < hitCount; i++)
+            {
+                if (ladderOverlapBuffer[i].TryGetComponent(out LadderZone ladder))
+                {
+                    laddersInReach[ladderCount++] = ladder;
+                }
+            }
+            return ladderCount;
         }
 
         private bool IsOverlappingLadder(LadderZone ladder)
         {
             if (ladder == null) return false;
-            int hitCount = OverlapLadderTriggers(0.2f);
-            for (int i = 0; i < hitCount; i++)
+            int ladderCount = FindLaddersInReach(0.2f);
+            for (int i = 0; i < ladderCount; i++)
             {
-                if (ladderOverlapBuffer[i] != null && ladderOverlapBuffer[i].GetComponent<LadderZone>() == ladder)
-                {
-                    return true;
-                }
+                if (laddersInReach[i] == ladder) return true;
             }
             return false;
         }
