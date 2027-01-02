@@ -140,8 +140,7 @@ namespace FlagBandits.Vehicles
 
             if (NetworkBuggy.TryGetRide(player, out NetworkBuggy ride, out _))
             {
-                int percent = Mathf.CeilToInt(100f * ride.Health / ride.Settings.maxHealth);
-                HudEvents.ReportPrompt(GetInstanceID(), $"[E] Get out\nBuggy {percent}%{GetGunStatus()}", PromptPriority, "Get out");
+                HudEvents.ReportPrompt(GetInstanceID(), "[E] Get out", PromptPriority, "Get out");
                 if (IsInteractPressed()) ride.RPC_LeaveSeat(player.Object.Id);
                 return;
             }
@@ -154,13 +153,6 @@ namespace FlagBandits.Vehicles
 
             HudEvents.ReportPrompt(GetInstanceID(), driverSeat ? "[E] Drive buggy" : "[E] Get in as gunner", PromptPriority, driverSeat ? "Drive" : "Get in");
             if (IsInteractPressed()) nearest.RPC_RequestSeat(player.Object.Id);
-        }
-
-        // Placeholder until UI_DESIGN.md has a buggy display.
-        private string GetGunStatus()
-        {
-            if (Gun == null || !loadout.IsUsingMountedWeapon) return "";
-            return Gun.IsOverheated ? "  GUN HOT" : $"  Heat {Mathf.RoundToInt(Gun.Heat * 100f)}%";
         }
 
         private bool IsInteractPressed()
