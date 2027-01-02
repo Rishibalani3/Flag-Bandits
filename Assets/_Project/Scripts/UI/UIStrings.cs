@@ -80,7 +80,16 @@ namespace FlagBandits.UI
         public string defeatTitle = "DEFEAT";
         public string drawTitle = "DRAW";
         public string mvpLabel = "MVP";
-        public string doubleCoinsAd = "2x COINS — Watch Ad";
+        public string doubleCoinsAd = "2x COINS (ad in menu)";
+        public string coinsFormat = "+{0} coins";
+        public string coinsFinishFormat = "{0} finish";
+        public string coinsWinFormat = "{0} win";
+        public string coinsDrawFormat = "{0} draw";
+        public string coinsFlagsFormat = "{0} flags";
+        public string coinsCapped = "daily limit";
+        public string coinsJoinedTooLate = "Joined too late for coins";
+        public string coinsWasAway = "No coins: you were away";
+        public string coinsDailyCap = "Daily match coins reached";
         public string controlsTab = "Controls";
         public string audioTab = "Audio";
         public string graphicsTab = "Graphics";
@@ -89,6 +98,19 @@ namespace FlagBandits.UI
         [Header("Touch Hints")]
         public string fireHint = "Hold FIRE and drag\nto aim + shoot";
         public string sprintHint = "Push to the edge\nto sprint";
+
+        [Header("Age Question")]
+        public string ageQuestion = "When were you born?";
+        public string monthPlaceholder = "Month";
+        public string yearPlaceholder = "Year";
+        public string continueButton = "CONTINUE";
+        public string ageBlocked = "Sorry, you can't play Flag Bandits yet.";
+        public string closeButton = "CLOSE";
+        public string[] monthNames = new[]
+        {
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        };
 
         [Header("Loading Tips")]
         public string[] loadingTips = new[]

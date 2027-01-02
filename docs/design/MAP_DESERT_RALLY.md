@@ -358,7 +358,7 @@ Either team can use either crane. A lifted buggy's roof is at y 9.4 and the magn
 - **Flag carrier:** can drive or ride, and the buggy slows to 13.5 m/s. In the gunner seat the carrier uses the basic pistol, not the MG (locked carrier rule).
 - The gunner can be hit. The driver is protected by the cage, so shots at them damage the buggy.
 - Exit: 1.8 m to the side, with a capsule check. If both sides are blocked, exit on top.
-- Until the mounted MG exists (step 4), the gunner uses their own guns. The driver can't shoot.
+- The gunner fires the mounted MG instead of their own guns. The driver can't shoot.
 - Grenades from players on foot also get the ×0.5 multiplier. Bots don't shoot at buggies yet (stage B).
 - The buggy leaves a ramp when its **front** wheels pass the edge. The jump distances in section 2.3 count from there.
 
@@ -386,6 +386,8 @@ Friendly fire is **off** for all of it, including mines, oil and roadkill. Your 
 | 26 (boosted) | 0.17 s | 0.18 s |
 | 18 | 0.24 s | 0.10 s |
 | 13.5 (with flag) | 0.33 s | 0.02 s: easier to sidestep |
+
+Measured in step 4 with a real jump: at 18 m/s it works when the buggy is 0.27 to 0.50 s away, at 26 m/s from 0.30 s (tested up to 0.42 s). That is more generous than the table, because landing on the roof is safe too. The victim's own client decides.
 
 ### 9.4 Pads (mirrored)
 
@@ -508,7 +510,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | 1 ✅ | Greybox, bases, NavMesh, bots stage A (built 2026-12-31) | FAST |
 | 2 ✅ | `MapClock` + train + crossing links (built 2026-12-31) | STRONG |
 | 3 ✅ | Buggy: drive, seats, ownership, HP, flag drop (built 2026-12-31) | STRONG |
-| 4 | Boost pads, highway jump, mounted MG, roadkill | STRONG |
+| 4 ✅ | Boost pads, highway jump, mounted MG, roadkill (built 2027-01-01) | STRONG |
 | 5 | Mortar asset, bots stage B | STRONG |
 | 6 | Worm | FAST |
 | 7 | Rockets, mines, oil | FAST |
@@ -523,7 +525,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 
 ### Acceptance checklist
 - [ ] 0 console errors with 2 MPPM players and 4 buggies (6 in 8v8).
-- [ ] Boosted buggies clear the gap 10 out of 10 times, with and without the flag. Unboosted ones never do. (One run each at 26, 22, 18 and 13.5 m/s was right in step 3. Repeat with real boost pads.)
+- [x] Boosted buggies clear the gap 10 out of 10 times, with and without the flag. Unboosted ones never do. (Real pads: 10 of 10 each. Unboosted: one run each at 18 and 13.5 m/s in step 3, one more at 18 in step 4.)
 - [ ] Buggies can't enter the ribcage, climb the Skull, or touch a pedestal.
 - [x] Both clients see the train at the same crossing within 1 m. (0.39 m at most, two connections on one PC with about 84 ms ping. Not tested between two phones.)
 - [x] The niche is safe during a train pass. The rest of the tunnel isn't.
@@ -532,7 +534,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 - [x] The driver closing the game leaves a usable buggy. (Two connections on one PC.)
 - [ ] 10 train passes with 6 bots: no bot dies on a crossing.
 - [ ] Nobody can get stuck (behind scrap heaps, under the kicker, in the track cut).
-- [ ] Under 150 draw calls on the busiest view.
+- [ ] Under 150 draw calls on the busiest view. (2027-01-02, editor, Mobile quality, 2 players: 223 to 237. First fix: make each buggy one mesh instead of 14 parts.)
 
 ## 15. Performance (low-end Android)
 
@@ -583,7 +585,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | Spawn shed roof at 3 m, doorways 2 × 2.4 m | Roof at 4.5 m, doorways 3.5 × 4.5 m (Rishi, after the first playtest). The camera was squeezed against the low roof and the door tops | 5 |
 | Mortar copy | `MortarSettings` now has `directHitHealthLeft` 1. The Desert Rally copy keeps it: a direct hit leaves a full-health player on 1 HP | 7.2 |
 
-**Not built yet, each comes with its own step:** boost pads, mounted MG and roadkill (4), `MortarSpawnPoint` (5, only the mortar's block stands on the Skull), worm (6), gadget pads (7), magnet (8).
+**Not built yet, each comes with its own step:** `MortarSpawnPoint` (5, only the mortar's block stands on the Skull), worm (6), gadget pads (7), magnet (8).
 
 **Still open, not needed for step 1:**
 - Bots can't reach a flag dropped in the middle of the track (about x −1.7..1.7), because they only cross on links (worked out from the NavMesh, not tested). It returns by itself after 10 s. Now more likely, because the train kills carriers there. Rishi to decide after playing.

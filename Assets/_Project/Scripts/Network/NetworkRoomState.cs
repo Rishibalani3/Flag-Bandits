@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Fusion;
+using FlagBandits.Economy;
 using FlagBandits.Gameplay;
 
 namespace FlagBandits.Network
@@ -251,7 +252,7 @@ namespace FlagBandits.Network
         {
             if (localRegistered || Object == null || !Object.IsValid || Runner == null || !Runner.IsRunning) return;
             string name = RoomManager.Instance != null ? RoomManager.Instance.PlayerName : "Bandit";
-            RPC_RegisterPlayer(Runner.LocalPlayer, name);
+            RPC_RegisterPlayer(Runner.LocalPlayer, name, EconomyService.MyLoadout.Badge);
             localRegistered = true;
         }
 
@@ -280,7 +281,7 @@ namespace FlagBandits.Network
         }
 
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
-        private void RPC_RegisterPlayer(PlayerRef player, NetworkString<_16> playerName)
+        private void RPC_RegisterPlayer(PlayerRef player, NetworkString<_16> playerName, int badge)
         {
             if (!HasStateAuthority) return;
             if (Players.ContainsKey(player)) return;
@@ -299,7 +300,8 @@ namespace FlagBandits.Network
                 PlayerName = safeName,
                 AssignedTeam = assignedTeam,
                 IsReady = (Mode == RoomMode.QuickPlay),
-                IsHost = (player == Runner.LocalPlayer)
+                IsHost = (player == Runner.LocalPlayer),
+                Badge = badge
             });
 
             if (Mode == RoomMode.QuickPlay && !MatchStarted && Players.Count >= 2)

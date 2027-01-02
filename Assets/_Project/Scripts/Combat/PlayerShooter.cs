@@ -121,6 +121,12 @@ namespace FlagBandits.Combat
                 return;
             }
 
+            MountedGun mountedGun = GetMountedGun();
+            if (mountedGun != null && mountedGun.IsOverheated)
+            {
+                return;
+            }
+
             bool wantsToFire = false;
             if (attackAction != null && attackAction.enabled)
             {
@@ -148,6 +154,12 @@ namespace FlagBandits.Combat
             {
                 Shoot();
             }
+        }
+
+        /// <summary>The buggy's machine gun while this player fires with it, otherwise null.</summary>
+        private MountedGun GetMountedGun()
+        {
+            return weaponSettings.weaponType == WeaponType.VehicleMG && vehicleRider != null ? vehicleRider.Gun : null;
         }
 
         private void Shoot()
@@ -180,7 +192,9 @@ namespace FlagBandits.Combat
                 return;
             }
 
-            Vector3 startPos = firePoint.position;
+            MountedGun mountedGun = GetMountedGun();
+            Vector3 startPos = mountedGun != null ? mountedGun.PivotPosition : firePoint.position;
+            Vector3 muzzlePos = mountedGun != null ? mountedGun.MuzzlePosition : startPos;
             Vector3 aimTarget = ResolveAimTarget(startPos);
             Vector3 baseDirection = (aimTarget - startPos).normalized;
             if (baseDirection.sqrMagnitude < 0.0001f)
@@ -232,7 +246,7 @@ namespace FlagBandits.Combat
                     }
                 }
 
-                StartCoroutine(SpawnTracerRoutine(startPos, pelletEnd, duration, tracerCol, tracerWidth));
+                StartCoroutine(SpawnTracerRoutine(muzzlePos, pelletEnd, duration, tracerCol, tracerWidth));
             }
 
             bool hitAnyDamageable = false;
@@ -253,6 +267,11 @@ namespace FlagBandits.Combat
                         transform.position,
                         weaponSettings.maxRange
                     );
+                }
+                else if (target is NetworkBuggy buggy)
+                {
+                    totalDamage = buggy.TakeShot(totalDamage, mountedGun != null);
+                    dealt = totalDamage > 0f;
                 }
                 else
                 {
@@ -276,8 +295,8 @@ namespace FlagBandits.Combat
                 UISoundEffects.PlayHitMarker(hitAnyCrit);
             }
 
-            SpawnMuzzleFlash(startPos, baseDirection);
-            SpawnShellCasing(startPos);
+            SpawnMuzzleFlash(muzzlePos, baseDirection);
+            SpawnShellCasing(muzzlePos);
             UISoundEffects.PlayWeaponShot(weaponSettings.weaponType);
             ApplyShotCameraFeedback(weaponSettings.weaponType);
             weaponVisuals?.PlayFireKick(weaponSettings.weaponType);
@@ -288,6 +307,11 @@ namespace FlagBandits.Combat
                 networkShooter.OnLocalShot(startPos, aimTarget, weaponSettings.weaponType, shotSeed);
             }
 
+            if (mountedGun != null)
+            {
+                mountedGun.AddShotHeat();
+                mountedGun.PlayKick();
+            }
             weaponLoadout?.ConsumeAmmoAfterShot();
         }
 
@@ -475,6 +499,10 @@ namespace FlagBandits.Combat
                 case WeaponType.Rifle:
                     ThirdPersonCamera.AddShake(0.07f, 0.08f);
                     ThirdPersonCamera.AddRecoil(0.55f);
+                    break;
+                case WeaponType.VehicleMG:
+                    ThirdPersonCamera.AddShake(0.05f, 0.06f);
+                    ThirdPersonCamera.AddRecoil(0.25f);
                     break;
                 case WeaponType.Melee:
                     ThirdPersonCamera.AddShake(0.11f, 0.10f);

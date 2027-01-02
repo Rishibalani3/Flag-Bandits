@@ -1,6 +1,6 @@
 # PROGRESS — Flag Bandits
 
-## Active session: YES — Claude Code, Opus 5.6, 2026-12-31
+## Active session: NO (the Sky Islands jetpack prototype, step 1, is uncommitted in its own worktree and not on main)
 
 ## Current Status
 
@@ -14,6 +14,10 @@
 
 ## Next session
 
+- New APK from `main` first: buggies, guns and worn items added synced data, so every phone needs the same one.
+- Shop: step 4 (shop screen). Tool: Claude Code → Sonnet, Medium.
+- Sky Islands: Rishi tries the jetpack scene; a Ruined Town bot match with the new movement is still to do. Tool: Claude Code → Opus, High.
+- Desert Rally: Rishi playtests step 4 (boost pads, mounted gun, roadkill), then step 5 (mortar + bots riding as gunner). Tool: Claude Code → Opus, High.
 - Task: Phase 10 — add what Rishi finds in the phone test of the 2026-12-31 APK to "Phone test findings" below. **Log only, don't fix, until Rishi says so** (2026-12-31). All phones need the same APK. Optional leftovers of `UI_DESIGN.md` §7: Fixed move stick, base follows thumb, axis snap, aim assist setting, lock icons.
 - Tool: Claude Code → Opus, High for lag or netcode issues; Antigravity → Flash, Medium for UI touch-ups.
 
@@ -24,7 +28,8 @@
 
 ## Open Questions
 
-- None. Both map specs (Desert Rally, Sky Islands) were answered by Rishi on 2026-12-31.
+- Shop: should a match pay coins from 110 s instead of 120 s? With 120, a full 2-minute match (119.97 s) pays nothing.
+- Shop: the free confetti fills part of every screen, a bought capture effect shows only at the flag stand. Keep both as they are?
 
 ## Backlog — Combat Balance, Game Feel & Engagement
 
@@ -98,6 +103,7 @@
 - 2026-12-30: Room size: Quick Play 5v5, Private Rooms up to 8v8 chosen by the host (Rishi). A Private Room closes itself while it is full for the chosen size.
 - 2026-12-30: Launch money model accepted by Rishi: cosmetics at direct prices + opt-in rewarded ads, no paid currency; season pass only after soft launch. Decisions 3–13 in `docs/design/MONETIZATION_RESEARCH.md` are open.
 - 2026-12-30: Player score = 100 kill, +50 if the victim carried a flag, 50 taking the enemy flag from its base, 300 capture (`CTFSettings`).
+- 2027-01-01: Being run over is decided on the victim's own client, against the buggy as drawn there, so a jump over it works as it looks to the person who jumps. The driver sees the kill about 0.2 s after contact (measured at 108 ms ping).
 - 2027-01-01: A dead player's rifle or shotgun drops with the ammo that was left, on every map (Rishi). It stays 15 s. Picked up automatically with no big gun or the same one, otherwise E to swap. The pistol, knife and grenades don't drop.
 - 2026-12-31: Map 2 = Desert Rally, before Sky Islands. Section 16 of `MAP_DESERT_RALLY.md` answered (Rishi): foot rifle + shotgun pads, carrier may drive, crew dies with the buggy, empty buggies can be stolen, roadkill 160, all three hazards (magnet last), burning oil planned, hazard and explosive damage x1.6 for 160 HP, a third buggy per team in 8v8. The map stays out of all menus and phone builds until Rishi says so.
 - 2026-12-30: Results screen: PLAY AGAIN is now REMATCH in the same room (restart delay 5 -> 10 s). Bots react slower and aim worse in a player's first 2 matches when they are the only human.
@@ -110,6 +116,45 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2027-01-02 | Tools - APK build guide and small script fix | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: `ANDROID_BUILD_PIPELINE.md` starts with a quick guide (who does what, commands, where things are, problems) and matches the scripts again. `build-android.ps1` copies the newest APK to the phone when a commit has more than one.
+- Tested: the choice with dummy files, and a real run for `1c37d63` that found its APK and did not build. Not tested: copying to a real phone.
+- Files changed: `docs/design/ANDROID_BUILD_PIPELINE.md`, `tools/build-android.ps1`
+
+### 2027-01-02 | Shop step 3 - hats, wrap, effect, badge online | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: 5 test items (Cooking Pot, Straw Hat, Sandstorm wrap, Coin Shower, Raccoon Paw) seen by everyone: hat on the head, wrap on all weapons, effect at the scorer's flag stand, badge in the lobby, on the scoreboard and on Results. Bots wear random common items. Nothing shows while `coinsEnabled` is off.
+- How: `NetworkPlayer` syncs one number for the four slots, unknown items show the standard look. Items in `Settings/Cosmetics/`, limits and prices in `CosmeticCatalog.asset`. "Flag Bandits > Setup Cosmetics" adds missing parts (safe to run again), "Check Cosmetics" measures the fairness limits.
+- Tested in the editor: two connections over the real server (late join, change during the match about 0.2 s, unknown items, effects of both teams, death and respawn), camera, carried flag (21 cm gap), buggy, teams at 50 m, Results and rematch on Ruined Town and Desert Rally, a normal match with coins off, 0 errors.
+- Files changed: new `PlayerCosmetics`, `CosmeticCatalog`, `CosmeticItem`, `CosmeticLoadout`, `EquipmentStore`, `CaptureEffectPlayer`, `ScoreboardBadges`, `CosmeticsSetup`, `CosmeticsChecker`, `HatShapes`; `Player.prefab`, `Bot.prefab`, `PlayerCard.prefab`, `NetworkPlayer`, `NetworkBot`, `NetworkMatchManager`, `NetworkRoomState`, `RoomModels`, `WeaponVisuals`, `GameHudUI`, `UIPlayerCard`, `ScoreboardOverlayUI` and others
+- Bugs/Notes: New synced data, so every phone needs the same new APK. Not tested: phone, two real devices, 8v8 frame rate and draw calls. The buggy's gun can pass through the driver's hat (looks only). Item numbers are permanent: 1-12 coin items, 13-17 money items, 18-20 Supporter Pack, 21 Rookie badge.
+
+### 2027-01-02 | Shop step 2 - match coins | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: finished matches pay coins (finish, win or draw, flags, 400 a day), saved on the device for development only. Results shows the breakdown or why nothing was paid. Values in `EconomySettings.asset`. Players see no coins yet; "Flag Bandits > Testing > Show Coins In Editor" shows them in the editor only.
+- Tested: 19 rule checks outside Unity; in the editor win, loss, draw, idle, late joiner, daily cap, same match twice, restart, 0 errors.
+- Files changed: new `EconomyService`, `LocalBackend`, `MatchCoinRules`, `MatchRewardReporter` and others in `Scripts/Economy/`, `MatchCoinsPill`, `EconomyTestMenu`; `PlayerStats`, `ResultsOverlayUI`, `EconomySettings`, `UIStrings`, `UITheme`
+- Bugs/Notes: Open question for Rishi: a 2-minute match counts as 119.97 s and pays nothing under the 120 s rule; 110 s would fix it. Not tested: phone, touch, Private Room.
+
+### 2027-01-01 | Shop step 1 - age question | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: after the splash the game asks for birth month and year. Under 13 is blocked for 30 days, everyone else is asked once. Only the age band and the day of a block are saved. Values in `AgeGateSettings.asset`, texts in `UIStrings.asset`.
+- Tested: 17 rule checks outside Unity; in the editor all age cases of SHOP_ECONOMY.md section 13, restart while blocked, retry after 30 days, back button, Quick Play afterwards, 0 errors.
+- Files changed: new `AgeGate`, `AgeRules`, `AgeGateSettings`, `AgeGateUI`, `AgeGateSetup`; `MenuController`, `UIStrings`, `EconomyLocator`, `MainMenuCanvas.prefab`
+- Bugs/Notes: Not tested on a phone or in WebGL. After "Setup Menus" or "Setup Private Room UI", run "Setup Age Question" again. Check before release: `submitAnalytics` (hardware statistics) is on in ProjectSettings.
+
+### 2027-01-01 | Shop step 0 - hide fake coins | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: Results hides the coins pill and the ad button while `EconomySettings.coinsEnabled` is off. The ad button also needs `adsEnabled`.
+- Tested in the editor: Quick Play on Ruined Town, Results layout, rematch, all four switch combinations, 0 errors.
+- Files changed: new `EconomySettings`, `EconomyLocator` and their assets; `ResultsOverlayUI` (commit a39483e)
+
+### 2027-01-01 | Map 2 - Desert Rally step 4 (boost pads, mounted gun, roadkill) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. Boost pads on both highway halves: 26 m/s for 1.2 s (22 with the flag), full throttle by itself. Braking or a crash ends it. Flames and a placeholder sound.
+  2. Mounted gun: the gunner fires it instead of their own weapons, except the flag carrier (pistol). It overheats after 48 shots, then locks for 2.5 s. The barrel glows; heat and buggy health show in the "Get out" prompt.
+  3. Roadkill: from 9 m/s a buggy kills enemies it hits. Teammates are safe, empty buggies are harmless.
+- Tested in the editor: 20 of 20 jumps with random speed and angle, half with the flag; no pad = falls. 10 roadkill cases, a real player standing, walking and jumping. Gun damage, heat, flag, getting out and in, own buggy. Two connections on one PC at 108 ms. All four normal weapons on Ruined Town. No errors from the game.
+- Files changed: new `BoostPad`, `MountedGun`, `Roadkill`, `WeaponSettings_VehicleMG.asset`; `NetworkBuggy`, `VehicleMotor`, `VehicleRider`, `VehicleSettings`, `PlayerShooter`, `WeaponLoadout`, `WeaponSettings`, `WeaponType`, `NetworkShooter`, `UISoundEffects`, `VehicleSetup`, `DesertRallyBlockoutBuilder`, `Buggy.prefab`, `Map_DesertRally.unity`
+- Bugs/Notes: New synced data, so every phone needs the same new APK. Not tested: phone, touch, two people in one buggy, 8v8. **All automatic guns fire slower at a low frame rate** (a shot waits for the next frame): the mounted gun does 11 shots/s at 60 FPS instead of 12, about 10 at 30 FPS by calculation. Bots don't dodge buggies.
+- Retest 2027-01-02, together with shop steps 1 and 2: 13 of 13 checks passed (also the real way in and out, shooting during a jump, a wreck with the flag, a new round during a boost). **Draw calls are over budget:** 223 to 237 in the editor with the Mobile quality level and only 2 players (budget 150). The 4 buggies cost about 42, the UI about 31.
 
 ### 2027-01-01 | Weapons dropped on death | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done: a dead player's or bot's rifle or shotgun lies on the ground for 15 s with its ammo and blinks for the last 3 s. At most 10 at once, gone in a new round. Bots use them too. Numbers in `PickupSettings.asset` (`dropWeaponOnDeath` turns it off).

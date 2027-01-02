@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using FlagBandits.Economy;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
 
@@ -8,8 +9,8 @@ namespace FlagBandits.UI
 {
     /// <summary>
     /// End-of-match Results overlay (Phase 8b Step 4, UI_DESIGN.md section 13).
-    /// Displays VICTORY / DEFEAT / DRAW, final scores, MVP card, placeholder coins,
-    /// [2x COINS — watch ad] stub, [PLAY AGAIN], and [MENU].
+    /// Displays VICTORY / DEFEAT / DRAW, final scores, MVP card, [PLAY AGAIN], and [MENU].
+    /// Coins and the [2x COINS] stub stay hidden until EconomySettings turns them on.
     /// </summary>
     public class ResultsOverlayUI : MonoBehaviour
     {
@@ -36,18 +37,23 @@ namespace FlagBandits.UI
         [SerializeField] private UIButtonWidget menuButton;
         [SerializeField] private UIToast resultsToast;
 
+        private const float CardHeight = 680f;
+        private const float CardHeightWithAd = 850f; // makes room for a full-size ad button
         private const float StatsRefreshInterval = 0.5f;
         private float nextStatsRefreshTime;
         private NetworkMatchManager boundMatch;
         private Coroutine popTween;
         private bool rematchChosen;
         private int lastRematchSeconds = -1;
+        private MatchCoinsPill coinsPill;
+        private MatchReward lastReward;
 
         private void OnEnable()
         {
             if (theme == null) theme = UITheme.LoadFallback();
             FitCard();
             TeamView.OnChanged += HandleTeamViewChanged;
+            EconomyService.OnMatchPaid += HandleMatchPaid;
 
             if (watchAdButton != null) watchAdButton.BindClick(HandleWatchAdClicked);
             if (playAgainButton != null) playAgainButton.BindClick(HandlePlayAgainClicked);
@@ -56,14 +62,20 @@ namespace FlagBandits.UI
             if (overlayRoot != null) overlayRoot.SetActive(false);
         }
 
-        // Makes room for two stat lines (MVP and you) and keeps the coins clear of the ad button.
+        // Hides the ad while it is switched off and makes room for two stat lines (MVP and you).
         private void FitCard()
         {
-            if (cardPanel != null) cardPanel.sizeDelta = new Vector2(cardPanel.sizeDelta.x, 770f);
-            if (coinsEarnedText != null && coinsEarnedText.transform.parent is RectTransform coinsPill && coinsPill != cardPanel)
+            bool showAd = EconomyLocator.Settings != null && EconomyLocator.Settings.ShowAds;
+            if (cardPanel != null) cardPanel.sizeDelta = new Vector2(cardPanel.sizeDelta.x, showAd ? CardHeightWithAd : CardHeight);
+            if (watchAdButton != null)
             {
-                coinsPill.anchoredPosition = new Vector2(0f, -112f);
+                watchAdButton.gameObject.SetActive(showAd);
+                if (strings != null) watchAdButton.SetText(strings.doubleCoinsAd);
+                var adRect = (RectTransform)watchAdButton.transform;
+                adRect.anchoredPosition = new Vector2(0f, 216f);
+                adRect.sizeDelta = new Vector2(560f, 120f);
             }
+            SetUpCoinsPill();
             if (mvpStatsText == null) return;
             mvpStatsText.rectTransform.sizeDelta = new Vector2(880f, 68f);
             mvpStatsText.rectTransform.anchoredPosition = new Vector2(0f, -44f);
@@ -72,9 +84,28 @@ namespace FlagBandits.UI
             mvpStatsText.fontSizeMax = 30f;
         }
 
+        // Stays hidden until the match has been paid, a moment after it ends.
+        private void SetUpCoinsPill()
+        {
+            if (coinsEarnedText == null || strings == null) return;
+            var pillRect = (RectTransform)coinsEarnedText.transform.parent;
+            pillRect.anchoredPosition = new Vector2(0f, -113f);
+            pillRect.sizeDelta = new Vector2(800f, 58f);
+            if (coinsPill == null) coinsPill = pillRect.gameObject.AddComponent<MatchCoinsPill>();
+            coinsPill.Bind(coinsEarnedText, theme, strings);
+            coinsPill.Hide();
+        }
+
+        private void HandleMatchPaid(MatchReward reward)
+        {
+            lastReward = reward;
+            if (overlayRoot != null && overlayRoot.activeSelf && coinsPill != null) coinsPill.Show(reward);
+        }
+
         private void OnDisable()
         {
             TeamView.OnChanged -= HandleTeamViewChanged;
+            EconomyService.OnMatchPaid -= HandleMatchPaid;
             UnbindMatch();
         }
 
@@ -152,24 +183,20 @@ namespace FlagBandits.UI
 
             string title;
             Color color;
-            int coins;
             if (winningTeam == Team.None)
             {
                 title = strings != null ? strings.drawTitle : "DRAW";
                 color = theme != null ? theme.panelLight : Color.gray;
-                coins = 35;
             }
             else if (myTeam == winningTeam)
             {
                 title = strings != null ? strings.victoryTitle : "VICTORY";
                 color = theme != null ? theme.success : Color.green;
-                coins = 50;
             }
             else
             {
                 title = strings != null ? strings.defeatTitle : "DEFEAT";
                 color = theme != null ? theme.danger : Color.red;
-                coins = 25;
             }
 
             if (outcomeTitleText != null) outcomeTitleText.text = title;
@@ -180,11 +207,10 @@ namespace FlagBandits.UI
             if (blueFinalScoreText != null) blueFinalScoreText.text = (TeamView.IsSwapped ? scoreB : scoreA).ToString();
             if (orangeFinalScoreText != null) orangeFinalScoreText.text = (TeamView.IsSwapped ? scoreA : scoreB).ToString();
 
-            if (coinsEarnedText != null) coinsEarnedText.text = $"+{coins} Coins";
-
             PopulateStats();
 
             overlayRoot.SetActive(true);
+            if (lastReward != null && coinsPill != null) coinsPill.Show(lastReward);
             CrosshairUI.SetVisible(false);
             if (cardPanel != null && theme != null)
             {
@@ -209,7 +235,7 @@ namespace FlagBandits.UI
 
             if (mvpPlayerCard != null && mvp != null)
             {
-                mvpPlayerCard.SetData(mvp.DisplayName, mvp.PlayerTeam, isHost: true, isReady: true, isBot: mvp.IsBot, isEmpty: false, strings: strings);
+                mvpPlayerCard.SetData(mvp.DisplayName, mvp.PlayerTeam, isHost: true, isReady: true, isBot: mvp.IsBot, isEmpty: false, strings: strings, badge: mvp.Cosmetics.Badge);
             }
 
             if (mvpStatsText == null) return;
@@ -234,6 +260,8 @@ namespace FlagBandits.UI
             CrosshairUI.SetVisible(true);
             rematchChosen = false;
             lastRematchSeconds = -1;
+            lastReward = null;
+            if (coinsPill != null) coinsPill.Hide();
             if (playAgainButton != null) playAgainButton.SetInteractable(true);
             if (overlayRoot != null) overlayRoot.SetActive(false);
         }

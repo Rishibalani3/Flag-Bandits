@@ -2,6 +2,7 @@ using UnityEngine;
 using Fusion;
 using FlagBandits.Combat;
 using FlagBandits.Gameplay;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Network
 {
@@ -26,6 +27,9 @@ namespace FlagBandits.Network
         [Networked] public Vector3 LastFireOrigin { get; set; }
         [Networked] public WeaponType LastShotWeapon { get; set; }
         [Networked] public int LastShotSeed { get; set; }
+
+        /// <summary>Up or down angle of the last shot, as Unity's X rotation.</summary>
+        public float LastShotPitch => ShotCount > 0 ? -Mathf.Asin((LastHitPoint - LastFireOrigin).normalized.y) * Mathf.Rad2Deg : 0f;
 
         private int localShotCount;
         private Material tracerMaterial;
@@ -116,8 +120,13 @@ namespace FlagBandits.Network
             if (victimHealth.IsFriendlyFire(team)) return false;
 
             NetworkId attackerId = Object != null && Object.IsValid ? Object.Id : default;
-            victimHealth.RPC_ReceiveAttributedDamage(damage, shooterPos, maxRange, team, attackerId, EquippedWeapon.ToString());
+            victimHealth.RPC_ReceiveAttributedDamage(damage, shooterPos, maxRange, team, attackerId, GetKillLabel(EquippedWeapon));
             return true;
+        }
+
+        private static string GetKillLabel(WeaponType weapon)
+        {
+            return weapon == WeaponType.VehicleMG ? "Mounted MG" : weapon.ToString();
         }
 
         // ---- Remote Visual Effects ----
@@ -161,6 +170,12 @@ namespace FlagBandits.Network
                 return;
             }
 
+            if (LastShotWeapon == WeaponType.VehicleMG)
+            {
+                PlayRemoteMountedGunShot();
+                return;
+            }
+
             Color tracerColor = LastShotWeapon == WeaponType.Rifle
                 ? (rifleSettings != null ? rifleSettings.tracerColor : new Color(1f, 0.72f, 0.2f, 1f))
                 : (pistolSettings != null ? pistolSettings.tracerColor : new Color(1f, 0.95f, 0.3f, 1f));
@@ -170,6 +185,17 @@ namespace FlagBandits.Network
 
             SpawnRemoteTracer(LastFireOrigin, LastHitPoint, tracerColor, tracerWidth);
             SpawnRemoteMuzzleFlash(LastFireOrigin, baseDir);
+        }
+
+        // Starts at the gun as drawn here: the buggy moves fast, so the shooter's own position would be off by meters.
+        private void PlayRemoteMountedGunShot()
+        {
+            if (!NetworkBuggy.TryGetRide(networkPlayer, out NetworkBuggy ride, out _) || ride.Gun == null) return;
+
+            Vector3 muzzle = ride.Gun.MuzzlePosition;
+            SpawnRemoteTracer(muzzle, LastHitPoint, ride.Gun.Settings.tracerColor, ride.Gun.Settings.tracerWidth);
+            SpawnRemoteMuzzleFlash(muzzle, (LastHitPoint - muzzle).normalized);
+            ride.Gun.PlayKick();
         }
 
         private void SpawnRemoteMeleeSlash(Vector3 origin, Vector3 direction)

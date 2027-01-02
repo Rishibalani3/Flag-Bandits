@@ -72,6 +72,7 @@ namespace FlagBandits.UI
         public float bannerSlideDuration = 0.22f;
         public float bannerHoldSeconds = 2f;
         public float toastHoldSeconds = 2f;
+        public float coinCountDuration = 0.6f;
 
         [Header("Shared UI Sprites")]
         public Sprite roundedPanelSprite;

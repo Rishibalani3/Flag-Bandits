@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using TMPro;
+using FlagBandits.Economy;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
 using FlagBandits.Player;
@@ -71,6 +72,7 @@ namespace FlagBandits.UI
         private const float PauseCardExtraHeight = 150f;
         private const float ScrimOverscan = 400f;
         private bool pauseLaidOut;
+        private CaptureEffectPlayer captureEffects;
 
         private void OnEnable()
         {
@@ -84,6 +86,7 @@ namespace FlagBandits.UI
             if (GetComponent<DamageNumberOverlay>() == null) gameObject.AddComponent<DamageNumberOverlay>();
             if (GetComponent<KillStreakTracker>() == null) gameObject.AddComponent<KillStreakTracker>();
             if (GetComponent<TeamMaterialSwapper>() == null) gameObject.AddComponent<TeamMaterialSwapper>();
+            if (captureEffects == null) captureEffects = gameObject.AddComponent<CaptureEffectPlayer>();
             EnsurePingIndicator();
         }
 
@@ -448,7 +451,8 @@ namespace FlagBandits.UI
                 string msg = strings != null ? string.Format(strings.teamCapturedFormat, teamName) : $"{teamName} CAPTURED!";
 
                 if (eventBanner != null) eventBanner.Show(msg, col, shape);
-                if (captureConfetti != null) captureConfetti.Play(col);
+                int effect = boundMatch != null ? boundMatch.LastCaptureEffect : 0;
+                if (!captureEffects.TryPlay(effect, team) && captureConfetti != null) captureConfetti.Play(col);
                 UISoundEffects.PlayCapture();
             }
         }

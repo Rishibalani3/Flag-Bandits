@@ -31,6 +31,7 @@ namespace FlagBandits.Combat
         [SerializeField] private bool enableDebugWeaponHotkeys = true;
         [SerializeField] private bool showWeaponHud = true;
 
+        private WeaponSettings mountedSettings;
         private WeaponSettings specialSettings;
         private int specialAmmo;
         private int grenadeCount;
@@ -54,6 +55,7 @@ namespace FlagBandits.Combat
         {
             get
             {
+                if (IsUsingMountedWeapon) return mountedSettings;
                 switch (activeSlot)
                 {
                     case SlotSpecial:
@@ -72,7 +74,10 @@ namespace FlagBandits.Combat
         public int SpecialMaxAmmo => specialSettings != null ? specialSettings.maxAmmo : 0;
         public int GrenadeCount => grenadeCount;
         public int MaxGrenades => grenadeSettings != null ? grenadeSettings.maxGrenades : 4;
-        public int ActiveSlot => activeSlot;
+        /// <summary>The slot in hand, or -1 at a buggy's machine gun.</summary>
+        public int ActiveSlot => IsUsingMountedWeapon ? -1 : activeSlot;
+        /// <summary>At a buggy's machine gun. A flag carrier keeps the pistol there.</summary>
+        public bool IsUsingMountedWeapon => mountedSettings != null && !isCarryingFlag;
         public bool IsCarryingFlag => isCarryingFlag;
 
         private void Awake()
@@ -130,12 +135,25 @@ namespace FlagBandits.Combat
 
         public void SetCarryingFlag(bool carrying)
         {
+            bool wasUsingMountedWeapon = IsUsingMountedWeapon;
             isCarryingFlag = carrying;
             if (isCarryingFlag && activeSlot != SlotPistol)
             {
                 activeSlot = SlotPistol;
                 SyncEquippedWeapon();
             }
+            else if (IsUsingMountedWeapon != wasUsingMountedWeapon)
+            {
+                SyncEquippedWeapon();
+            }
+        }
+
+        /// <summary>Puts a vehicle's gun in place of the player's own ones. Null = back to those.</summary>
+        public void SetMountedWeapon(WeaponSettings mounted)
+        {
+            if (mountedSettings == mounted) return;
+            mountedSettings = mounted;
+            SyncEquippedWeapon();
         }
 
         public bool CanEquipWeapon(WeaponSettings candidate)
@@ -184,7 +202,7 @@ namespace FlagBandits.Combat
 
         public bool SelectSlot(int slotIndex)
         {
-            if (slotIndex < SlotPistol || slotIndex > SlotMelee) return false;
+            if (slotIndex < SlotPistol || slotIndex > SlotMelee || IsUsingMountedWeapon) return false;
 
             if (isCarryingFlag && slotIndex != SlotPistol)
             {
@@ -238,14 +256,14 @@ namespace FlagBandits.Combat
         {
             WeaponSettings weapon = CurrentWeapon;
             if (weapon == null) return false;
-            if (weapon.infiniteAmmo || activeSlot != SlotSpecial) return true;
+            if (weapon.infiniteAmmo || ActiveSlot != SlotSpecial) return true;
             return specialAmmo > 0;
         }
 
         public void ConsumeAmmoAfterShot()
         {
             WeaponSettings weapon = CurrentWeapon;
-            if (weapon == null || weapon.infiniteAmmo || activeSlot != SlotSpecial)
+            if (weapon == null || weapon.infiniteAmmo || ActiveSlot != SlotSpecial)
             {
                 return;
             }

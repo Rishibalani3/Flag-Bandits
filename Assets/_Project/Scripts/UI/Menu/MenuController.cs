@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using FlagBandits.Economy;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
 
@@ -52,10 +53,12 @@ namespace FlagBandits.UI
 
         [Header("Overlays")]
         [SerializeField] private SettingsPanelUI settingsPanel;
+        [SerializeField] private AgeGateUI ageGate;
 
         private float splashElapsed;
         private float matchmakingElapsed;
         private bool inSplash;
+        private bool askingAge;
         private bool showingPrivateBridge;
         private string shownPlayerName;
 
@@ -139,9 +142,34 @@ namespace FlagBandits.UI
             }
             else
             {
-                SetActivePanel(splash: false, menu: true, matchmaking: false);
-                CheckInternetOnLaunch();
+                LeaveSplash();
             }
+        }
+
+        // The age question comes before the menu and before anything goes online.
+        private void LeaveSplash()
+        {
+            if (AgeGate.IsAllowed)
+            {
+                ShowMenuAfterSplash();
+                return;
+            }
+
+            askingAge = true;
+            if (ageGate == null)
+            {
+                Debug.LogError("[MenuController] The age question is missing. Run Flag Bandits > Setup Age Question.");
+                return;
+            }
+            SetActivePanel(splash: false, menu: false, matchmaking: false);
+            ageGate.Open(ShowMenuAfterSplash, QuitGame);
+        }
+
+        private void ShowMenuAfterSplash()
+        {
+            askingAge = false;
+            SetActivePanel(splash: false, menu: true, matchmaking: false);
+            CheckInternetOnLaunch();
         }
 
         private void OnDestroy()
@@ -160,11 +188,11 @@ namespace FlagBandits.UI
                 if (splashElapsed >= splashDurationSeconds)
                 {
                     inSplash = false;
-                    SetActivePanel(splash: false, menu: true, matchmaking: false);
-                    CheckInternetOnLaunch();
+                    LeaveSplash();
                 }
                 return;
             }
+            if (askingAge) return;
 
             var mgr = RoomManager.Instance;
             if (mgr == null) return;
@@ -329,7 +357,13 @@ namespace FlagBandits.UI
             }
             else if (RoomManager.Instance != null)
             {
-                bluePlayers.Add(new LobbyPlayerInfo { PlayerName = RoomManager.Instance.PlayerName, AssignedTeam = Team.TeamA, IsReady = true });
+                bluePlayers.Add(new LobbyPlayerInfo
+                {
+                    PlayerName = RoomManager.Instance.PlayerName,
+                    AssignedTeam = Team.TeamA,
+                    IsReady = true,
+                    Badge = EconomyService.MyLoadout.Badge
+                });
             }
 
             FillTeamSlots(blueSlotCards, bluePlayers, blueSide);
@@ -345,7 +379,7 @@ namespace FlagBandits.UI
                 if (i < players.Count)
                 {
                     var p = players[i];
-                    cards[i].SetData(p.PlayerName.ToString(), team, p.IsHost, true, isBot: false, isEmpty: false, strings: strings);
+                    cards[i].SetData(p.PlayerName.ToString(), team, p.IsHost, true, isBot: false, isEmpty: false, strings: strings, badge: p.Badge);
                 }
                 else
                 {
@@ -407,6 +441,11 @@ namespace FlagBandits.UI
         {
             if (AppDialogs.TryDismissPopup()) return;
             if (inSplash) return;
+            if (askingAge)
+            {
+                if (ageGate == null || !ageGate.TryCloseList()) AskQuit();
+                return;
+            }
 
             if (settingsPanel != null && settingsPanel.gameObject.activeInHierarchy)
             {

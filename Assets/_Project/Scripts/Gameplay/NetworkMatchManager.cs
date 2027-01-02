@@ -32,6 +32,8 @@ namespace FlagBandits.Gameplay
         [Networked] public TickTimer RestartTimer { get; set; }
         /// <summary>Tick at which the current round started. MapClock counts from it.</summary>
         [Networked] public int RoundStartTick { get; set; }
+        /// <summary>Capture effect of the player who scored last (item network number, 0 = standard confetti).</summary>
+        [Networked] public int LastCaptureEffect { get; private set; }
 
         public event Action<int, int> OnScoreChanged;
         public event Action<Team> OnMatchEnded;
@@ -164,6 +166,7 @@ namespace FlagBandits.Gameplay
             if (State != MatchState.Playing) return;
             if (scoringTeam != Team.TeamA && scoringTeam != Team.TeamB) return;
 
+            LastCaptureEffect = scorer != null ? scorer.Cosmetics.Effect : 0;
             if (scoringTeam == Team.TeamA) TeamAScore++;
             else TeamBScore++;
 

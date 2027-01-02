@@ -30,6 +30,19 @@ namespace FlagBandits.Vehicles
         [Tooltip("Steeper ground than this counts as a wall (degrees)")]
         public float maxSlope = 30f;
 
+        [Header("Boost pads")]
+        public float boostSpeed = 26f;
+        [Tooltip("Boost speed while the flag is aboard")]
+        public float flagBoostSpeed = 22f;
+        public float boostSeconds = 1.2f;
+
+        [Header("Roadkill")]
+        [Tooltip("Slower than this (m/s) the buggy hurts nobody")]
+        public float roadkillMinSpeed = 9f;
+        public float roadkillDamage = 160f;
+        [Tooltip("Players whose feet are higher than this above the ground are jumped over")]
+        public float roadkillHeight = 1.5f;
+
         [Header("Health")]
         public float maxHealth = 400f;
         [Tooltip("Damage multiplier for guns and grenades of players on foot")]

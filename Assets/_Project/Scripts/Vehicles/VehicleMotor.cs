@@ -55,6 +55,12 @@ namespace FlagBandits.Vehicles
             IsGrounded = true;
         }
 
+        /// <summary>Raises the forward speed at once. Does nothing in the air.</summary>
+        public void Boost(float boostSpeed)
+        {
+            if (IsGrounded) Speed = Mathf.Max(Speed, boostSpeed);
+        }
+
         /// <summary>Advances one network tick. Throttle and steer go from -1 to 1.</summary>
         public void Step(float throttle, float steer, float topSpeed, float deltaTime)
         {

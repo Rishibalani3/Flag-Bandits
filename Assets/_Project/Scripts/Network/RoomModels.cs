@@ -30,6 +30,8 @@ namespace FlagBandits.Network
         public Team AssignedTeam;
         public NetworkBool IsReady;
         public NetworkBool IsHost;
+        /// <summary>Badge item network number, 0 = none.</summary>
+        public int Badge;
     }
 
     public struct MatchConfig

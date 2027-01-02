@@ -6,6 +6,7 @@ namespace FlagBandits.Combat
         Rifle = 1,
         Shotgun = 2,
         Melee = 3,
-        Grenade = 4
+        Grenade = 4,
+        VehicleMG = 5
     }
 }
