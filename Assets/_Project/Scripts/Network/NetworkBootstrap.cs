@@ -332,7 +332,8 @@ namespace FlagBandits.Network
             {
                 int existing = FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None).Count(p => !p.IsBot);
                 if (existing >= otherPlayersExpected) break;
-                await Task.Delay(50);
+                float retryAt = Time.realtimeSinceStartup + 0.05f;
+                while (Time.realtimeSinceStartup < retryAt) await Task.Yield(); // Task.Delay freezes a web build
                 waited += 0.05f;
             }
 
