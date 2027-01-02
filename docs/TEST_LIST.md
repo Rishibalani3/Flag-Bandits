@@ -8,7 +8,7 @@ The APK: `C:\UnityBuilds\APKs\FlagBandits_2027-01-02_1923_2cd106b.apk`. Connect 
 Downloads folder:
 
 ```powershell
-adb push C:\UnityBuilds\APKs\FlagBandits_2027-01-02_1923_2cd106b.apk /sdcard/Download/
+& "C:\Program Files\Unity\Hub\Editor\6000.3.29f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe" push "C:\UnityBuilds\APKs\FlagBandits_2027-01-02_1923_2cd106b.apk" /sdcard/Download/
 ```
 
 ## A. PC, in Unity (about 20 minutes)
