@@ -156,5 +156,13 @@ namespace FlagBandits.UI
         public string flyHintJump = "Hold JUMP\nto fly";
         public string flyHintStick = "Tap JUMP, then push\nto the edge to fly";
         public string flyHintDesktop = "Hold SPACE in the air to fly";
+
+        [Header("Anti-Air Cannon")]
+        public string cannonUse = "[E] USE CANNON";
+        public string cannonUseLabel = "USE CANNON";
+        public string cannonInUse = "CANNON IN USE";
+        public string cannonCarrier = "DROP FLAG TO USE CANNON";
+        public string cannonOperating = "[LMB] FIRE  |  [Mouse] AIM  |  [E] EXIT";
+        public string cannonExitLabel = "EXIT";
     }
 }
