@@ -374,6 +374,7 @@ namespace FlagBandits.Combat
             bool keyPressed = Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
             bool mobileReleased = FlagBandits.UI.MobileInputState.ConsumeGrenadeReleased();
             if (!keyPressed && !mobileReleased) return;
+            if (FlagBandits.Vehicles.BuggyGadgets.TryUse(GetComponent<FlagBandits.Network.NetworkPlayer>())) return;
 
             if (isCarryingFlag)
             {

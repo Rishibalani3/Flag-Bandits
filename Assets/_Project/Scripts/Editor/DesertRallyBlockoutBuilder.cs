@@ -17,8 +17,8 @@ using FlagBandits.Vehicles;
 namespace FlagBandits.Editor
 {
     /// <summary>
-    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 6:
-    /// greybox, bases, foot pickups, NavMesh, bot links, the train, buggy bays, boost pads, the mortar and the worm.
+    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 7:
+    /// greybox, bases, foot pickups, NavMesh, bot links, the train, buggy bays, boost pads, the mortar, the worm and the gadget pads.
     /// Re-runnable: replaces the Map_DesertRally root and saves the scene and its baked NavMesh.
     /// </summary>
     public static class DesertRallyBlockoutBuilder
@@ -40,7 +40,7 @@ namespace FlagBandits.Editor
         private const int WalkableArea = 0;
         private const int NotWalkableArea = 1;
 
-        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks, Hazards, VehicleBlockers, VehicleBays, BoostPads }
+        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks, Hazards, VehicleBlockers, VehicleBays, BoostPads, GadgetPads }
 
         private enum MatId { Sand, Ground, Wall, Roof, Cover, Wood, TeamBlue, TeamRed, Interact, Signal }
 
@@ -280,7 +280,12 @@ namespace FlagBandits.Editor
         private static readonly Vector3 BoostPadCenter = new Vector3(-20f, 5.05f, 30f);
         private static readonly Vector3 BoostPadSize = new Vector3(4f, 0.1f, 7f);
 
-        // Section 9.4: Blue positions of the foot pads. The gadget pads are for vehicles (step 7).
+        // Section 9.4: Blue positions of the drive-through pads.
+        private static readonly Vector3 RocketPad = new Vector3(-14f, 0.05f, -14f);
+        private static readonly Vector3 MinePad = new Vector3(-52f, 0.05f, 2f);
+        private static readonly Vector3 OilPad = new Vector3(-33f, 1.55f, -36f);
+
+        // Section 9.4: Blue positions of the foot pads.
         private static readonly Vector3 RiflePad = new Vector3(-27f, 0.05f, 21.5f);
         private static readonly Vector3 ShotgunPad = new Vector3(-4f, 0.05f, 0f);
 
@@ -355,6 +360,9 @@ namespace FlagBandits.Editor
             CreateBayPair("BAY_3", new Vector3(-65f, 0f, -2.8f), 90f, true, groups[GroupId.VehicleBays]);
 
             CreateBoostPadPair("BP_Boost", BoostPadCenter, BoostPadSize, groups[GroupId.BoostPads], materials[MatId.Interact]);
+            CreateGadgetPadPair("GP_Rockets", RocketPad, GadgetKind.Rockets, groups[GroupId.GadgetPads], materials);
+            CreateGadgetPadPair("GP_Mines", MinePad, GadgetKind.Mines, groups[GroupId.GadgetPads], materials);
+            CreateGadgetPadPair("GP_Oil", OilPad, GadgetKind.Oil, groups[GroupId.GadgetPads], materials);
             MergeVisuals(root.transform);
 
             // Links come after the bake, so their ends can snap onto the finished NavMesh.
@@ -614,6 +622,28 @@ namespace FlagBandits.Editor
                 RemoveColliders(pad);
                 pad.AddComponent<BoostPad>().Configure(new Vector2(size.x, size.z));
                 GameObjectUtility.SetStaticEditorFlags(pad, MapStaticFlags);
+            }
+        }
+
+        /// <summary>Flat round plates to drive over, with the gadget floating above.</summary>
+        private static void CreateGadgetPadPair(string name, Vector3 bluePosition, GadgetKind kind, Transform parent, Dictionary<MatId, Material> materials)
+        {
+            float radius = GadgetSetup.LoadSettings().padRadius;
+            PaletteMesh item = GadgetSetup.CreateItemMesh(kind);
+            for (int side = 0; side < 2; side++)
+            {
+                bool east = side == 1;
+                ProBuilderMesh plate = ShapeGenerator.GenerateCylinder(PivotLocation.Center, 20, radius, 0.1f, 0);
+                GameObject pad = plate.gameObject;
+                pad.name = name + (east ? "_E" : "_W");
+                pad.transform.SetParent(parent, false);
+                pad.transform.position = Mirror(bluePosition, east);
+                ApplyMaterial(plate, materials[MatId.Interact]);
+                RemoveColliders(pad);
+
+                Renderer floating = CreateMeshObject($"Item_{kind}", item, pad.transform, PaletteMesh.LoadMaterial());
+                floating.transform.localPosition = Vector3.up * 1.6f;
+                pad.AddComponent<GadgetPad>().Configure(kind, floating.gameObject);
             }
         }
 
@@ -922,6 +952,7 @@ namespace FlagBandits.Editor
             SetPrefab(so, "doorPrefab", "LockableDoor");
             SetPrefab(so, "mortarPrefab", "CenterMortar");
             SetPrefab(so, "buggyPrefab", "Buggy");
+            SetPrefab(so, "gadgetsPrefab", "MapGadgets");
             so.FindProperty("sessionName").stringValue = DevSessionName;
             var roomSettings = AssetDatabase.LoadAssetAtPath<RoomSettings>(RoomSettingsPath);
             if (roomSettings != null) so.FindProperty("fixedRegion").stringValue = roomSettings.fixedRegion;

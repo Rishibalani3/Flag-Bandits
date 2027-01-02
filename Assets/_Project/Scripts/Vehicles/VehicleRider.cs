@@ -140,7 +140,7 @@ namespace FlagBandits.Vehicles
 
             if (NetworkBuggy.TryGetRide(player, out NetworkBuggy ride, out _))
             {
-                HudEvents.ReportPrompt(GetInstanceID(), "[E] Get out", PromptPriority, "Get out");
+                HudEvents.ReportPrompt(GetInstanceID(), "[E] Get out" + BuggyGadgets.GetPrompt(player), PromptPriority, "Get out");
                 if (IsInteractPressed()) ride.RPC_LeaveSeat(player.Object.Id);
                 return;
             }

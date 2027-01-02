@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3952dbc70dd781e48a6b0bd386f03b4b, type: 3}
+  m_Name: GadgetSettings
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Vehicles.GadgetSettings
+  padRadius: 2
+  padRespawnSeconds: 20
+  rocketCount: 2
+  rocketSpeed: 40
+  rocketLifeSeconds: 2.5
+  rocketCooldownSeconds: 0.6
+  rocketSplash: 3.5
+  rocketVehicleDamage: 200
+  rocketPlayerDamage: 128
+  rocketEdgeShare: 0.25
+  mineCount: 2
+  mineVehicleDamage: 250
+  minePlayerDamage: 144
+  mineTriggerRadius: 2.5
+  mineArmSeconds: 1
+  mineLifeSeconds: 45
+  oilCount: 1
+  oilRadius: 3
+  oilSpinSeconds: 1.2
+  oilLifeSeconds: 12
+  oilFootGrip: 8
+  oilFireSeconds: 4
+  oilFirePlayerDamagePerSecond: 40
+  oilFireVehicleDamagePerSecond: 25
+  oilFireTickSeconds: 0.25
+  selfDamageMultiplier: 0.5

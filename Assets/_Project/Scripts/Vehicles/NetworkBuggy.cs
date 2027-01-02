@@ -65,6 +65,7 @@ namespace FlagBandits.Vehicles
 
         public VehicleSettings Settings => settings;
         public MountedGun Gun { get; private set; }
+        public BuggyGadgets Gadgets { get; private set; }
         public bool IsBoosting => BoostTimer.IsRunning && !BoostTimer.Expired(Runner);
         public bool IsEmpty => !DriverId.IsValid && !GunnerId.IsValid;
 
@@ -110,6 +111,7 @@ namespace FlagBandits.Vehicles
             networkTransform = GetComponent<NetworkTransform>();
             motor = new VehicleMotor(settings, transform, box);
             Gun = GetComponent<MountedGun>();
+            Gadgets = GetComponent<BuggyGadgets>();
             activeBuggies.Add(this);
             if (HasStateAuthority) Round = GetCurrentRound();
         }
@@ -196,6 +198,12 @@ namespace FlagBandits.Vehicles
             if (HasStateAuthority && !IsWrecked) motor.Launch(upSpeed);
         }
 
+        /// <summary>An oil slick turns the buggy around once. Call it on the owner.</summary>
+        public void SpinOut(float seconds)
+        {
+            if (HasStateAuthority && !IsWrecked) motor.SpinOut(seconds);
+        }
+
         private void StopMoving()
         {
             motor.Stop();
@@ -236,6 +244,7 @@ namespace FlagBandits.Vehicles
             Health = settings.maxHealth;
             IsWrecked = false;
             ReturnTimer = TickTimer.None;
+            if (Gadgets != null) Gadgets.Clear();
 
             Quaternion rotation = Quaternion.Euler(0f, HomeYaw, 0f);
             transform.SetPositionAndRotation(HomePosition, rotation);
@@ -459,6 +468,7 @@ namespace FlagBandits.Vehicles
             WreckLabel = label;
             IsWrecked = true; // the riders see this and die, which also drops the flag
             StopMoving();
+            if (Gadgets != null) Gadgets.Clear();
             ReturnTimer = TickTimer.CreateFromSeconds(Runner, settings.respawnSeconds);
         }
 

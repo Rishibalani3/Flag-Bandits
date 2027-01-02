@@ -383,6 +383,7 @@ namespace FlagBandits.UI
                     && loadout.GrenadeCount > 0
                     && !loadout.IsCarryingFlag
                     && !climbingLadder;
+                canThrow |= FlagBandits.Vehicles.BuggyGadgets.TryGetUsable(NetworkPlayer.LocalHumanPlayer, out _);
                 grenadeButton.SetInteractable(canThrow);
                 if (loadout != null && loadout.GrenadeCount != shownGrenadeCount)
                 {
