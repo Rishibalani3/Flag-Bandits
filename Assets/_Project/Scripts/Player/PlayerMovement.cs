@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using FlagBandits.Combat;
 using FlagBandits.Gameplay;
 
 namespace FlagBandits.Player
@@ -16,6 +17,7 @@ namespace FlagBandits.Player
 
         private CharacterController controller;
         private PlayerInput playerInput;
+        private WeaponLoadout weaponLoadout;
         private InputAction moveAction;
         private InputAction jumpAction;
         private InputAction sprintAction;
@@ -68,6 +70,7 @@ namespace FlagBandits.Player
         {
             controller = GetComponent<CharacterController>();
             playerInput = GetComponent<PlayerInput>();
+            weaponLoadout = GetComponent<WeaponLoadout>();
             ladderMask = LayerMask.GetMask("Ladder");
 
             if (cameraTransform == null && Camera.main != null)
@@ -351,6 +354,7 @@ namespace FlagBandits.Player
             {
                 targetSpeed *= settings.flagCarrierSpeedMultiplier;
             }
+            if (weaponLoadout != null) targetSpeed *= weaponLoadout.MoveSpeedFactor;
 
             controller.Move(moveDirection * (targetSpeed * deltaTime));
             return moveDirection;

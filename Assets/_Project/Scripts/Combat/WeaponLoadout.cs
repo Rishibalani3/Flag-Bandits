@@ -79,6 +79,8 @@ namespace FlagBandits.Combat
         /// <summary>At a buggy's machine gun. A flag carrier keeps the pistol there.</summary>
         public bool IsUsingMountedWeapon => mountedSettings != null && !isCarryingFlag;
         public bool IsCarryingFlag => isCarryingFlag;
+        /// <summary>How fast the weapon in hand lets you walk and sprint. 1 = full speed.</summary>
+        public float MoveSpeedFactor => CurrentWeapon != null ? CurrentWeapon.moveSpeedFactor : 1f;
 
         private void Awake()
         {

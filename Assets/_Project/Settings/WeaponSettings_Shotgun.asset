@@ -29,6 +29,8 @@ MonoBehaviour:
   infiniteAmmo: 0
   startingAmmo: 8
   maxAmmo: 16
+  moveSpeedFactor: 0.91
+  twoGunsSpeedFactor: 0.95
   tracerDuration: 0.06
   tracerColor: {r: 1, g: 0.45, b: 0.15, a: 1}
   tracerWidth: 0.08

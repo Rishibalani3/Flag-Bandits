@@ -122,7 +122,7 @@ namespace FlagBandits.Bots
             if (!IsActive) return;
 
             float multiplier = isCarryingFlag ? settings.carrierSpeedMultiplier : 1f;
-            agent.speed = settings.moveSpeed * multiplier;
+            agent.speed = settings.moveSpeed * multiplier * GetComponent<BotCombat>().MoveSpeedFactor;
 
             if (!traversingLink && agent.isOnOffMeshLink)
             {
