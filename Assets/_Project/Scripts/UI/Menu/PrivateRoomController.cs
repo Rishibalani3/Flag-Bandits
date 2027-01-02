@@ -651,7 +651,7 @@ namespace FlagBandits.UI
                 if (i < humans.Count)
                 {
                     var p = humans[i];
-                    cards[i].SetData(p.PlayerName.ToString(), team, p.IsHost, p.IsReady, isBot: false, isEmpty: false, strings: strings);
+                    cards[i].SetData(p.PlayerName.ToString(), team, p.IsHost, p.IsReady, isBot: false, isEmpty: false, strings: strings, badge: p.Badge);
                 }
                 else if (i < humans.Count + botCount)
                 {

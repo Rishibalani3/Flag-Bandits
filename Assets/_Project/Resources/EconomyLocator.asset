@@ -13,3 +13,5 @@ MonoBehaviour:
   m_Name: EconomyLocator
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.EconomyLocator
   settings: {fileID: 11400000, guid: fd253722512f49ec829f89552bd53b50, type: 2}
+  ageGate: {fileID: 11400000, guid: defea356e7e54892a99c43bbce851ccd, type: 2}
+  catalog: {fileID: 11400000, guid: 4d0a6e95db01f1347bd249828016d724, type: 2}

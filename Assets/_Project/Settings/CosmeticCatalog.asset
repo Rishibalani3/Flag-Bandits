@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48ad75bdf42b4941804f592e2a90d1b3, type: 3}
+  m_Name: CosmeticCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.CosmeticCatalog
+  items:
+  - {fileID: 11400000, guid: 9d63f69a13695594080551ed454d42bd, type: 2}
+  - {fileID: 11400000, guid: 8440cdf619773b24eb2540c0b4ab8b2a, type: 2}
+  - {fileID: 11400000, guid: 141f815a62159c946b51a0d1bd4f7619, type: 2}
+  - {fileID: 11400000, guid: 1e3980a71c4b27342ad4ab39280ed62a, type: 2}
+  - {fileID: 11400000, guid: 5f717b388f47e2f4bbee5c6b0f9dcba4, type: 2}
+  commonPrice: 250
+  rarePrice: 900
+  epicPrice: 2500
+  effectHeight: 1.5
+  maxHatHeight: 0.25
+  maxHatOverhang: 0.1
+  maxHatTriangles: 500
+  minTeamHueDistance: 25
+  maxEffectSeconds: 1.6
+  maxEffectPieces: 40

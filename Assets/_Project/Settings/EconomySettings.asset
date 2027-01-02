@@ -14,3 +14,56 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.EconomySettings
   coinsEnabled: 0
   adsEnabled: 0
+  moneyShopEnabled: 0
+  questSwapEnabled: 0
+  match:
+    finish: 25
+    win: 15
+    draw: 5
+    capture: 8
+    flagTaken: 3
+    carrierStop: 3
+    maxFlagCoins: 15
+    dailyCap: 400
+    minSeconds: 120
+    activityBlockSeconds: 10
+    minActiveShare: 0.5
+  questCoins: 30
+  newQuestsPerDay: 3
+  maxOpenQuests: 6
+  firstQuestId: q_finish
+  quests:
+  - id: q_finish
+    text: Finish 2 matches
+    goal: 2
+    counter: 0
+  - id: q_take
+    text: Take the enemy flag 2 times
+    goal: 2
+    counter: 1
+  - id: q_capture
+    text: Capture 1 flag
+    goal: 1
+    counter: 2
+  - id: q_stop
+    text: Stop 1 flag carrier
+    goal: 1
+    counter: 3
+  - id: q_kills
+    text: Get 5 kills
+    goal: 5
+    counter: 4
+  - id: q_private
+    text: Finish 1 match in a Private Room
+    goal: 1
+    counter: 5
+  weeklyGiftDays: 3
+  weeklyGiftCoins: 100
+  matchesPerChest: 5
+  chestSmallCoins: 40
+  chestBigCoins: 80
+  chestNoItemCoins: 250
+  chestSmallChance: 70
+  chestBigChance: 25
+  chestItemChance: 5
+  welcomeGiftCoins: 150

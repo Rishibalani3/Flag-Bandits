@@ -14,6 +14,9 @@ namespace FlagBandits.Combat
         private GameObject shotgunVisual;
         private GameObject meleeVisual;
 
+        private Renderer[] weaponRenderers;
+        private Material[] standardMaterials;
+
         private WeaponType currentType = WeaponType.Pistol;
         private bool isVisible = true;
         private float kickTimer;
@@ -34,6 +37,23 @@ namespace FlagBandits.Combat
             currentType = type;
             EnsureVisualsBuilt();
             ApplyActiveMesh();
+        }
+
+        /// <summary>One look for all four weapons. Null brings back the standard look.</summary>
+        public void SetWrap(Material wrap)
+        {
+            EnsureVisualsBuilt();
+            if (weaponRenderers == null)
+            {
+                weaponRenderers = weaponMount.GetComponentsInChildren<Renderer>(true);
+                standardMaterials = new Material[weaponRenderers.Length];
+                for (int i = 0; i < weaponRenderers.Length; i++) standardMaterials[i] = weaponRenderers[i].sharedMaterial;
+            }
+
+            for (int i = 0; i < weaponRenderers.Length; i++)
+            {
+                weaponRenderers[i].sharedMaterial = wrap != null ? wrap : standardMaterials[i];
+            }
         }
 
         public void SetVisible(bool visible)
