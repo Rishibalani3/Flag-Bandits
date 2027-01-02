@@ -6,12 +6,14 @@ using FlagBandits.Combat;
 using FlagBandits.Network;
 using FlagBandits.Player;
 using FlagBandits.UI;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Gameplay
 {
     /// <summary>
-    /// Master-Client authoritative Center Mortar on the Ruined Town clock tower.
-    /// Operator stays exposed on the tower top while steering a tactical reticle inside the 15-27m ring.
+    /// Master-Client authoritative mortar in the middle of a map: the Ruined Town clock tower or the Desert Rally skull.
+    /// Operator stays exposed on top while steering a tactical reticle inside the range ring. The map's
+    /// MortarSpawnPoint can bring its own MortarSettings.
     /// Roofed structures (Corridor roofs, Market Hall) block descending shells via sky-down raycast.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
@@ -77,6 +79,7 @@ namespace FlagBandits.Gameplay
         private ThirdPersonCamera cachedCamera;
         private Team inFlightTeam = Team.None;
         private PlayerRef inFlightPlayer = PlayerRef.None;
+        private bool hasMapSettings;
 
         private float ReloadSeconds => settings != null && settings.reloadSeconds > 0f ? settings.reloadSeconds : 3f;
         private float MinRange => settings != null && settings.minRange > 0f ? settings.minRange : 15f;
@@ -96,6 +99,7 @@ namespace FlagBandits.Gameplay
 
         public void InitializeFromMaster(Vector3 baseAnchorPosition)
         {
+            UseMapSettings();
             AnchorPosition = baseAnchorPosition;
             OperatorPlayer = PlayerRef.None;
             OperatorTeam = Team.None;
@@ -114,8 +118,20 @@ namespace FlagBandits.Gameplay
             }
         }
 
+        // Every client reads them from its own copy of the map, so nothing has to be synced. Someone who joins late
+        // can get the mortar before the map has loaded: Render tries again until the marker is there.
+        private void UseMapSettings()
+        {
+            if (hasMapSettings) return;
+            var marker = FindAnyObjectByType<MortarSpawnPoint>();
+            if (marker == null) return;
+            hasMapSettings = true;
+            SetSettings(marker.Settings);
+        }
+
         public override void Spawned()
         {
+            UseMapSettings();
             if (!activeMortars.Contains(this))
             {
                 activeMortars.Add(this);
@@ -241,6 +257,7 @@ namespace FlagBandits.Gameplay
 
         public override void Render()
         {
+            UseMapSettings();
             Vector3 anchor = AnchorPosition != Vector3.zero ? AnchorPosition : transform.position;
             transform.position = anchor;
 
@@ -325,7 +342,7 @@ namespace FlagBandits.Gameplay
                 cachedCamera = FindAnyObjectByType<ThirdPersonCamera>();
             }
 
-            // Start reticle facing the operator's forward direction inside the 15-27m ring
+            // Start reticle facing the operator's forward direction inside the range ring
             Vector3 anchor = AnchorPosition != Vector3.zero ? AnchorPosition : transform.position;
             Vector3 forward = cachedCamera != null ? cachedCamera.transform.forward : Vector3.forward;
             forward.y = 0f;
@@ -613,6 +630,7 @@ namespace FlagBandits.Gameplay
                 if (col.GetComponentInParent<TargetDummy>() != null) continue;
                 if (col.GetComponentInParent<NetworkMortar>() != null) continue;
                 if (col.GetComponentInParent<NetworkGrenade>() != null) continue;
+                if (col.GetComponentInParent<NetworkBuggy>() != null) continue; // it may be gone when the shell lands
 
                 if (hits[i].point.y > highestY)
                 {
@@ -736,7 +754,7 @@ namespace FlagBandits.Gameplay
                 {
                     bool isSelf = !victimNetPlayer.IsBot && victimNetPlayer.Object.StateAuthority == firingPlayer;
                     bool isTeammate = !isSelf && firingTeam != Team.None && victimNetPlayer.PlayerTeam == firingTeam;
-                    if (isTeammate) continue;
+                    if (isTeammate || NetworkBuggy.IsShieldedFromBlast(victimNetPlayer)) continue;
 
                     if (victimNetHealth != null)
                     {
@@ -760,6 +778,11 @@ namespace FlagBandits.Gameplay
                             : default;
                         victimNetHealth.RPC_ReceiveAttributedDamage(damage, center, radius + 2.0f, isSelf ? Team.None : firingTeam, attackerId, "Mortar");
                     }
+                }
+                else if (dmgTarget is NetworkBuggy buggy)
+                {
+                    NetworkPlayer.TryGetPlayer(firingPlayer, out NetworkPlayer gunner);
+                    if (buggy.TakeBlast(GetVehicleDamage(dist, radius), firingTeam, gunner, "Mortar")) hitAnyEnemy = true;
                 }
                 else
                 {
@@ -785,6 +808,12 @@ namespace FlagBandits.Gameplay
             return Mathf.Lerp(directDamage, minDmg, t);
         }
 
+        private float GetVehicleDamage(float dist, float radius)
+        {
+            if (settings == null) return 0f;
+            return Mathf.Lerp(settings.vehicleDirectDamage, settings.vehicleEdgeDamage, Mathf.InverseLerp(settings.directHitRadius, radius, dist));
+        }
+
         private static bool HasLineOfSight(Vector3 explosionCenter, Collider targetCol, LayerMask mask)
         {
             Vector3 probeOrigin = explosionCenter + Vector3.up * 0.25f;
@@ -802,6 +831,7 @@ namespace FlagBandits.Gameplay
                 if (b.transform.root == targetRoot) continue;
                 if (b.GetComponentInParent<NetworkMortar>() != null) continue;
                 if (b.GetComponentInParent<NetworkGrenade>() != null) continue;
+                if (NetworkBuggy.IsCrew(b)) continue;
                 return false;
             }
             return true;

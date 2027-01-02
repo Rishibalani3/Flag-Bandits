@@ -34,6 +34,8 @@ namespace FlagBandits.Editor
         private const string PlayerSettingsPath = "Assets/_Project/Settings/PlayerSettings.asset";
         private const string RoomSettingsPath = "Assets/_Project/Settings/RoomSettings.asset";
         private const string TrainSettingsPath = "Assets/_Project/Settings/TrainSettings.asset";
+        private const string MortarSettingsPath = "Assets/_Project/Settings/MortarSettings.asset";
+        private const string MapMortarSettingsPath = "Assets/_Project/Settings/MortarSettings_DesertRally.asset";
         private const string LadderName = "Ladder";
         private const int WalkableArea = 0;
         private const int NotWalkableArea = 1;
@@ -208,7 +210,7 @@ namespace FlagBandits.Editor
             new Piece("SK_W_HornS", -7.5f, 10.6f, -6.5f, 1f, 1.2f, 3f, GroupId.Cover, MatId.Cover),
             new Piece("SK_C_Plinth", 0f, 11f, 0f, 5f, 2f, 5f, GroupId.Walkable, MatId.Roof),
             new Piece("SK_W_PlinthRamp", -5f, 11f, 0f, 5f, 2f, 2.5f, GroupId.Walkable, MatId.Roof, Shape.WedgePosX),
-            // Only the block for now. MortarSpawnPoint comes with build step 5, or the Ruined Town mortar would spawn here.
+            // The block the mortar stands on. CreateMortarSpawn puts the marker on it.
             new Piece("SK_C_MortarMount", 0f, 12.6f, 0f, 1.2f, 1.2f, 1.2f, GroupId.Mortar, MatId.Interact),
         };
 
@@ -321,6 +323,7 @@ namespace FlagBandits.Editor
                 CreateLadder(ladder, true, groups[GroupId.Ladders], materials[MatId.Wood], ladderLayer);
             }
 
+            CreateMortarSpawn(groups[GroupId.Mortar]);
             CreatePickupPair("PK_Rifle", RiflePad, PickupType.Rifle, groups[GroupId.Pickups], materials[MatId.Interact]);
             CreatePickupPair("PK_Shotgun", ShotgunPad, PickupType.Shotgun, groups[GroupId.Pickups], materials[MatId.Interact]);
 
@@ -667,6 +670,29 @@ namespace FlagBandits.Editor
 
             // The unmirrored links are the track crossings.
             if (!spec.Mirrored) go.AddComponent<TrainCrossingLink>();
+        }
+
+        private static void CreateMortarSpawn(Transform parent)
+        {
+            Transform mount = parent.Find("SK_C_MortarMount");
+            float halfHeight = mount.GetComponent<BoxCollider>().size.y * 0.5f;
+            mount.gameObject.AddComponent<MortarSpawnPoint>().Configure(halfHeight, LoadMortarSettings());
+        }
+
+        // Section 7.2: a copy of the Ruined Town mortar with more range and a wider, slower shell.
+        private static MortarSettings LoadMortarSettings()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<MortarSettings>(MapMortarSettingsPath);
+            if (settings != null) return settings;
+            settings = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<MortarSettings>(MortarSettingsPath));
+            settings.reloadSeconds = 3.5f;
+            settings.minRange = 16f;
+            settings.maxRange = 46f;
+            settings.splashRadius = 4.5f;
+            settings.flightDuration = 2f;
+            settings.overheadCameraHeight = 44f;
+            AssetDatabase.CreateAsset(settings, MapMortarSettingsPath);
+            return settings;
         }
 
         private static TrainSettings LoadTrainSettings()

@@ -22,6 +22,7 @@ namespace FlagBandits.Vehicles
         private const float EnterTolerance = 1.5f; // extra meters, because the owner sees other players a bit late
         private const float ParkedDistance = 2f;
         private const float MinSpeedForBoost = 0.5f; // m/s forwards
+        private const string WreckedByShots = "Buggy wreck"; // kill feed
 
         private static readonly List<NetworkBuggy> activeBuggies = new List<NetworkBuggy>();
         public static IReadOnlyList<NetworkBuggy> ActiveBuggies => activeBuggies;
@@ -370,15 +371,26 @@ namespace FlagBandits.Vehicles
             if (GetCrewTeam() == attacker.PlayerTeam) return 0f;
 
             float damage = fromMountedGun ? amount : amount * settings.smallArmsMultiplier;
-            RPC_ReceiveDamage(damage, attacker.PlayerTeam, attacker.Object.Id);
+            RPC_ReceiveDamage(damage, attacker.PlayerTeam, attacker.Object.Id, WreckedByShots);
             return damage;
         }
 
+        /// <summary>
+        /// Explosions whose owner isn't the one who fired, such as the mortar. Returns false for a wreck or a
+        /// buggy of the attacker's own team. attacker can be null when they have left the game.
+        /// </summary>
+        public bool TakeBlast(float amount, Team attackerTeam, NetworkPlayer attacker, string label)
+        {
+            if (IsWrecked || attackerTeam == Team.None || GetCrewTeam() == attackerTeam) return false;
+            RPC_ReceiveDamage(amount, attackerTeam, attacker != null ? attacker.Object.Id : default, label);
+            return true;
+        }
+
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
-        private void RPC_ReceiveDamage(float amount, Team attackerTeam, NetworkId attackerId)
+        private void RPC_ReceiveDamage(float amount, Team attackerTeam, NetworkId attackerId, NetworkString<_16> label)
         {
             if (GetCrewTeam() == attackerTeam) return;
-            ApplyDamage(amount, attackerTeam, attackerId, "", "Buggy wreck");
+            ApplyDamage(amount, attackerTeam, attackerId, "", label.ToString());
         }
 
         /// <summary>Damage from the map, such as the train. Call it on the owner.</summary>
