@@ -11,6 +11,9 @@ namespace FlagBandits.Player
     {
         private bool isStickAtEdge;
 
+        /// <summary>The last check: the stick holds the jetpack on.</summary>
+        public bool IsHeldByStick { get; private set; }
+
         public bool IsHeld(TouchFlyMode mode, bool hasPressedJumpSinceGround)
         {
             // Uses the stick itself and not "sprint held", because the sprint button gets its own rules.
@@ -18,9 +21,9 @@ namespace FlagBandits.Player
             MobileControlsSettings tuning = MobileControlsSettings.Active;
             isStickAtEdge = deflection > 0f && deflection >= (isStickAtEdge ? tuning.sprintStopDeflection : tuning.sprintStartDeflection);
 
-            bool byStick = mode != TouchFlyMode.HoldJump && isStickAtEdge && hasPressedJumpSinceGround;
+            IsHeldByStick = mode != TouchFlyMode.HoldJump && isStickAtEdge && hasPressedJumpSinceGround;
             bool byButton = mode != TouchFlyMode.Stick && MobileInputState.JumpHeld && !MobileInputState.IsEditingLayout;
-            return byStick || byButton;
+            return IsHeldByStick || byButton;
         }
     }
 }

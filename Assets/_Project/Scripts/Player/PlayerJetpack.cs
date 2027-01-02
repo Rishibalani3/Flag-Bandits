@@ -11,6 +11,7 @@ namespace FlagBandits.Player
         private JetpackSettings settings;
         private bool isCarryingFlag;
         private float groundedSeconds;
+        private float lockedSeconds;
 
         /// <summary>The jetpack of the player on this device, or null on maps without one.</summary>
         public static PlayerJetpack Local { get; private set; }
@@ -19,7 +20,11 @@ namespace FlagBandits.Player
         public float Fuel { get; private set; }
         public float MaxFuel => settings.fuelSeconds * (isCarryingFlag ? settings.carrierFuelMultiplier : 1f);
         public bool IsThrusting { get; private set; }
+        public float FuelSeconds => settings.fuelSeconds;
+        public bool IsLow => Fuel < MaxFuel * settings.lowFuelFraction;
         public bool WaitsForJumpTop => settings.waitForJumpTop;
+        /// <summary>A touch player holds the jetpack on with the move stick.</summary>
+        public bool IsHeldByStick { get; set; }
         /// <summary>The jetpack has burned since the player last stood on the ground.</summary>
         public bool IsFlying { get; private set; }
         public TouchFlyMode TouchFlyMode { get; set; }
@@ -29,7 +34,7 @@ namespace FlagBandits.Player
             settings = jetpackSettings;
             TouchFlyMode = settings.touchFlyMode;
             Local = this;
-            Refill();
+            RestartAtSpawn();
         }
 
         private void OnDestroy()
@@ -53,9 +58,11 @@ namespace FlagBandits.Player
             Fuel = Mathf.Max(0f, Fuel - seconds);
         }
 
-        public void Refill()
+        /// <summary>A full tank that stays off for a moment, so nobody launches into the spawn roof.</summary>
+        public void RestartAtSpawn()
         {
             Fuel = MaxFuel;
+            lockedSeconds = settings.respawnLockSeconds;
             EndFlight();
         }
 
@@ -86,7 +93,8 @@ namespace FlagBandits.Player
                 AddFuel(refuelTime * settings.refuelPerSecond);
             }
 
-            IsThrusting = wantsThrust && !isGrounded && Fuel > 0f;
+            lockedSeconds = Mathf.Max(0f, lockedSeconds - deltaTime);
+            IsThrusting = wantsThrust && !isGrounded && Fuel > 0f && lockedSeconds <= 0f;
             if (!IsThrusting) return verticalSpeed;
             IsFlying = true;
 

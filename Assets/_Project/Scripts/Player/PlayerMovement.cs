@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
+using FlagBandits.UI;
 
 namespace FlagBandits.Player
 {
@@ -125,6 +126,9 @@ namespace FlagBandits.Player
             jetpack = gameObject.AddComponent<PlayerJetpack>();
             jetpack.Setup(jetpackSettings);
             jetpack.SetCarryingFlag(isCarryingFlag);
+
+            // Flames for every player, and the fuel display and hint for this one
+            new GameObject("JetpackEffects", typeof(JetpackFuelUI), typeof(JetpackHintUI)).AddComponent<JetpackFlames>().Setup(jetpackSettings);
         }
 
         private void SetupInputActions()
@@ -272,7 +276,7 @@ namespace FlagBandits.Player
             verticalVelocity = Vector3.zero;
             isWaitingForJumpTop = false;
             isThrustCutByCeiling = false;
-            if (jetpack != null) jetpack.Refill();
+            if (jetpack != null) jetpack.RestartAtSpawn();
 
             if (controller != null && !keepControllerDisabled)
             {
@@ -392,7 +396,7 @@ namespace FlagBandits.Player
                 targetSpeed *= settings.flagCarrierSpeedMultiplier;
             }
 
-            if (jetpack != null) targetSpeed = jetpack.LimitSpeed(targetSpeed);
+            if (jetpack != null) targetSpeed = GetJetpackMapSpeed(targetSpeed); // after every other speed change
 
             controller.Move(moveDirection * (targetSpeed * deltaTime));
             return moveDirection;
@@ -594,11 +598,19 @@ namespace FlagBandits.Player
             }
         }
 
+        private float GetJetpackMapSpeed(float speed)
+        {
+            // The gaps are made for this speed, so a carrier in the air keeps it with any weapon in hand.
+            if (isCarryingFlag && !isGrounded) return settings.walkSpeed * settings.flagCarrierSpeedMultiplier;
+            return jetpack.LimitSpeed(speed);
+        }
+
         private void ApplyJetpack(float deltaTime)
         {
             if (verticalVelocity.y <= 0f || !jetpack.WaitsForJumpTop) isWaitingForJumpTop = false;
 
             bool isFlyHeld = touchFly.IsHeld(jetpack.TouchFlyMode, hasPressedJumpSinceGround) || isJumpHeld;
+            jetpack.IsHeldByStick = touchFly.IsHeldByStick;
             bool wantsThrust = isFlyHeld && !isWaitingForJumpTop && !isThrustCutByCeiling && !AreHandsBusy;
             verticalVelocity.y = jetpack.Tick(verticalVelocity.y, wantsThrust, isGrounded, deltaTime);
         }

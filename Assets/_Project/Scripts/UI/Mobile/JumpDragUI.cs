@@ -11,6 +11,9 @@ namespace FlagBandits.UI
     [RequireComponent(typeof(MobileActionButton))]
     public class JumpDragUI : MonoBehaviour, IInitializePotentialDragHandler, IPointerDownHandler, IDragHandler
     {
+        /// <summary>The Jump button on screen, or null while the touch controls are hidden.</summary>
+        public static JumpDragUI Current { get; private set; }
+
         private MobileActionButton button;
         private int activePointerId = int.MinValue;
 
@@ -21,12 +24,14 @@ namespace FlagBandits.UI
 
         private void OnEnable()
         {
+            Current = this;
             button.OnPressedDown += HandlePressed;
             button.OnReleased += HandleReleased;
         }
 
         private void OnDisable()
         {
+            if (Current == this) Current = null;
             button.OnPressedDown -= HandlePressed;
             button.OnReleased -= HandleReleased;
             HandleReleased();

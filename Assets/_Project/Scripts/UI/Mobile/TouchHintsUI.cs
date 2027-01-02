@@ -27,7 +27,7 @@ namespace FlagBandits.UI
         public static TouchHintsUI Create(Transform parent, RectTransform safeArea)
         {
             int done = PlayerPrefs.GetInt(PrefsKey, 0);
-            if (done == (FireDone | SprintDone)) return null;
+            if ((done & (FireDone | SprintDone)) == (FireDone | SprintDone)) return null; // other bits belong to other hints
             if (MatchHistory.CompletedMatches >= MobileControlsSettings.Active.hintMatches) return null;
 
             RectTransform root = MobileUiFactory.CreateStretched("TouchHints", parent);
@@ -70,7 +70,7 @@ namespace FlagBandits.UI
             Destroy(bubble.gameObject);
             bubble = null;
             done |= flag;
-            PlayerPrefs.SetInt(PrefsKey, done);
+            PlayerPrefs.SetInt(PrefsKey, PlayerPrefs.GetInt(PrefsKey, 0) | done);
             PlayerPrefs.Save();
         }
 

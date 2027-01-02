@@ -127,6 +127,7 @@ namespace FlagBandits.Editor
             SetupOfflinePlayer(player);
 
             SetupCamera(player.transform, playerSettings);
+            new GameObject("CrosshairUI").AddComponent<CrosshairUI>(); // the fuel arc sits beside it
             RectTransform uiRoot = CreateCanvas(theme);
             CreateTouchControls(hudPrefab, uiRoot);
             CreateSceneLogic(rules, player.GetComponent<PlayerMovement>(), hudLanes, uiRoot, theme);

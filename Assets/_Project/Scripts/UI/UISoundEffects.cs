@@ -25,6 +25,7 @@ namespace FlagBandits.UI
         [SerializeField] private AudioClip footstepClip;
         [SerializeField] private AudioClip mountedGunShotClip;
         [SerializeField] private AudioClip boostClip;
+        [SerializeField] private AudioClip fuelEmptyClip;
 
         private AudioSource audioSource;
 
@@ -53,6 +54,7 @@ namespace FlagBandits.UI
             if (heartbeatClip == null) heartbeatClip = CreateToneClip("SFX_Heartbeat", new[] { 62f, 52f }, 0.09f, 0.24f);
             if (mountedGunShotClip == null) mountedGunShotClip = CreateNoisePunchClip("SFX_MountedGun", 0.08f, 170f, 0.26f, 0.30f);
             if (boostClip == null) boostClip = CreateNoisePunchClip("SFX_Boost", 0.7f, 90f, 0.25f, 0.45f);
+            if (fuelEmptyClip == null) fuelEmptyClip = CreateToneClip("SFX_FuelEmpty", new[] { 420f }, 0.03f, 0.3f);
             if (footstepClip == null) footstepClip = CreateNoisePunchClip("SFX_Footstep", 0.035f, 140f, 0.045f, 0.09f);
         }
 
@@ -97,6 +99,7 @@ namespace FlagBandits.UI
 
         public static void PlayHeartbeat() => Instance?.PlayOneShot(Instance.heartbeatClip, 0.55f);
         public static void PlayBoost() => Instance?.PlayOneShot(Instance.boostClip, 0.8f);
+        public static void PlayFuelEmpty() => Instance?.PlayOneShot(Instance.fuelEmptyClip, 0.8f);
         public static void PlayFootstep() => Instance?.PlayOneShotPitched(Instance.footstepClip, 0.35f, Random.Range(0.88f, 1.12f));
 
         private void PlayOneShot(AudioClip clip, float volume)

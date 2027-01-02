@@ -31,6 +31,12 @@ namespace FlagBandits.Network
         /// <summary>Worn items as one number, written by the owner. See CosmeticLoadout.</summary>
         [Networked] private int CosmeticsCode { get; set; }
 
+        // Written by the owner, only on maps with a jetpack
+        [Networked] public NetworkBool IsAirborne { get; set; }
+        [Networked] public NetworkBool IsThrusting { get; set; }
+        /// <summary>Seconds of thrust left.</summary>
+        [Networked] public float JetpackFuel { get; set; }
+
         public CosmeticLoadout Cosmetics => CosmeticLoadout.FromCode(CosmeticsCode);
 
         public bool IsDead => networkHealth != null && (bool)networkHealth.IsDead;
@@ -253,6 +259,7 @@ namespace FlagBandits.Network
             if (IsBot || !HasStateAuthority) return;
 
             UpdatePing();
+            SyncJetpack();
 
             var match = NetworkMatchManager.Instance;
             if (match != null && match.Object != null && match.Object.IsValid)
@@ -316,6 +323,17 @@ namespace FlagBandits.Network
                 playerMovement.SetCarryingFlag(carrying);
                 playerMovement.ExecuteMovement(Runner.DeltaTime);
             }
+        }
+
+        private void SyncJetpack()
+        {
+            PlayerJetpack jetpack = PlayerJetpack.Local;
+            if (jetpack == null || playerMovement == null) return;
+
+            bool canFly = !IsDead && !matchFrozen;
+            IsAirborne = canFly && !playerMovement.IsGrounded;
+            IsThrusting = canFly && jetpack.IsThrusting;
+            JetpackFuel = jetpack.Fuel;
         }
 
         public override void Render()

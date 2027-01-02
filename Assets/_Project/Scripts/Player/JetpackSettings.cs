@@ -25,7 +25,7 @@ namespace FlagBandits.Player
         [Tooltip("Seconds of thrust gained per second on the ground")]
         [Min(0f)] public float refuelPerSecond = 4f;
 
-        [Tooltip("Below this share of the tank the fuel display warns. Used from build step 5")]
+        [Tooltip("Below this share of the tank the fuel display warns")]
         [Range(0f, 1f)] public float lowFuelFraction = 0.25f;
 
         [Header("Flight")]
@@ -41,11 +41,36 @@ namespace FlagBandits.Player
         [Tooltip("Holding Jump from the ground burns nothing until the jump stops rising")]
         public bool waitForJumpTop = true;
 
-        [Tooltip("Seconds without a jetpack after a respawn. Used from build step 5")]
+        [Tooltip("Seconds without a jetpack after a respawn, so nobody launches into the spawn roof")]
         [Min(0f)] public float respawnLockSeconds = 0.5f;
 
         [Header("Touch")]
         [Tooltip("Stick: move stick at its edge in the air. HoldJump: hold the Jump button. Both: either one")]
         public TouchFlyMode touchFlyMode = TouchFlyMode.Both;
+
+        [Header("Flame")]
+        [Tooltip("No flame when empty. Made by Flag Bandits > Setup Jetpack Art")]
+        public Material flameMaterial;
+
+        [Tooltip("Flame pieces per second from each of the two nozzles")]
+        [Min(0f)] public float flamePiecesPerSecond = 40f;
+
+        [Tooltip("How long a piece lives (seconds)")]
+        [Min(0.01f)] public float flameSeconds = 0.25f;
+
+        [Tooltip("Size of a fresh piece (m)")]
+        [Min(0f)] public float flameSize = 0.28f;
+
+        [Tooltip("How fast the pieces shoot down (m/s)")]
+        [Min(0f)] public float flameSpeed = 5f;
+
+        public Color flameStartColor = new Color(1f, 0.85f, 0.25f);
+        public Color flameEndColor = new Color(1f, 0.25f, 0.05f);
+
+        [Tooltip("The right nozzle, measured from the player's center. The left one is mirrored")]
+        public Vector3 flameNozzle = new Vector3(0.2f, -0.45f, -0.4f);
+
+        [Tooltip("Flames farther from the camera than this (m) are not drawn")]
+        [Min(0f)] public float flameRange = 60f;
     }
 }
