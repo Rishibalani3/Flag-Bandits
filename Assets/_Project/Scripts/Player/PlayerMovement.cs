@@ -263,7 +263,9 @@ namespace FlagBandits.Player
         {
             if (jetpack == null || !MapClock.TryGetTickTime(out float time)) return;
             Vector3 feet = transform.position + controller.center + Vector3.down * (controller.height * 0.5f);
-            if (SkyWhale.TryCarry(feet, time - deltaTime, time, out Vector3 step) && isGrounded) controller.Move(step);
+            if (!SkyWhale.TryCarry(feet, time - deltaTime, time, out Vector3 step) || !isGrounded) return;
+            // Pressed down a little, because a level move makes the controller report "in the air".
+            controller.Move(step + Vector3.down * controller.skinWidth);
         }
 
         private void CheckFallReset()
