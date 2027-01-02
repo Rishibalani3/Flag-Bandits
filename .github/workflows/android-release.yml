@@ -24,9 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
+    # Other people's actions are pinned to one exact commit: a tag like v4 can be moved to new code,
+    # and that code could read the Unity password. How to update them: docs/design/GITHUB_BUILD_GUIDE.md
     steps:
       - name: Checkout repository (with Git LFS)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           lfs: true
@@ -85,6 +87,35 @@ jobs:
           echo "VersionCode:  ${VERSION_CODE}"
           echo "Output APK:   FlagBandits-${TAG_NAME}.apk"
 
+      # Android only installs an APK over an older one when both are signed with the same key. Without this secret
+      # Unity makes a new test key in every run. This is a debug key for test APKs, never the Play Store key.
+      - name: Check the fixed test key
+        id: signing
+        shell: bash
+        env:
+          ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_DEBUG_KEYSTORE_B64" ]]; then
+            echo "::warning::No ANDROID_DEBUG_KEYSTORE_B64 secret: this APK gets a new test key, so it cannot be installed over an older one."
+            exit 0
+          fi
+          # The next step deletes the Android SDK. Keep the small tool that reads the key of a finished APK.
+          cp "$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner.jar | sort -V | tail -n1)" "$RUNNER_TEMP/apksigner.jar"
+
+          KEY_FILE="$RUNNER_TEMP/debug-key-check.keystore"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          # Every debug keystore has the same public password (android) and key name (androiddebugkey).
+          if ! printf '%s' "$ANDROID_DEBUG_KEYSTORE_B64" | tr -d '\r\n' | base64 -d > "$KEY_FILE" \
+            || ! KEY_INFO="$(keytool -list -v -keystore "$KEY_FILE" -storepass android -alias androiddebugkey 2>/dev/null)"; then
+            echo "::error::ANDROID_DEBUG_KEYSTORE_B64 is not a base64 text of an Android debug keystore. See docs/design/GITHUB_BUILD_GUIDE.md"
+            exit 1
+          fi
+          FINGERPRINT="$(sed -n 's/^.*SHA256: //p' <<< "$KEY_INFO" | head -n1 | tr -d ':\r' | tr '[:upper:]' '[:lower:]')"
+          echo "keystore_name=debug.keystore" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=${FINGERPRINT}" >> "$GITHUB_OUTPUT"
+          echo "Test key fingerprint (public, it is in every APK): ${FINGERPRINT}"
+
       - name: Free disk space on runner
         shell: bash
         run: |
@@ -96,8 +127,11 @@ jobs:
           echo "Disk space after cleanup:"
           df -h /
 
-      - name: Cache Unity Library
-        uses: actions/cache@v4
+      # A tag can only read its own caches and those of main, so only runs on main save one (last two steps).
+      # Run this workflow once by hand on main before tagging, then the tag build starts from that Library.
+      - name: Restore Unity Library from the cache
+        id: library-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: Library
           key: Library-android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
@@ -130,7 +164,7 @@ jobs:
           fi
 
       - name: Build Android APK
-        uses: game-ci/unity-builder@v4
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00 # v4.8.2
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -148,6 +182,12 @@ jobs:
           versioning: Custom
           version: ${{ steps.meta.outputs.version }}
           androidVersionCode: ${{ steps.meta.outputs.version_code }}
+          # All empty without the secret. Then Unity signs with its own test key, as before.
+          androidKeystoreName: ${{ steps.signing.outputs.keystore_name }}
+          androidKeystoreBase64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+          androidKeystorePass: ${{ steps.signing.outputs.keystore_name && 'android' || '' }}
+          androidKeyaliasName: ${{ steps.signing.outputs.keystore_name && 'androiddebugkey' || '' }}
+          androidKeyaliasPass: ${{ steps.signing.outputs.keystore_name && 'android' || '' }}
 
       - name: Clean up temporary secret files
         if: always()
@@ -155,9 +195,12 @@ jobs:
         run: |
           rm -rf Assets/Editor/CI
           rm -f Assets/Photon/Fusion/Resources/PhotonAppSettings.asset Assets/Photon/Fusion/Resources/PhotonAppSettings.asset.meta
+          rm -f debug.keystore
 
       - name: Verify and package APK
         shell: bash
+        env:
+          EXPECTED_KEY: ${{ steps.signing.outputs.fingerprint }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -177,12 +220,21 @@ jobs:
             fi
           done
 
+          if [[ -n "$EXPECTED_KEY" ]]; then
+            APK_KEY="$(java -jar "$RUNNER_TEMP/apksigner.jar" verify --print-certs "$BUILT_APK" | tr -d '\r' | sed -n 's/^.*certificate SHA-256 digest: //p' | head -n1)"
+            if [[ "$APK_KEY" != "$EXPECTED_KEY" ]]; then
+              echo "::error::The APK is signed with key ${APK_KEY}, not with the fixed test key ${EXPECTED_KEY}."
+              exit 1
+            fi
+            echo "Signed with the fixed test key."
+          fi
+
           OUT_APK="dist/${{ steps.meta.outputs.apk_name }}"
           cp "$BUILT_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
 
       - name: Upload APK build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: FlagBandits-${{ steps.meta.outputs.tag }}-apk
           path: dist/${{ steps.meta.outputs.apk_name }}
@@ -190,7 +242,7 @@ jobs:
 
       - name: Create GitHub Release and attach APK
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -198,3 +250,55 @@ jobs:
           name: Flag Bandits ${{ steps.meta.outputs.tag }}
           prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
           generate_release_notes: true
+
+      # Everyone who can read this repository can read the caches of main. Library/Bee and Library/PlayerDataCache
+      # hold the finished game data with the Photon App ID, and Bee also gets signing passwords. Unity makes both
+      # again. The search afterwards is the safety net: no cache is saved if a private value is still in there.
+      - name: Remove private data from Library before caching
+        id: library-clean
+        if: github.ref == 'refs/heads/main' && steps.library-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          PHOTON_APP_SETTINGS_B64: ${{ secrets.PHOTON_APP_SETTINGS_B64 }}
+          PHOTON_FUSION_APP_ID: ${{ secrets.PHOTON_FUSION_APP_ID }}
+        run: |
+          set -euo pipefail
+          echo "safe=false" >> "$GITHUB_OUTPUT"
+          # Unity ran as root in its container, so its files belong to root.
+          sudo rm -rf Library/Bee Library/PlayerDataCache
+
+          PHOTON_ID="$PHOTON_FUSION_APP_ID"
+          if [[ -n "$PHOTON_APP_SETTINGS_B64" ]]; then
+            PHOTON_ID="$(printf '%s' "$PHOTON_APP_SETTINGS_B64" | tr -d '\r\n' | base64 -d | tr -d '\r' | sed -n 's/^ *AppIdFusion: *//p')"
+          fi
+          LICENSE_KEY="$(grep -o 'DeveloperData Value="[^"]*"' <<< "$UNITY_LICENSE" | head -n1 || true)"
+
+          must_not_contain() {
+            local name="$1" value="$2" result=0
+            if [[ -z "$value" ]]; then
+              echo "::warning::Library is not cached: cannot search it for the ${name}, the value is empty."
+              exit 0
+            fi
+            # grep answers 0 = found, 1 = not found, 2 = could not read everything. Only 1 is good enough.
+            printf '%s\n' "$value" | sudo grep -rqaF -f - Library || result=$?
+            if [[ "$result" -ne 1 ]]; then
+              echo "::warning::Library is not cached: the ${name} is in it, or the search failed (code ${result})."
+              exit 0
+            fi
+          }
+          must_not_contain "Photon App ID" "$PHOTON_ID"
+          must_not_contain "Unity licence" "$LICENSE_KEY"
+          must_not_contain "Unity email" "$UNITY_EMAIL"
+          must_not_contain "Unity password" "$UNITY_PASSWORD"
+          echo "safe=true" >> "$GITHUB_OUTPUT"
+          sudo du -sh Library
+
+      - name: Save Unity Library to the cache
+        if: steps.library-clean.outputs.safe == 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: Library
+          key: ${{ steps.library-cache.outputs.cache-primary-key }}

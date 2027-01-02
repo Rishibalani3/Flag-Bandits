@@ -2,6 +2,21 @@
 
 This is step 4 of `docs/design/ANDROID_BUILD_PIPELINE.md`. **It is not switched on.** You decide.
 
+## Do you still need it?
+
+Since 2027-01-02 GitHub can build APKs too ([guide](../design/GITHUB_BUILD_GUIDE.md)). GitHub builds only when you
+push a version tag or press **Run workflow**. It does not build every merge.
+
+| You want | Use |
+| --- | --- |
+| A version for other people, with a download link | GitHub: push a tag. You don't need this task |
+| An APK of every change on `main`, without a tag and without thinking of it | This task |
+| The newest APK already on the phone that is plugged into your PC | This task |
+| A build while your PC is off | GitHub |
+
+If tagged versions are enough, **leave this task off**. It costs memory and time on your PC. Both can also run side by
+side: they do not know of each other and use different folders.
+
 ## What it does
 
 `tools/watch-main.ps1` checks GitHub's `main`. Windows runs it every 10 minutes.
