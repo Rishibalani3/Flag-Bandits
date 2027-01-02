@@ -38,6 +38,13 @@ namespace FlagBandits.Gameplay
         [Tooltip("If true, your own flag must be AtBase to capture the enemy flag (Step 3.3)")]
         public bool requireOwnFlagAtBaseToScore = true;
 
+        [Header("Flag Carrier")]
+        [Tooltip("Off = carriers may only use the pistol and the knife")]
+        public bool carrierCanUseBigGuns = true;
+
+        [Tooltip("Walk speed of a carrier holding a rifle or shotgun, on top of the gun's own factor")]
+        [Range(0.5f, 1f)] public float carrierBigGunSpeedFactor = 0.9f;
+
         [Header("Flag Visuals")]
         [Tooltip("Local offset relative to carrier transform while Carried")]
         public Vector3 flagCarryOffset = new Vector3(0f, 1.35f, -0.45f);

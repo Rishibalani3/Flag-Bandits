@@ -28,6 +28,9 @@ namespace FlagBandits.Combat
         [SerializeField] private GrenadeSettings grenadeSettings;
         [SerializeField] private GameObject grenadePrefab;
 
+        [Header("Flag Carrier Rules")]
+        [SerializeField] private CTFSettings ctfSettings;
+
         [Header("Debug / Testing")]
         [SerializeField] private bool enableDebugWeaponHotkeys = true;
         [SerializeField] private bool showWeaponHud = true;
@@ -39,6 +42,7 @@ namespace FlagBandits.Combat
         private int activeSlot = SlotPistol;
         private bool isCarryingFlag;
         private float flagLockWarningTimer;
+        private string flagLockWarning;
         private float pickupToastTimer;
         private string pickupToastText;
         private LineRenderer grenadeArcLine;
@@ -66,7 +70,7 @@ namespace FlagBandits.Combat
         public int MaxGrenades => grenadeSettings != null ? grenadeSettings.maxGrenades : 4;
         /// <summary>The slot in hand, or -1 at a buggy's machine gun.</summary>
         public int ActiveSlot => IsUsingMountedWeapon ? -1 : activeSlot;
-        /// <summary>At a buggy's machine gun. A flag carrier keeps the pistol there.</summary>
+        /// <summary>At a buggy's machine gun. A flag carrier keeps using their own weapons there.</summary>
         public bool IsUsingMountedWeapon => mountedSettings != null && !isCarryingFlag;
         public bool IsCarryingFlag => isCarryingFlag;
         /// <summary>How fast the weapon in hand lets you walk and sprint. 1 = full speed.</summary>
@@ -76,8 +80,9 @@ namespace FlagBandits.Combat
             {
                 WeaponSettings held = CurrentWeapon;
                 if (held == null) return 1f;
-                bool carriesBoth = IsBigGun(ActiveSlot) && Owns(GetOtherBigGun(activeSlot));
-                return carriesBoth ? held.moveSpeedFactor * held.twoGunsSpeedFactor : held.moveSpeedFactor;
+                if (!IsBigGun(ActiveSlot)) return held.moveSpeedFactor;
+                if (isCarryingFlag) return held.moveSpeedFactor * (ctfSettings != null ? ctfSettings.carrierBigGunSpeedFactor : 1f);
+                return Owns(GetOtherBigGun(activeSlot)) ? held.moveSpeedFactor * held.twoGunsSpeedFactor : held.moveSpeedFactor;
             }
         }
 
@@ -96,6 +101,12 @@ namespace FlagBandits.Combat
         public int GetAmmo(int slot) => ammo[slot];
 
         public bool Owns(int slot) => IsBigGun(slot) ? ammo[slot] > 0 : GetWeapon(slot) != null;
+
+        /// <summary>A rifle or shotgun that the flag rules forbid right now.</summary>
+        public bool IsLockedByFlag(int slot)
+        {
+            return isCarryingFlag && IsBigGun(slot) && ctfSettings != null && !ctfSettings.carrierCanUseBigGuns;
+        }
 
         private static bool IsBigGun(int slot) => slot == SlotRifle || slot == SlotShotgun;
 
@@ -160,15 +171,9 @@ namespace FlagBandits.Combat
         {
             bool wasUsingMountedWeapon = IsUsingMountedWeapon;
             isCarryingFlag = carrying;
-            if (isCarryingFlag && activeSlot != SlotPistol)
-            {
-                activeSlot = SlotPistol;
-                SyncEquippedWeapon();
-            }
-            else if (IsUsingMountedWeapon != wasUsingMountedWeapon)
-            {
-                SyncEquippedWeapon();
-            }
+            bool mustPutAway = IsLockedByFlag(activeSlot);
+            if (mustPutAway) activeSlot = SlotPistol;
+            if (mustPutAway || IsUsingMountedWeapon != wasUsingMountedWeapon) SyncEquippedWeapon();
         }
 
         /// <summary>Puts a vehicle's gun in place of the player's own ones. Null = back to those.</summary>
@@ -185,6 +190,7 @@ namespace FlagBandits.Combat
             WeaponSettings gun = GetWeapon(slot);
             if (!HasRoomFor(slot)) return false;
 
+            // A carrier keeps what they hold, because a big gun would slow them down.
             bool isNew = !Owns(slot);
             ammo[slot] = Mathf.Min(gun.maxAmmo, ammo[slot] + (droppedAmmo > 0 ? droppedAmmo : gun.startingAmmo));
             if (isNew && !isCarryingFlag)
@@ -205,12 +211,12 @@ namespace FlagBandits.Combat
         {
             if (slot < 0 || slot >= SlotCount || IsUsingMountedWeapon) return false;
 
-            if (isCarryingFlag && slot != SlotPistol)
+            if (!Owns(slot)) return false;
+            if (IsLockedByFlag(slot))
             {
-                WarnLockedByFlag();
+                WarnLockedByFlag("CARRYING FLAG: NO BIG GUNS");
                 return false;
             }
-            if (!Owns(slot)) return false;
 
             if (activeSlot != slot)
             {
@@ -223,23 +229,19 @@ namespace FlagBandits.Combat
         /// <summary>Goes to the next weapon the player has: pistol, rifle, shotgun, knife.</summary>
         public void CycleWeapon(int direction)
         {
-            if (isCarryingFlag)
-            {
-                WarnLockedByFlag();
-                return;
-            }
-
             int step = direction >= 0 ? 1 : SlotCount - 1;
             for (int i = 1; i < SlotCount; i++)
             {
-                if (SelectSlot((activeSlot + i * step) % SlotCount)) return;
+                int candidate = (activeSlot + i * step) % SlotCount;
+                if (!IsLockedByFlag(candidate) && SelectSlot(candidate)) return;
             }
         }
 
-        private void WarnLockedByFlag()
+        private void WarnLockedByFlag(string message)
         {
             flagLockWarningTimer = 1.25f;
-            FlagBandits.UI.HudEvents.ShowToast("CARRYING FLAG: PISTOL ONLY");
+            flagLockWarning = message;
+            FlagBandits.UI.HudEvents.ShowToast(message);
         }
 
         public bool HasAmmoForCurrentWeapon()
@@ -345,8 +347,7 @@ namespace FlagBandits.Combat
 
             if (isCarryingFlag)
             {
-                flagLockWarningTimer = 1.25f;
-                FlagBandits.UI.HudEvents.ShowToast("CARRYING FLAG: PISTOL ONLY");
+                WarnLockedByFlag("CARRYING FLAG: NO GRENADES");
                 return;
             }
 
@@ -577,7 +578,7 @@ namespace FlagBandits.Combat
             {
                 string shots = IsBigGun(slot) ? $"{ammo[slot]}/{GetWeapon(slot).maxAmmo}" : "INF";
                 var row = new Rect(x, topY + slot * (slotH + gap), slotW, slotH);
-                DrawSlotRow(row, $"[{slot + 1}] {GetWeapon(slot).weaponType}  {shots}", activeSlot == slot, Owns(slot) && (!isCarryingFlag || slot == SlotPistol));
+                DrawSlotRow(row, $"[{slot + 1}] {GetWeapon(slot).weaponType}  {shots}", activeSlot == slot, Owns(slot) && !IsLockedByFlag(slot));
             }
             DrawSlotRow(new Rect(x, bottomY - slotH, slotW, slotH), $"[G] Grenades  {grenadeCount}/{MaxGrenades}", false, grenadeCount > 0 && !isCarryingFlag);
 
@@ -590,7 +591,7 @@ namespace FlagBandits.Combat
                     fontStyle = FontStyle.Bold,
                     fontSize = 13
                 };
-                GUI.Label(new Rect(x - 100f, topY - 26f, slotW + 100f, 22f), "CARRYING FLAG: PISTOL ONLY", warnStyle);
+                GUI.Label(new Rect(x - 100f, topY - 26f, slotW + 100f, 22f), flagLockWarning, warnStyle);
             }
 
             if (pickupToastTimer > 0f && !string.IsNullOrEmpty(pickupToastText))

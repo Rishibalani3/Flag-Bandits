@@ -233,9 +233,9 @@ namespace FlagBandits.UI
                     "4",
                     theme.meleeSprite,
                     "MELEE",
-                    isActive: !carrying && activeSlot == WeaponLoadout.SlotMelee,
+                    isActive: activeSlot == WeaponLoadout.SlotMelee,
                     isAvailable: true,
-                    isLockedByFlag: carrying);
+                    isLockedByFlag: false);
             }
 
             if (grenadeCard != null)
@@ -269,8 +269,10 @@ namespace FlagBandits.UI
                 isOwned ? $"{shots}/{gun.maxAmmo}" : "EMPTY",
                 isActive: loadout.ActiveSlot == slot,
                 isAvailable: isOwned,
-                isLockedByFlag: loadout.IsCarryingFlag,
+                isLockedByFlag: loadout.IsLockedByFlag(slot),
                 isLowAmmo: isOwned && shots <= gun.maxAmmo * LowAmmoShare);
+            bool showSlow = isOwned && loadout.IsCarryingFlag && !loadout.IsLockedByFlag(slot);
+            card.SetTag(showSlow && strings != null ? strings.carrierSlowTag : null);
         }
 
         private static void SetBarFill(Image img, float pct)
