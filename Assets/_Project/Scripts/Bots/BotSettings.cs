@@ -60,6 +60,9 @@ namespace FlagBandits.Bots
         [Tooltip("Seconds without progress before the bot drops its path and plans again")]
         public float stuckSeconds = 2.5f;
 
+        [Tooltip("Seconds away from any walkable ground before the bot is put back at its base")]
+        public float lostSeconds = 2f;
+
         [Header("Goals")]
         [Tooltip("Seconds between goal decisions")]
         public float thinkInterval = 0.25f;
@@ -77,7 +80,7 @@ namespace FlagBandits.Bots
         [Tooltip("Attackers wait at this distance (m) from the enemy flag. The bases are about 67 m apart")]
         public float rallyDistance = 42f;
 
-        [Tooltip("On long maps attackers wait this close (m) to their own flag instead. Does nothing while the bases are less than this plus rallyDistance apart")]
+        [Tooltip("On long maps attackers wait this close (m) to their own flag instead. Only counts where that is farther from the enemy flag than rallyDistance plus rallySlack, so not on Ruined Town")]
         public float rallyFromHome = 25f;
 
         [Tooltip("Attackers up to this much farther (m) from the enemy flag already count as arrived")]
@@ -149,10 +152,13 @@ namespace FlagBandits.Bots
         [Tooltip("Seconds without a driver before they get out")]
         public float rideDriverlessSeconds = 2f;
 
+        [Tooltip("Slower than this (m/s) counts as standing still")]
+        public float rideStandingSpeed = 1f;
+
         [Tooltip("Seconds of standing still before they get out")]
         public float rideStandingSeconds = 10f;
 
-        [Tooltip("Seconds after getting out before they want a ride again. Flag carriers don't wait")]
+        [Tooltip("Seconds after getting out before they want a ride again. A bot that got out to fetch the flag may return with it at once")]
         public float rideAgainSeconds = 10f;
 
         [Tooltip("Max distance (m) at which a bot gunner can see and shoot an enemy")]
@@ -160,6 +166,9 @@ namespace FlagBandits.Bots
 
         [Tooltip("How fast a bot swings the mounted gun around (degrees per second)")]
         public float gunnerTurnSpeed = 200f;
+
+        [Tooltip("The gun fires once it points this close to the target (degrees)")]
+        public float gunnerOnTargetDegrees = 4f;
 
         [Header("Buggies: Stepping Aside")]
         [Tooltip("Bots notice an enemy buggy that would hit them within this many seconds")]
@@ -170,6 +179,12 @@ namespace FlagBandits.Bots
 
         [Tooltip("Free space (m) they want between themselves and the buggy")]
         public float dodgeMargin = 0.8f;
+
+        [Tooltip("They step to the other side if there is less walkable ground than this (m)")]
+        public float dodgeRoom = 2.5f;
+
+        [Tooltip("Buggies further above or below them than this (m) are ignored")]
+        public float dodgeMaxHeight = 3f;
 
         [Header("New Player Help")]
         [Tooltip("Bots are easier for this many of a player's first matches, only while they are the only human. 0 = off")]

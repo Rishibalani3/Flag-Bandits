@@ -12,7 +12,6 @@ namespace FlagBandits.Bots
     public class BotDodge
     {
         private const float BodyRadius = 0.5f;
-        private const float MaxHeightDifference = 3f;
 
         private NetworkBuggy danger;
         private float reactTime;
@@ -54,7 +53,7 @@ namespace FlagBandits.Bots
                 if (crew == Team.None || crew == self.PlayerTeam) continue;
 
                 Vector3 offset = self.transform.position - buggy.transform.position;
-                if (Mathf.Abs(offset.y) > MaxHeightDifference) continue;
+                if (Mathf.Abs(offset.y) > settings.dodgeMaxHeight) continue;
                 Vector3 heading = Vector3.ProjectOnPlane(buggy.transform.forward, Vector3.up).normalized * Mathf.Sign(buggy.Speed);
                 Vector3 right = Vector3.Cross(Vector3.up, heading);
 

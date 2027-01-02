@@ -13,12 +13,12 @@ namespace FlagBandits.Bots
     public class BotPassenger : MonoBehaviour
     {
         private const float RequestInterval = 0.4f;
-        private const float StandingSpeed = 1f; // m/s
 
         private NetworkPlayer self;
         private NetworkBuggy wanted;
         private float nextRequestTime;
         private float noRideUntil;
+        private bool mayReturnWithFlag; // it only got out to fetch the flag
         private float movedTime;
         private float drivenTime;
 
@@ -43,8 +43,7 @@ namespace FlagBandits.Bots
         {
             position = default;
             bool isNearObjective = GetFlatDistance(transform.position, objective) <= settings.rideLeaveDistance;
-            // A carrier may get straight back in: it only left the buggy to fetch the flag.
-            bool isWaiting = Time.time < noRideUntil && !isCarrying;
+            bool isWaiting = Time.time < noRideUntil && !(isCarrying && mayReturnWithFlag);
             if (isNearObjective || isWaiting)
             {
                 wanted = null;
@@ -106,7 +105,7 @@ namespace FlagBandits.Bots
         {
             wanted = null;
             if (ride.DriverId.IsValid) drivenTime = Time.time;
-            if (Mathf.Abs(ride.Speed) > StandingSpeed) movedTime = Time.time;
+            if (Mathf.Abs(ride.Speed) > settings.rideStandingSpeed) movedTime = Time.time;
             if (Mathf.Abs(ride.Speed) > settings.rideLeaveSpeed || Time.time < nextRequestTime) return;
 
             bool isGoingNowhere = Time.time - drivenTime > settings.rideDriverlessSeconds || Time.time - movedTime > settings.rideStandingSeconds;
@@ -114,6 +113,7 @@ namespace FlagBandits.Bots
 
             nextRequestTime = Time.time + RequestInterval;
             noRideUntil = Time.time + settings.rideAgainSeconds;
+            mayReturnWithFlag = !isGoingNowhere;
             ride.RPC_LeaveSeat(self.Object.Id);
         }
 

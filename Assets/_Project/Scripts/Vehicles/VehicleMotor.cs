@@ -55,11 +55,17 @@ namespace FlagBandits.Vehicles
             IsGrounded = true;
         }
 
-        /// <summary>Carries on from wherever the transform is now, already rolling at this speed.</summary>
-        public void TakeOver(float speed)
+        /// <summary>
+        /// Carries on from wherever the transform is now, already rolling at this speed. In the air it goes on
+        /// rising or falling at verticalSpeed instead of starting a new jump.
+        /// </summary>
+        public void TakeOver(float speed, float verticalSpeed)
         {
             Stop();
             Speed = speed;
+            Physics.SyncTransforms();
+            IsGrounded = TrySampleAxle(body.position, 1f, settings.maxStep, out _, out _) || TrySampleAxle(body.position, -1f, settings.maxStep, out _, out _);
+            if (!IsGrounded) airVelocity = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * speed + Vector3.up * verticalSpeed;
         }
 
         /// <summary>Raises the forward speed at once. Does nothing in the air.</summary>

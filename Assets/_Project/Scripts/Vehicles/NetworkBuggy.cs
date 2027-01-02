@@ -22,10 +22,12 @@ namespace FlagBandits.Vehicles
         private const float EnterTolerance = 1.5f; // extra meters, because the owner sees other players a bit late
         private const float ParkedDistance = 2f;
         private const float MinSpeedForBoost = 0.5f; // m/s forwards
+        private const float VerticalSmoothing = 0.3f;
         private const string WreckedByShots = "Buggy wreck"; // kill feed
 
         private static readonly List<NetworkBuggy> activeBuggies = new List<NetworkBuggy>();
         public static IReadOnlyList<NetworkBuggy> ActiveBuggies => activeBuggies;
+        private static readonly RaycastHit[] rideHits = new RaycastHit[24];
 
         [SerializeField] private VehicleSettings settings;
         [SerializeField] private GameObject visual;
@@ -58,6 +60,8 @@ namespace FlagBandits.Vehicles
         private float nextClaimTime;
         private bool wasBoosting;
         private bool hasTakenOver;
+        private float drawnHeight;
+        private float verticalSpeed; // as seen here while someone else owns the buggy
 
         public VehicleSettings Settings => settings;
         public MountedGun Gun { get; private set; }
@@ -125,7 +129,7 @@ namespace FlagBandits.Vehicles
             {
                 // Taken over from another client: carry on from where the buggy is and as fast as it rolls.
                 hasTakenOver = true;
-                motor.TakeOver(Speed);
+                motor.TakeOver(Speed, verticalSpeed);
             }
 
             if (Round != GetCurrentRound())
@@ -242,7 +246,13 @@ namespace FlagBandits.Vehicles
             if (box.enabled != isIntact) box.enabled = isIntact;
             if (navObstacle != null && navObstacle.enabled != isIntact) navObstacle.enabled = isIntact;
             ShowBoost(isIntact && IsBoosting);
-            if (!HasStateAuthority) hasTakenOver = false;
+            if (!HasStateAuthority)
+            {
+                hasTakenOver = false;
+                float height = transform.position.y;
+                if (Time.deltaTime > 0f) verticalSpeed = Mathf.Lerp(verticalSpeed, (height - drawnHeight) / Time.deltaTime, VerticalSmoothing);
+                drawnHeight = height;
+            }
 
             if (!HasStateAuthority && ShouldOwn() && Time.unscaledTime >= nextClaimTime)
             {
@@ -306,6 +316,31 @@ namespace FlagBandits.Vehicles
             if (!TryGetRide(player, out NetworkBuggy ride, out _)) return false;
             if (collider.transform.root == ride.transform) return true;
             return TryGetRide(collider.GetComponentInParent<NetworkPlayer>(), out NetworkBuggy other, out _) && other == ride;
+        }
+
+        /// <summary>
+        /// Like Physics.Raycast, but whoever sits in a buggy sees and shoots past it and past the person beside them.
+        /// </summary>
+        public static bool RaycastPastRide(NetworkPlayer shooter, Vector3 start, Vector3 direction, out RaycastHit nearest, float distance, int layers)
+        {
+            if (!TryGetRide(shooter, out _, out _)) return Physics.Raycast(start, direction, out nearest, distance, layers, QueryTriggerInteraction.Ignore);
+            nearest = default;
+            float best = float.MaxValue;
+            int count = Physics.RaycastNonAlloc(start, direction, rideHits, distance, layers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (rideHits[i].distance >= best || IsRideOf(shooter, rideHits[i].collider)) continue;
+                best = rideHits[i].distance;
+                nearest = rideHits[i];
+            }
+            return best < float.MaxValue;
+        }
+
+        /// <summary>Share of a knife's damage that arrives, for the number the attacker sees. 0 for an own buggy.</summary>
+        public static float GetStabDamageShare(Component target)
+        {
+            if (target is NetworkBuggy buggy) return buggy.GetCrewTeam() == NetworkPlayer.LocalHumanPlayer.PlayerTeam ? 0f : buggy.settings.smallArmsMultiplier;
+            return target != null ? GetShotDamageShare(target.GetComponentInParent<NetworkPlayer>()) : 1f;
         }
 
         /// <summary>Share of a shot's damage this player takes: less for a driver, all of it for everyone else.</summary>
