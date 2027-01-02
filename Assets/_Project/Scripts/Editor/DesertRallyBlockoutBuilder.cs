@@ -17,10 +17,9 @@ using FlagBandits.Vehicles;
 namespace FlagBandits.Editor
 {
     /// <summary>
-    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 4:
-    /// greybox, bases, foot pickups, NavMesh, bot links, the train, buggy bays and boost pads. Worm, magnet and mortar come in later steps.
+    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 5:
+    /// greybox, bases, foot pickups, NavMesh, bot links, the train, buggy bays, boost pads and the mortar.
     /// Re-runnable: replaces the Map_DesertRally root and saves the scene and its baked NavMesh.
-    /// The scene is not added to Build Settings or RoomSettings until Rishi says so.
     /// </summary>
     public static class DesertRallyBlockoutBuilder
     {
@@ -185,7 +184,8 @@ namespace FlagBandits.Editor
             new Piece("SC_W_PileN", -40f, 1.5f, 11f, 10f, 3f, 8f, GroupId.Blockers, MatId.Cover),
             new Piece("SC_W_CranePlatform", -40f, 1.5f, -10f, 4f, 3f, 4f, GroupId.Walkable, MatId.Roof),
             new Piece("SC_W_CraneMast", -40f, 7f, -11.5f, 1f, 8f, 1f, GroupId.Blockers, MatId.Interact),
-            new Piece("SC_W_CraneBoom", -40f, 11.3f, -5.5f, 0.8f, 0.6f, 13f, GroupId.Blockers, MatId.Interact),
+            // No collider: it would catch the mortar shells aimed at the magnet zone below, and nobody gets up there.
+            new Piece("SC_W_CraneBoom", -40f, 11.3f, -5.5f, 0.8f, 0.6f, 13f, GroupId.Blockers, MatId.Interact, Shape.Visual),
             new Piece("SC_W_PileS", -43.5f, 1.5f, -9.5f, 3f, 3f, 5f, GroupId.Blockers, MatId.Cover),
             new Piece("SC_W_Wreck_1", -52f, 0.75f, -5.5f, 4f, 1.5f, 2f, GroupId.Cover, MatId.Cover),
             new Piece("SC_W_Wreck_2", -28f, 0.75f, 4.5f, 4f, 1.5f, 2f, GroupId.Cover, MatId.Cover),
