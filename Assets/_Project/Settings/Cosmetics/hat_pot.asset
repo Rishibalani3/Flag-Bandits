@@ -16,11 +16,12 @@ MonoBehaviour:
   networkId: 1
   slot: 0
   displayName: Cooking Pot
-  description: 
-  icon: {fileID: 0}
+  description: Dinner is on your head.
+  icon: {fileID: 21300000, guid: 3f8ba7a8e1eb0f0418001aad90409621, type: 3}
   rarity: 0
   priceType: 1
   playProductId: 
   packItems: []
+  placeholderArt: 1
   prefab: {fileID: 6048623009662765863, guid: a80136786591bed4c80fd450bcc1326a, type: 3}
   material: {fileID: 0}

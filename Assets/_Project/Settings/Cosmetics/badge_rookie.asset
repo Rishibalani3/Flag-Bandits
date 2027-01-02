@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a7506fd31d447f0a724072887b44272, type: 3}
+  m_Name: badge_rookie
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.CosmeticItem
+  id: badge_rookie
+  networkId: 21
+  slot: 3
+  displayName: Rookie Bandit
+  description: Everyone starts somewhere.
+  icon: {fileID: 21300000, guid: 14e7815a6bf07a647ae81ec05074d126, type: 3}
+  rarity: 0
+  priceType: 0
+  playProductId: 
+  packItems: []
+  placeholderArt: 1
+  prefab: {fileID: 0}
+  material: {fileID: 0}

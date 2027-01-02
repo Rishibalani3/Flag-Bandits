@@ -204,6 +204,80 @@ namespace FlagBandits.Editor
                 });
 
             ImportWeaponIcons(theme);
+            GenerateShopSprites(theme);
+        }
+
+        /// <summary>The shop's icons (SHOP_ECONOMY.md section 7). Setup Shop calls this without the rest.</summary>
+        public static void GenerateShopSprites(FlagBandits.UI.UITheme theme)
+        {
+            Directory.CreateDirectory(SpriteFolder);
+
+            // A coin: a disc with a ring pressed into it.
+            theme.coinSprite = CreateSprite("Coin", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    float r = new Vector2(x - w * 0.5f, y - h * 0.5f).magnitude;
+                    return Mathf.Min(AlphaAA(58f - r), Mathf.Max(AlphaAA(r - 44f), AlphaAA(36f - r)));
+                });
+
+            theme.starSprite = CreateSprite("Star", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f + 4f);
+                    // Folds the point into one of the five arms, then measures to that arm's edge.
+                    float angle = Mathf.Repeat(Mathf.Atan2(p.x, p.y), 2f * Mathf.PI / 5f);
+                    if (angle > Mathf.PI / 5f) angle = 2f * Mathf.PI / 5f - angle;
+                    var folded = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * p.magnitude;
+                    var tip = new Vector2(0f, 60f);
+                    var notch = new Vector2(Mathf.Sin(Mathf.PI / 5f), Mathf.Cos(Mathf.PI / 5f)) * 27f;
+                    Vector2 edge = notch - tip;
+                    Vector2 normal = new Vector2(-edge.y, edge.x).normalized;
+                    if (Vector2.Dot(-tip, normal) > 0f) normal = -normal; // points away from the middle
+                    return AlphaAA(-Vector2.Dot(folded - tip, normal));
+                });
+
+            theme.chestSprite = CreateSprite("Chest", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float lid = AlphaRoundedBox(p.x, p.y - 22f, 50f, 20f, 16f);
+                    float body = AlphaRoundedBox(p.x, p.y + 22f, 50f, 20f, 6f);
+                    float catchPlate = AlphaRoundedBox(p.x, p.y + 2f, 9f, 14f, 4f);
+                    float slot = AlphaRoundedBox(p.x, p.y + 1f, 15f, 20f, 5f); // gap around the catch
+                    return Mathf.Max(Mathf.Min(Mathf.Max(lid, body), 1f - slot), catchPlate);
+                });
+
+            theme.giftSprite = CreateSprite("Gift", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float box = Mathf.Max(AlphaRoundedBox(p.x, p.y + 20f, 44f, 34f, 6f), AlphaRoundedBox(p.x, p.y - 22f, 52f, 11f, 5f));
+                    float ribbon = AlphaRoundedBox(p.x, p.y + 10f, 5f, 48f, 1f);
+                    float bow = Mathf.Max(AlphaCapsule(p, new Vector2(-4f, 36f), new Vector2(-24f, 50f), 9f),
+                        AlphaCapsule(p, new Vector2(4f, 36f), new Vector2(24f, 50f), 9f));
+                    return Mathf.Max(Mathf.Min(box, 1f - ribbon), bow);
+                });
+
+            theme.shopBagSprite = CreateSprite("ShopBag", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float bag = AlphaRoundedBox(p.x, p.y + 18f, 42f, 38f, 9f);
+                    Vector2 handle = p - new Vector2(0f, 18f);
+                    float r = handle.magnitude;
+                    float loop = handle.y >= 0f ? Mathf.Min(AlphaAA(26f - r), AlphaAA(r - 16f)) : 0f;
+                    return Mathf.Max(bag, loop);
+                });
+
+            theme.playVideoSprite = CreateSprite("PlayVideo", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float frame = AlphaRoundedOutline(p.x, p.y, 54f, 42f, 14f, 9f);
+                    // A triangle pointing right.
+                    float arrow = AlphaTriangle(new Vector2(-p.y, p.x - 4f), 18f);
+                    return Mathf.Max(frame, arrow);
+                });
         }
 
         private static void ImportWeaponIcons(FlagBandits.UI.UITheme theme)

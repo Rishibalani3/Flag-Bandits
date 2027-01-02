@@ -122,6 +122,59 @@ namespace FlagBandits.UI
             "Watch the 15m minimum range ring when aiming the Clock Tower mortar."
         };
 
+        // ---- shop track ----
+        [Header("Shop")]
+        public string shopTitle = "SHOP";
+        public string tabSpecial = "SPECIAL";
+        public string tabHats = "HATS";
+        public string tabWraps = "WRAPS";
+        public string tabEffects = "EFFECTS";
+        public string tabBadges = "BADGES";
+        public string tabMine = "MINE";
+        public string noneItem = "None";
+        public string ownedLabel = "OWNED";
+        public string equippedLabel = "EQUIPPED";
+        public string giftLabel = "GIFT";
+        public string moneyPriceUnknown = "…";
+        public string equipButton = "EQUIP";
+        public string removeButton = "REMOVE";
+        public string moreCoinsFormat = "{0} more coins";
+        public string buyQuestionFormat = "Buy {0} for {1} coins?";
+        public string buyButton = "BUY";
+        public string unlockedLabel = "UNLOCKED!";
+        public string looksOnly = "Looks only. No bonus.";
+        public string rarityCommonName = "COMMON";
+        public string rarityRareName = "RARE";
+        public string rarityEpicName = "EPIC";
+        public string playEffectButton = "PLAY";
+        public string giftFromWelcome = "Comes with the welcome gift";
+
+        [Header("Quests, Gifts and Chest")]
+        public string questsButton = "Quests";
+        public string shopButtonLabel = "Shop";
+        public string questsTitle = "QUESTS";
+        public string claimButton = "CLAIM";
+        public string noQuests = "New quests come tomorrow.";
+        public string weeklyGiftTitle = "WEEKLY GIFT";
+        public string weeklyGiftHint = "Play on 3 days this week";
+        public string chestTitle = "BANDIT CHEST";
+        public string chestProgressFormat = "{0} / {1}";
+        public string openButton = "OPEN";
+        public string oddsButton = "ODDS";
+        public string oddsTitle = "CHEST ODDS";
+        public string oddsCoinsFormat = "{0} coins: {1}%";
+        public string oddsItemFormat = "A new common item: {0}%";
+        public string oddsNoItemFormat = "You own them all? You get {0} coins instead.";
+        public string niceButton = "NICE!";
+        public string chestGaveCoinsFormat = "{0} coins!";
+        public string chestGaveItemFormat = "New item: {0}";
+        public string bonusCoinsFormat = "+{0} coins";
+        public string coinsReceivedFormat = "+{0} coins";
+        public string welcomeGiftTitle = "WELCOME GIFT";
+        public string welcomeGiftFormat = "{0} coins + Rookie badge";
+        public string openShopButton = "OPEN SHOP";
+        public string laterButton = "LATER";
+
         /// <summary>Takes the real team. Returns the name this viewer sees: own team BLUE, enemy RED.</summary>
         public string GetTeamName(Team team)
         {

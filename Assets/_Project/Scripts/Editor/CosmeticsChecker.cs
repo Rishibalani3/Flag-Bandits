@@ -55,14 +55,13 @@ namespace FlagBandits.Editor
                     problems.Add($"{item.name}: network number {item.networkId} is not 1 to 255 or used twice.");
                 }
 
+                if (item.icon == null) problems.Add($"{item.name}: the shop needs an icon.");
+
                 switch (item.slot)
                 {
                     case CosmeticSlot.Hat: CheckHat(item, catalog, ref sharedHatMaterial, problems); break;
                     case CosmeticSlot.Wrap: CheckWrap(item, catalog, problems); break;
                     case CosmeticSlot.CaptureEffect: CheckEffect(item, catalog, problems); break;
-                    case CosmeticSlot.Badge:
-                        if (item.icon == null) problems.Add($"{item.name}: a badge needs an icon.");
-                        break;
                 }
             }
             return problems;

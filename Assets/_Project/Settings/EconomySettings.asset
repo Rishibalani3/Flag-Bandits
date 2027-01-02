@@ -67,3 +67,4 @@ MonoBehaviour:
   chestBigChance: 25
   chestItemChance: 5
   welcomeGiftCoins: 150
+  welcomeGiftItemId: badge_rookie

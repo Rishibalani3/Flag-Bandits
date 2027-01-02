@@ -106,6 +106,16 @@ namespace FlagBandits.UI
         public Sprite meleeSprite;
         public Sprite grenadeSprite;
 
+        // ---- shop track ----
+        [Header("Shop")]
+        public Color rarityRare = new Color32(0xB5, 0x7B, 0xFF, 0xFF);
+        public Sprite coinSprite;
+        public Sprite starSprite;
+        public Sprite chestSprite;
+        public Sprite giftSprite;
+        public Sprite shopBagSprite;
+        public Sprite playVideoSprite;
+
         /// <summary>
         /// Fallback lookup when a component is created dynamically without a serialized UITheme reference.
         /// </summary>

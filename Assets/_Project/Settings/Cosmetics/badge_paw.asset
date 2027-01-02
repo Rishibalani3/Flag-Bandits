@@ -16,11 +16,12 @@ MonoBehaviour:
   networkId: 5
   slot: 3
   displayName: Raccoon Paw
-  description: 
+  description: Small paws, big plans.
   icon: {fileID: 21300000, guid: b4fd8333a204d334681989ba81513c01, type: 3}
   rarity: 0
   priceType: 1
   playProductId: 
   packItems: []
+  placeholderArt: 1
   prefab: {fileID: 0}
   material: {fileID: 0}

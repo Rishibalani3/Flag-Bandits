@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a7506fd31d447f0a724072887b44272, type: 3}
+  m_Name: wrap_royal
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.CosmeticItem
+  id: wrap_royal
+  networkId: 17
+  slot: 1
+  displayName: Royal Gold
+  description: Fit for a bandit king.
+  icon: {fileID: 21300000, guid: 6f7234759ad2cf8479ebea778fe5cf89, type: 3}
+  rarity: 0
+  priceType: 2
+  playProductId: wrap_royal
+  packItems: []
+  placeholderArt: 1
+  prefab: {fileID: 0}
+  material: {fileID: 2100000, guid: aa5633cea9b375e429978b6dd14daea7, type: 2}

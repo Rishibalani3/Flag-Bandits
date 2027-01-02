@@ -66,6 +66,9 @@ namespace FlagBandits.Economy
         [Header("Welcome gift")]
         public int welcomeGiftCoins = 150;
 
+        [Tooltip("Item given with the coins")]
+        public string welcomeGiftItemId = "badge_rookie";
+
         public bool ShowCoins
         {
             get
@@ -78,5 +81,8 @@ namespace FlagBandits.Economy
         }
 
         public bool ShowAds => ShowCoins && adsEnabled;
+
+        /// <summary>The web version never sells for money.</summary>
+        public bool ShowMoneyShop => ShowCoins && moneyShopEnabled && Application.platform != RuntimePlatform.WebGLPlayer;
     }
 }
