@@ -1,7 +1,9 @@
 # Automatic Android build pipeline
 
 Status: **steps 1 to 3 built and tested** (2026-12-31), except copying to a real phone, installing the APK and connecting
-with Quick Play. Steps 4 (build by itself) and 5 (signing key): see "Not built or not tested yet". Stage 2 (GitHub) is optional, later.
+with Quick Play. Steps 4 (build by itself) and 5 (signing key): see "Not built or not tested yet".
+
+This guide is about the build on your own PC. The build on GitHub: [GITHUB_BUILD_GUIDE.md](GITHUB_BUILD_GUIDE.md).
 
 ## Quick guide
 
@@ -181,20 +183,13 @@ establish loopback connection" when the script was started from inside the Claud
   keep a backup outside the PC and never commit it.
 - Another PC needs its own Photon settings, NDK path (see the 2026-12-29 log) and Unity 6000.3.29f1.
 
-## 7. Stage 2: GitHub Actions (tag-triggered APK releases)
+## 7. Stage 2: GitHub Actions
 
-Workflow: [`.github/workflows/android-release.yml`](../../.github/workflows/android-release.yml), assisted by [`tools/CIPhotonSetup.cs`](../../tools/CIPhotonSetup.cs) (copied into `Assets/Editor/CI/` only during the CI job and cleaned up in an `if: always()` step).
+Since 2027-01-02 GitHub can build the APK too: push a version tag such as `v0.2.0`, and GitHub publishes a release with
+the APK. Everything about it is in **[GITHUB_BUILD_GUIDE.md](GITHUB_BUILD_GUIDE.md)**: the clicks, every step, the
+secrets, costs and risks.
 
-**Triggers:**
-- Push a version tag matching `v*` (for example `git tag v0.1.0` then `git push orign v0.1.0`) — builds `FlagBandits-<tag>.apk`, uploads a 14-day workflow artifact, and creates a GitHub Release with the `.apk` attached (tags containing `-`, such as `v0.1.0-rc1`, are marked prerelease).
-- Manual `workflow_dispatch` (**Actions → Android Release APK → Run workflow**) with optional `release_tag` — builds and uploads the `.apk` as a workflow artifact without publishing a release.
+**The rule:** a version for other people comes from GitHub, with a tag. A quick APK for yourself comes from your PC.
 
-**Key CI configuration (`game-ci/unity-builder@v4`, Unity `6000.3.29f1`):**
-- `actions/checkout@v4` uses `fetch-depth: 0` (so `git rev-list --count HEAD` matches local `versionCode`) and `lfs: true` (so `.fbx`, textures, and audio in Git LFS are checked out).
-- `containerRegistryImageVersion: 4` is pinned (`unityci/editor:ubuntu-6000.3.29f1-android-4`; the default `3` does not exist for Unity 6.3).
-- `androidTargetSdkVersion: AndroidApiLevel35` overrides `ProjectSettings.asset`'s `0` (Auto), preventing `sdkmanager` failures.
-- Post-build verification checks that `AndroidManifest.xml` and `lib/arm64-v8a/libil2cpp.so` exist inside the `.apk` (matching `tools/build-android.ps1`).
-
-**Required GitHub Repository Secrets (`Settings → Secrets and variables → Actions`):**
-- **Unity Personal (free) activation:** `UNITY_EMAIL`, `UNITY_PASSWORD`, and `UNITY_LICENSE` (`.ulf` manual activation XML). APKs use Unity's debug keystore for GitHub Release sideloading (no Play Store keystore needed).
-- **Photon Fusion (`PhotonAppSettings.asset` is gitignored):** `PHOTON_APP_SETTINGS_B64` (base64 of `Assets/Photon/Fusion/Resources/PhotonAppSettings.asset`, optionally with `PHOTON_APP_SETTINGS_META_B64`), or fallback `PHOTON_FUSION_APP_ID` + optional `PHOTON_REGION`.
+GitHub's APKs only install over the ones from your PC (and the other way round) when the secret for the fixed test key
+is set there.

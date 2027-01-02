@@ -1,6 +1,6 @@
 # PROGRESS — Flag Bandits
 
-## Active session: YES — parallel run of 2027-01-02. Still working: web build, GitHub build guide. Lead: Claude Code, Opus 5.6. Rishi is testing `docs/TEST_LIST.md`
+## Active session: YES — parallel run of 2027-01-02. Still open: web build. Lead: Claude Code, Opus 5.6. Rishi is testing `docs/TEST_LIST.md`
 
 ## Current Status
 
@@ -49,7 +49,8 @@
 ## Backlog — Combat Balance, Game Feel & Engagement
 
 ### Tools
-- [ ] **Android build pipeline:** `.\tools\build-android.ps1` works (steps 1 to 3 of `docs/design/ANDROID_BUILD_PIPELINE.md`), and `.github/workflows/android-release.yml` is added for `v*` tag GitHub Releases (needs GitHub Secrets + first tag run). Left: test the phone copy, run a tagged CI release on GitHub, step 4 (local post-merge check), step 5 (signing key before the Play Store).
+- [ ] **Android builds:** on the PC with `.\tools\build-android.ps1`, on GitHub with a version tag (`docs/design/GITHUB_BUILD_GUIDE.md`, first release `v0.1.0`). Left: first run of the changed GitHub workflow, the test key secret (Rishi), installing a GitHub APK over a local one, the release key before the Play Store.
+- [ ] **Old and new versions can meet in Quick Play:** proposal with a small network number in `GITHUB_BUILD_GUIDE.md` section 8, not built.
 
 ### Before Google Play
 - [ ] **Names typed by players:** word filter, report and block, terms the player accepts.
@@ -180,6 +181,11 @@ All numbers are starting values for settings assets.
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2027-01-02 | Tools - GitHub build: fixes and guide | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: all outside actions pinned to commit ids, a Library cache that tag builds can read (saved only by runs on `main`, without private data), optional fixed test key (secret `ANDROID_DEBUG_KEYSTORE_B64`), licence files and keys ignored. New guide `docs/design/GITHUB_BUILD_GUIDE.md`. Web notes checked again for the merged code.
+- Tested on the PC with made-up values: shell steps, key check, APK check, search for private values, actionlint and shellcheck. **The changed workflow has never run on GitHub.**
+- Bugs/Notes: `v0.1.0` was signed with a key that is gone, so phones must uninstall it once.
 
 ### 2027-01-02 | Privacy settings | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done: Unity hardware statistics, analytics start and engine diagnostics off. New switch `RoomSettings.encryptTraffic`, off for now.

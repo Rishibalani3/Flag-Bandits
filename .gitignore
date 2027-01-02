@@ -47,6 +47,14 @@ Thumbs.db
 
 .env
 
+# Unity licence files: they describe a PC (.alf) or activate Unity (.ulf). Never on GitHub.
+*.alf
+*.ulf
+
+# Signing keys, also test keys
+*.keystore
+*.jks
+
 Assets/Photon/Fusion/Resources/PhotonAppSettings.asset
 Assets/Photon/Fusion/Resources/PhotonAppSettings.asset.meta
 
