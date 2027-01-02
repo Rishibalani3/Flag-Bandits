@@ -13,3 +13,10 @@ MonoBehaviour:
   m_Name: MapRules_SkyIslands
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Gameplay.MapRules
   jetpackEnabled: 1
+  fallKills: 1
+  killY: -24
+  knockoutCreditSeconds: 5
+  fallKillerName: The Void
+  fallLabel: Fall
+  flagBalloonMinY: -6
+  flagBalloonMaxY: 16
