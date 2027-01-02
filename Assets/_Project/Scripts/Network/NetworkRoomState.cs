@@ -34,6 +34,8 @@ namespace FlagBandits.Network
         [Networked] public int BotsTeamB { get; set; }
         [Networked] public int MapIndex { get; set; }
         [Networked] public TickTimer QuickPlayStartTimer { get; set; }
+        /// <summary>True once flags, pickups, doors, mortar and buggies exist, so a new host does not create them again.</summary>
+        [Networked] public NetworkBool MapReady { get; private set; }
 
         /// <summary>Room for the largest Private Room (8v8).</summary>
         public const int MaxPlayers = 16;
@@ -43,8 +45,10 @@ namespace FlagBandits.Network
 
         public event Action OnLobbyChanged;
 
+        private const float RegisterRepeatSeconds = 1f;
+
         public RoomSettings Settings => settings;
-        private bool localRegistered = false;
+        private float nextRegisterTime = 0f;
         private bool localLaunchPrepared = false;
         private float lastHeartbeatCleanup = 0f;
 
@@ -111,11 +115,6 @@ namespace FlagBandits.Network
 
         public override void FixedUpdateNetwork()
         {
-            if (!localRegistered && Runner != null && Runner.IsRunning)
-            {
-                TryRegisterLocalPlayer();
-            }
-
             if (!HasStateAuthority) return;
 
             // Prune disconnected players periodically.
@@ -123,6 +122,7 @@ namespace FlagBandits.Network
             {
                 lastHeartbeatCleanup = Time.unscaledTime;
                 PruneDisconnectedPlayers();
+                FollowTeamsInMatch();
                 RefreshHostFlag();
                 CloseRoomWhileFull();
             }
@@ -144,10 +144,14 @@ namespace FlagBandits.Network
 
         public override void Render()
         {
-            if (MatchStarted && !localLaunchPrepared)
-            {
-                PrepareLocalLaunchContext();
-            }
+            TryRegisterLocalPlayer();
+            PrepareLocalLaunchContext();
+        }
+
+        /// <summary>Called by the Master Client when everything on the map has been created.</summary>
+        public void MarkMapReady()
+        {
+            if (HasStateAuthority) MapReady = true;
         }
 
         public MatchConfig BuildMatchConfig()
@@ -260,12 +264,14 @@ namespace FlagBandits.Network
             return QuickPlayStartTimer.RemainingTime(Runner) ?? 0f;
         }
 
-        public void TryRegisterLocalPlayer()
+        // Repeats until the own name is in the list: a message to a host who is just leaving gets lost.
+        private void TryRegisterLocalPlayer()
         {
-            if (localRegistered || Object == null || !Object.IsValid || Runner == null || !Runner.IsRunning) return;
+            if (Time.unscaledTime < nextRegisterTime || Runner == null || !Runner.IsRunning) return;
+            if (Players.ContainsKey(Runner.LocalPlayer)) return;
+            nextRegisterTime = Time.unscaledTime + RegisterRepeatSeconds;
             string name = RoomManager.Instance != null ? RoomManager.Instance.PlayerName : "Bandit";
             RPC_RegisterPlayer(Runner.LocalPlayer, name, EconomyService.MyLoadout.Badge);
-            localRegistered = true;
         }
 
         public void RequestSetReady(bool isReady)
@@ -298,8 +304,7 @@ namespace FlagBandits.Network
             if (!HasStateAuthority) return;
             if (Players.ContainsKey(player)) return;
 
-            GetTeamCounts(out int teamA, out int teamB);
-            Team assignedTeam = (teamA <= teamB) ? Team.TeamA : Team.TeamB;
+            Team assignedTeam = PickTeamFor(player);
 
             string safeName = playerName.ToString().Trim();
             if (string.IsNullOrEmpty(safeName))
@@ -313,7 +318,8 @@ namespace FlagBandits.Network
                 AssignedTeam = assignedTeam,
                 IsReady = (Mode == RoomMode.QuickPlay),
                 IsHost = (player == Runner.LocalPlayer),
-                Badge = badge
+                Badge = badge,
+                TeamSlot = GetFreeTeamSlot(assignedTeam, player)
             });
 
             if (Mode == RoomMode.QuickPlay && !MatchStarted && Players.Count >= 2)
@@ -353,6 +359,7 @@ namespace FlagBandits.Network
             if (targetCount >= TeamSize) return;
 
             info.AssignedTeam = targetTeam;
+            info.TeamSlot = GetFreeTeamSlot(targetTeam, player);
             Players.Set(player, info);
             ClampBotCounts();
             OnLobbyChanged?.Invoke();
@@ -421,6 +428,7 @@ namespace FlagBandits.Network
 
             MatchStarted = true;
             QuickPlayStartTimer = TickTimer.None;
+            CloseTeamSlotGaps();
             PrepareLocalLaunchContext();
 
             // Close session so late random Quick Play players don't pile into an already-started private match.
@@ -442,22 +450,13 @@ namespace FlagBandits.Network
             Runner.LoadScene(SceneRef.FromIndex(buildIndex));
         }
 
+        // Someone who joins late has to wait for the host to put them on the list, so this is tried every frame.
         private void PrepareLocalLaunchContext()
         {
-            if (localLaunchPrepared) return;
+            if (localLaunchPrepared || !MatchStarted) return;
+            if (Runner == null || !Players.TryGet(Runner.LocalPlayer, out var info)) return;
             localLaunchPrepared = true;
-
-            Team myTeam = Team.None;
-            int mySlot = -1;
-            string myName = RoomManager.Instance != null ? RoomManager.Instance.PlayerName : "Bandit";
-            if (Runner != null && Players.TryGet(Runner.LocalPlayer, out var info))
-            {
-                myTeam = info.AssignedTeam;
-                mySlot = GetTeamSlot(Runner.LocalPlayer, myTeam);
-                myName = info.PlayerName.ToString();
-            }
-
-            RoomLaunchContext.SetActive(BuildMatchConfig(), myTeam, mySlot, myName);
+            RoomLaunchContext.SetActive(BuildMatchConfig(), info.AssignedTeam, info.TeamSlot, info.PlayerName.ToString());
         }
 
         private void PruneDisconnectedPlayers()
@@ -499,14 +498,63 @@ namespace FlagBandits.Network
             if (Runner.SessionInfo.IsOpen != hasSpace) Runner.SessionInfo.IsOpen = hasSpace;
         }
 
-        private int GetTeamSlot(PlayerRef player, Team team)
+        private Team PickTeamFor(PlayerRef player)
         {
-            int slot = 0;
+            // Someone who got no answer in time already plays. They keep the team they picked.
+            if (TryGetTeamInMatch(player, out Team current)) return current;
+
+            GetTeamCounts(out int humansA, out int humansB);
+            NetworkMatchManager match = NetworkMatchManager.Instance;
+            bool isPlaying = match != null && match.Object != null && match.Object.IsValid && match.State == MatchState.Playing;
+            return JoinRules.PickTeam(humansA, humansB, isPlaying ? match.TeamAScore : 0, isPlaying ? match.TeamBScore : 0);
+        }
+
+        private static bool TryGetTeamInMatch(PlayerRef player, out Team team)
+        {
+            team = NetworkPlayer.TryGetPlayer(player, out NetworkPlayer body) ? body.PlayerTeam : Team.None;
+            return team != Team.None;
+        }
+
+        // The answer to a newcomer can cross with them picking a team alone. The list then follows the player.
+        private void FollowTeamsInMatch()
+        {
+            if (!MatchStarted) return;
             foreach (var kvp in Players)
             {
-                if (kvp.Value.AssignedTeam == team && kvp.Key.PlayerId < player.PlayerId) slot++;
+                if (!TryGetTeamInMatch(kvp.Key, out Team team) || team == kvp.Value.AssignedTeam) continue;
+                var updated = kvp.Value;
+                updated.AssignedTeam = team;
+                updated.TeamSlot = GetFreeTeamSlot(team, kvp.Key);
+                Players.Set(kvp.Key, updated);
             }
+        }
+
+        private int GetFreeTeamSlot(Team team, PlayerRef player)
+        {
+            int slot = 0;
+            while (IsTeamSlotTaken(team, slot, player)) slot++;
             return slot;
+        }
+
+        private bool IsTeamSlotTaken(Team team, int slot, PlayerRef except)
+        {
+            foreach (var kvp in Players)
+            {
+                if (kvp.Key != except && kvp.Value.AssignedTeam == team && kvp.Value.TeamSlot == slot) return true;
+            }
+            return false;
+        }
+
+        // People who left the lobby leave gaps. Bots use the spawn spots from the other end, so gaps could make them meet.
+        private void CloseTeamSlotGaps()
+        {
+            int nextA = 0, nextB = 0;
+            foreach (var kvp in Players)
+            {
+                var updated = kvp.Value;
+                updated.TeamSlot = updated.AssignedTeam == Team.TeamB ? nextB++ : nextA++;
+                Players.Set(kvp.Key, updated);
+            }
         }
 
         private void ClampBotCounts()

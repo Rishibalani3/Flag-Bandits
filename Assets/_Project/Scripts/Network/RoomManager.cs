@@ -465,6 +465,7 @@ namespace FlagBandits.Network
             await CleanupExistingRunner();
             if (attempt != connectAttempt) return (ConnectResult.Cancelled, RoomFailure.None);
             ResetRoster();
+            RoomLaunchContext.Clear(); // the match waits for the data of this room, not of the last one
 
             var newHost = new GameObject("RoomNetworkRunner");
             DontDestroyOnLoad(newHost);

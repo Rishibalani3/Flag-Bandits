@@ -37,6 +37,7 @@ MonoBehaviour:
   quickPlayCountdownSeconds: 3
   quickPlaySoloWaitSeconds: 8
   quickPlaySharedRooms: 2
+  joinInfoTimeoutSeconds: 5
   connectRetries: 2
   connectRetryDelaySeconds: 1
   playerNamePrefsKey: FlagBandits_PlayerName
