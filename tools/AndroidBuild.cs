@@ -26,6 +26,8 @@ public static class AndroidBuild
         PlayerSettings.bundleVersion = $"{PlayerSettings.bundleVersion} ({commit})";
         PlayerSettings.Android.bundleVersionCode = versionCode;
         EditorUserBuildSettings.buildAppBundle = false;
+        // Test APKs use the debug key. With a release key set in Player Settings, this build would stop for a password.
+        PlayerSettings.Android.useCustomKeystore = false;
 
         Directory.CreateDirectory(Path.GetDirectoryName(output));
         Debug.Log($"[AndroidBuild] {PlayerSettings.bundleVersion}, code {versionCode}, scenes: {string.Join(", ", scenes)}");
