@@ -9,13 +9,17 @@ using FlagBandits.Gameplay;
 namespace FlagBandits.Network
 {
     /// <summary>
-    /// Master-Client authoritative lobby state for Quick Play and Private Rooms.
+    /// Master-Client authoritative state of a Quick Play or Private Room, from the lobby to the end of the last match.
     /// Syncs room code, match settings, player list, team assignments, and ready flags.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
     public class NetworkRoomState : NetworkBehaviour
     {
         public static NetworkRoomState Instance { get; private set; }
+
+        /// <summary>The state of the current room, or null while it has not arrived on this client yet.</summary>
+        public static NetworkRoomState Active =>
+            Instance != null && Instance.Object != null && Instance.Object.IsValid ? Instance : null;
 
         [SerializeField] private RoomSettings settings;
 

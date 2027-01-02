@@ -51,6 +51,8 @@ namespace FlagBandits.Network
 
         private const string QuickPlayRoomPrefix = "QUICK-";
         private const float RosterPollInterval = 0.5f;
+        private const int FirstPlayerId = 1;
+        private const float RoomStateArrivalSeconds = 5f;
 
         private NetworkRunner runner;
         // Holds the runner. Fusion destroys the runner's whole GameObject when a session ends or drops,
@@ -60,6 +62,7 @@ namespace FlagBandits.Network
         private int connectAttempt; // bumped by every connect or leave, so a cancelled attempt cannot report back
         private float nextRosterPollTime;
         private bool rosterPrimed;
+        private float roomStateMissingSince = -1f;
         private readonly Dictionary<PlayerRef, string> roster = new Dictionary<PlayerRef, string>();
         private readonly List<PlayerRef> rosterLeavers = new List<PlayerRef>();
 
@@ -96,6 +99,7 @@ namespace FlagBandits.Network
             if (Time.unscaledTime < nextRosterPollTime) return;
             nextRosterPollTime = Time.unscaledTime + RosterPollInterval;
             PollRoster();
+            ReplaceLostRoomState();
         }
 
         // Runs after the session is gone without the player asking for it.
@@ -180,6 +184,7 @@ namespace FlagBandits.Network
             roster.Clear();
             rosterPrimed = false;
             nextRosterPollTime = 0f;
+            roomStateMissingSince = -1f;
         }
 
         /// <summary>Repeats the last Quick Play, create or join request.</summary>
@@ -510,12 +515,31 @@ namespace FlagBandits.Network
                 return (ConnectResult.Failed, ToFailure(result.ShutdownReason));
             }
 
-            if (runner.IsSharedModeMasterClient)
+            // Only the first player creates the room state. If the host left at this very moment, we can be the
+            // Master Client of a room that already has one: it just has not arrived here yet.
+            if (runner.IsSharedModeMasterClient && runner.LocalPlayer.PlayerId == FirstPlayerId)
             {
                 EnsureRoomStateSpawned();
             }
 
             return (ConnectResult.Connected, RoomFailure.None);
+        }
+
+        // The first player can vanish before the room state exists. Without one a lobby would never start.
+        private void ReplaceLostRoomState()
+        {
+            bool isMissing = State == RoomConnectionState.InLobby && runner.IsSharedModeMasterClient
+                && NetworkRoomState.Active == null && !runner.IsSceneManagerBusy;
+            if (!isMissing)
+            {
+                roomStateMissingSince = -1f;
+                return;
+            }
+
+            if (roomStateMissingSince < 0f) roomStateMissingSince = Time.unscaledTime;
+            if (Time.unscaledTime - roomStateMissingSince < RoomStateArrivalSeconds) return;
+            roomStateMissingSince = -1f;
+            EnsureRoomStateSpawned();
         }
 
         private static RoomFailure ToFailure(ShutdownReason reason)
@@ -549,10 +573,7 @@ namespace FlagBandits.Network
 
         private void EnsureRoomStateSpawned()
         {
-            if (NetworkRoomState.Instance != null && NetworkRoomState.Instance.Object != null && NetworkRoomState.Instance.Object.IsValid)
-            {
-                return;
-            }
+            if (NetworkRoomState.Active != null) return;
 
             if (roomStatePrefab == null)
             {
@@ -562,6 +583,7 @@ namespace FlagBandits.Network
 
             RoomMode mode = ActiveMode;
             string code = ActiveRoomCode;
+            // Without this flag Fusion destroys it together with the Lobby scene, and nobody knows the teams during the match.
             runner.Spawn(roomStatePrefab, Vector3.zero, Quaternion.identity, null, (r, obj) =>
             {
                 var roomState = obj.GetComponent<NetworkRoomState>();
@@ -569,7 +591,7 @@ namespace FlagBandits.Network
                 {
                     roomState.InitializeFromMaster(mode, code);
                 }
-            });
+            }, NetworkSpawnFlags.DontDestroyOnLoad);
         }
 
         private async Task CleanupExistingRunner()
