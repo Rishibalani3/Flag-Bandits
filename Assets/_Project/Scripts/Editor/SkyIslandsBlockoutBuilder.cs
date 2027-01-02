@@ -200,6 +200,7 @@ namespace FlagBandits.Editor
             AddCrackerBridge(groups[GroupId.CrackerBridge], materials);
             AddWhales(groups[GroupId.Whales]);
             CreateAirFeatures(groups[GroupId.AirFeatures]);
+            AACannonSetup.AddSpawnPoint(groups[GroupId.Cannon].Find("DO_C_CannonMount").gameObject, 0.6f);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
