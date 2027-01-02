@@ -1,12 +1,12 @@
 # PROGRESS — Flag Bandits
 
-## Active session: YES — parallel run of 2027-01-02, all tracks finished except the web build. Lead: Claude Code, Opus 5.6. Rishi is testing `docs/TEST_LIST.md`
+## Active session: YES — parallel run of 2027-01-02. Still working: web build, GitHub build guide. Lead: Claude Code, Opus 5.6. Rishi is testing `docs/TEST_LIST.md`
 
 ## Current Status
 
 - Phase: 10 (Mobile). Rishi confirmed the phone-test fixes (frozen match, Leave, fire drag). Phone test of 2027-01-02: good, except that sprint is hard to notice and the ping is about 150 ms.
 - Done: Phases 0–9 verified; Phase 10: lag, Quick Play, camera, touch controls, layout editor with presets, pop-ups, team colours, ping, player stats, 8v8 private rooms (tested in the editor, see the log).
-- **Next up: Rishi tests the combined version, `docs/TEST_LIST.md`.** It is only in the local branch `phase10/test-all`, not in `main` and not on GitHub. Not confirmed one by one in the phone test: internet off, Android back, layout editor dragging, frame rate, 8v8.
+- **Next up: Rishi tests the combined version, `docs/TEST_LIST.md`.** It is in the branch `phase10/maps-weapons-shop-online`, which Rishi merges into `main`. Not confirmed one by one in the phone test: internet off, Android back, layout editor dragging, frame rate, 8v8.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: None! Note: HyperOS 3.0 blocks `adb install` (`INSTALL_FAILED_USER_RESTRICTED`) — fastest sideload is `adb push Builds\FlagBandits-test.apk /sdcard/Download/` and tap in File Manager.
@@ -14,7 +14,7 @@
 
 ## Next session
 
-- Rishi tests `docs/TEST_LIST.md` on PC and phone. Then fix what he finds, and only then merge `phase10/test-all` into `main` and push.
+- Rishi tests `docs/TEST_LIST.md` on PC and phone. Then fix what he finds in a new branch.
 - After that: Sky Islands bots (step 8) and weapons (12 to 14), Desert Rally magnet (step 8, optional), art and sound (`ART_AND_SOUND_PLAN.md`), cloud saving (shop step 7, needs a Unity Cloud project). Tool: Claude Code → Opus, High.
 - Every phone needs the same APK. Newest, with everything of the parallel run: `C:\UnityBuilds\APKs\FlagBandits_2027-01-02_1923_2cd106b.apk`.
 - Task: Phase 10 — add what Rishi finds in phone tests to "Phone test findings" below. **Log only, don't fix, until Rishi says so** (2026-12-31). All phones need the same APK. Optional leftovers of `UI_DESIGN.md` §7: Fixed move stick, base follows thumb, axis snap, aim assist setting, lock icons.
@@ -54,7 +54,8 @@
 ### Before Google Play
 - [ ] **Names typed by players:** word filter, report and block, terms the player accepts.
 - [ ] App icon, privacy policy button, real version number in the menu.
-- [ ] Unity statistics off and game traffic encrypted: open, Rishi asked what they mean.
+- [x] Unity statistics off (Rishi said yes, 2027-01-02). Check once with a build that Unity doesn't switch them on again.
+- [ ] **Encrypt the game traffic** (Rishi said yes, 2027-01-02). The code is ready: `RoomSettings.encryptTraffic`. Rishi downloads Photon's **DatagramEncryption** plugin from https://www.photonengine.com/sdks#realtime (Photon sign-in), then it gets imported, switched on and tested on a phone. [CHECK] that it has Android arm64. Don't switch it on without the plugin.
 
 ### Rooms
 - [x] **Team size per map (decided 2027-01-02):** Ruined Town at most 5v5, also in Private Rooms, other maps up to 8v8. Today `RoomSettings.maxTeamSize` is one value (8) for every map, so it has to become one per map. 16 players still need a frame-rate check on cheap phones.
@@ -179,6 +180,11 @@ All numbers are starting values for settings assets.
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2027-01-02 | Privacy settings | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: Unity hardware statistics, analytics start and engine diagnostics off. New switch `RoomSettings.encryptTraffic`, off for now.
+- Files changed: `ProjectSettings.asset`, `UnityConnectSettings.asset`, `RoomSettings.cs`, `RoomManager.cs`
+- Bugs/Notes: Compiled outside Unity only, not run in Unity and not in the APK `2cd106b`. The licence request file `Unity_v6000.3.29f1.alf` is deleted, but stays visible in the old history.
 
 ### 2027-01-02 | Parallel run - everything combined in one test version | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done: combined 8 tracks in the local branch `phase10/test-all`: weapons, Desert Rally, jetpack, Sky Islands map, shop, joining a running match, web preparation, launch documents. Added the links between them: rings, updrafts and cannon on the real Sky Islands map, whales carry players, thinner Orchard, one button for dropping the flag (hold) and buggy gadgets (short press), Sky Islands in the private room list for testing.

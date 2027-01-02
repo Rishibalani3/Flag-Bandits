@@ -1,6 +1,6 @@
 # Test list - combined version of 2027-01-02
 
-Everything is in the local branch `phase10/test-all`. `main` and GitHub are unchanged.
+Everything is in the branch `phase10/maps-weapons-shop-online` (the same as the local `phase10/test-all`, plus Akshay's GitHub build and two privacy settings).
 Write down what feels wrong in a few words, for example "3: sprint button too small".
 
 **Before you start:** every phone needs the **same new APK**. Old APKs can't play with it.
