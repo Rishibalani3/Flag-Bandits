@@ -304,6 +304,8 @@ Simulated runs, pier edge to pier edge (64 m):
 | Walking | 4.8 s | 1.0 to 1.2 s | ✅ survives, just (0.15 s of fuel left) |
 | Sprinting | 5.0 s | 0.5 to 1.3 s | ✅ survives |
 
+**Measured in the test scene (2027-01-02, with the top flying speed of section 18, 30 runs each):** carrier 7.1 to 7.3 s and falls when one ring is missed (0 of 30 arrive). Walking 4.8 to 4.9 s, sprinting 4.6 to 4.7 s. Both survive a missed ring and then need 1 s longer. During a push the player can look around but not steer.
+
 The first ring is 8 m from the pier, and a carrier gets there with an empty tank. **There's no turning back with the flag.** Bonnie and Clyde pass under ring 3, so a fall there can still be saved.
 
 ### 7.3 Bonnie and Clyde (`WhaleSettings`)
@@ -743,6 +745,20 @@ Only the options Rishi picks go in.
 - **`GameHUD.prefab` doesn't show its touch controls without Photon,** so the test scene takes only `MobileControls` out of it. Rebuild the test scene after changing the touch controls.
 
 **Orchard made thinner (Claude, 2027-01-02, Rishi can change it):** with 3 m a flag carrier who holds Jump hits its underside on the way Porch ↔ Root and falls. With 1 m all three flights tried in the editor landed, Porch → Root only just. Recheck it when testing the combined version.
+
+**Steps 4, 5, 6, 7, 10 and 11 are built (2027-01-02).** Tested in the editor with one client and a bot, on the Ruined Town map with these rules switched on. Not tested yet: two real clients, a phone, the real map.
+
+| Step | How it works in the code | Measured |
+|---|---|---|
+| 4 Falling | `MapRules.fallKills`, `killY`, `knockoutCreditSeconds`. `NetworkHealth.ApplyFallDeath` | Hit 1.9 s before: the attacker gets the kill. 6.5 s before: "The Void" |
+| 5 Online | `NetworkPlayer.IsAirborne`, `IsThrusting`, `JetpackFuel`. Flames of all players are one particle system | First thrust 0.48 s after a respawn |
+| 6 Balloon | `NetworkFlag` + `FlagBalloon`. Skips the layer `MovingPlatform` | Hangs at y −6 and y 16, home after 10.0 s, can be grabbed in the air |
+| 7 Updrafts | `Updraft`, `UpdraftSettings` | Donut after 1.1 s, then up to y 12.8. Geyser: 16.8 m above home |
+| 10 Rings | `BoostRing`, `RingSettings`, `RingBoost` | See 7.2 |
+| 11 Cannon | `NetworkAACannon`, `AACannonOperator`, `AACannonView`, `AACannonSpawnPoint` | Direct hit 65, 2 m beside 51, on the ground 0. Drain 0.8 and 0.2 s. 5 shots in 6 s |
+
+- **Cannon, how a shell bursts:** at the closest point to an enemy in the air if that is within 3 m, otherwise at the aim point, at the latest after 38 m. The burst itself can reach someone who stands closer than 8 m.
+- **For the map builder:** `AirFeatureBuilder.CreateRing`, `AirFeatureBuilder.CreateUpdraft` and `AACannonSetup.AddSpawnPoint(mount, 0.6f)`.
 
 **Falling kills (confirmed to Rishi):** the map is separate islands at different heights, with nothing between them. Build step 4 adds it. The test scene only puts you back at the start.
 

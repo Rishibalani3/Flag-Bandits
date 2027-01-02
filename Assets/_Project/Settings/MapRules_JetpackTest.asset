@@ -14,3 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Gameplay.MapRules
   jetpackEnabled: 1
   fallKills: 0
+  killY: -24
+  knockoutCreditSeconds: 5
+  fallKillerName: The Void
+  fallLabel: Fall
+  flagBalloonMinY: -6
+  flagBalloonMaxY: 16

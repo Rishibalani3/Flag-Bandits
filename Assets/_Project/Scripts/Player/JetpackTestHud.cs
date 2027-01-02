@@ -24,7 +24,7 @@ namespace FlagBandits.Player
         private const float ResetJump = 3f;          // no flight rises this much in one frame, the fall reset does
         private const float SpeedSmoothing = 0.5f;   // how fast the shown speed follows a change
         private static readonly Vector2 ButtonSize = new Vector2(190f, 120f);
-        private static readonly Vector2 PanelSize = new Vector2(960f, 330f);
+        private static readonly Vector2 PanelSize = new Vector2(880f, 330f);
         private const float ButtonGap = 10f;
         private const float PanelPadding = 20f;
 
@@ -199,7 +199,7 @@ namespace FlagBandits.Player
                 + $"Height {height:0.0} m   Highest {highest:0.0} m\n"
                 + $"{lastFlight}\n"
                 + $"Touch flying: {(jetpack != null ? jetpack.TouchFlyMode.ToString() : "-")}   FPS {1f / Time.smoothDeltaTime:0} (limit {frameRate})\n"
-                + (MobileInputState.ShouldShowTouchControls ? "" : "Keys: F flag, PgDn/PgUp lane, R restart, M fly mode, T FPS");
+                + (MobileInputState.ShouldShowTouchControls ? "" : "F flag, PgUp/PgDn lane, R restart, M mode, T FPS");
         }
     }
 }

@@ -23,3 +23,12 @@ MonoBehaviour:
   waitForJumpTop: 1
   respawnLockSeconds: 0.5
   touchFlyMode: 2
+  flameMaterial: {fileID: 2100000, guid: c4bf6756e78c01b45900b4ddf210864e, type: 2}
+  flamePiecesPerSecond: 60
+  flameSeconds: 0.25
+  flameSize: 0.2
+  flameSpeed: 5
+  flameStartColor: {r: 1, g: 0.85, b: 0.25, a: 1}
+  flameEndColor: {r: 1, g: 0.25, b: 0.05, a: 1}
+  flameNozzle: {x: 0.2, y: -0.45, z: -0.4}
+  flameRange: 60

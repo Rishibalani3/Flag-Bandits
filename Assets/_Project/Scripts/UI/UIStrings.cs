@@ -235,5 +235,13 @@ namespace FlagBandits.UI
         public string joinedOwnTeamFormat = "{0} joined your team";
         public string joinedEnemyTeamFormat = "{0} joined the enemy team";
         public string nextMatchTitle = "NEXT MATCH";
+
+        [Header("Anti-Air Cannon")]
+        public string cannonUse = "[E] USE CANNON";
+        public string cannonUseLabel = "USE CANNON";
+        public string cannonInUse = "CANNON IN USE";
+        public string cannonCarrier = "DROP FLAG TO USE CANNON";
+        public string cannonOperating = "[LMB] FIRE  |  [E] EXIT";
+        public string cannonExitLabel = "EXIT";
     }
 }

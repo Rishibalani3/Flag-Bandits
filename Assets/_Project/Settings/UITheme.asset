@@ -89,3 +89,7 @@ MonoBehaviour:
   giftSprite: {fileID: 21300000, guid: 72bc579e2e3b58145918aae6dd471e6b, type: 3}
   shopBagSprite: {fileID: 21300000, guid: 7b056ee7558b3254a834d44d3121708c, type: 3}
   playVideoSprite: {fileID: 21300000, guid: ca02128e18f36504fa6de94f0dad4ab1, type: 3}
+  fuelArcSize: 142
+  fuelArcDegrees: 100
+  thinRingSprite: {fileID: 21300000, guid: e78349edf0cb3db4cbe8e3133007b56c, type: 3}
+  flameSprite: {fileID: 21300000, guid: 090cf1c892ce9f14ab63d2a94dbedd29, type: 3}

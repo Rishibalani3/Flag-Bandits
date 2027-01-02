@@ -53,13 +53,13 @@ namespace FlagBandits.Player
         public Material flameMaterial;
 
         [Tooltip("Flame pieces per second from each of the two nozzles")]
-        [Min(0f)] public float flamePiecesPerSecond = 40f;
+        [Min(0f)] public float flamePiecesPerSecond = 60f;
 
         [Tooltip("How long a piece lives (seconds)")]
         [Min(0.01f)] public float flameSeconds = 0.25f;
 
         [Tooltip("Size of a fresh piece (m)")]
-        [Min(0f)] public float flameSize = 0.28f;
+        [Min(0f)] public float flameSize = 0.2f;
 
         [Tooltip("How fast the pieces shoot down (m/s)")]
         [Min(0f)] public float flameSpeed = 5f;

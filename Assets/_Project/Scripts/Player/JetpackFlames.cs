@@ -67,7 +67,8 @@ namespace FlagBandits.Player
                     {
                         position = position,
                         velocity = new Vector3(spread.x, -settings.flameSpeed, spread.y),
-                        startSize = settings.flameSize * Random.Range(0.7f, 1.2f)
+                        startSize = settings.flameSize * Random.Range(0.6f, 1.2f),
+                        rotation = Random.Range(0f, 360f)
                     }, 1);
                 }
             }
