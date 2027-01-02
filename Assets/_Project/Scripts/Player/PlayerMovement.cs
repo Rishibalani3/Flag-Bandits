@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using FlagBandits.Combat;
 using FlagBandits.Gameplay;
+using FlagBandits.UI;
 
 namespace FlagBandits.Player
 {
@@ -33,6 +34,7 @@ namespace FlagBandits.Player
         private float jumpBufferTimer;
         private float coyoteTimer;
         private Vector2 lastInput;
+        private bool touchSprint;
         private float lastSprintTime = float.NegativeInfinity;
 
         private LadderZone activeLadder;
@@ -352,7 +354,7 @@ namespace FlagBandits.Player
 
             bool isSprinting = ((sprintAction != null && sprintAction.IsPressed())
                 || (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed))
-                || FlagBandits.UI.MobileInputState.SprintHeld)
+                || IsTouchSprintOn())
                 && !isCarryingFlag;
             float targetSpeed = isSprinting ? settings.sprintSpeed : settings.walkSpeed;
 
@@ -371,6 +373,14 @@ namespace FlagBandits.Player
                 if (step.magnitude > settings.sprintMinSpeed * deltaTime) lastSprintTime = Time.time;
             }
             return moveDirection;
+        }
+
+        // With the sprint button a jump keeps the speed it started with, until you land (MAP_SKY_ISLANDS.md 17.4).
+        private bool IsTouchSprintOn()
+        {
+            bool keepsTakeOffSpeed = !isGrounded && SettingsStore.SprintMode == TouchSprintMode.SprintButton;
+            if (!keepsTakeOffSpeed) touchSprint = MobileInputState.SprintHeld;
+            return touchSprint;
         }
 
         private void TryAttachToLadder(Vector3 moveDirection)

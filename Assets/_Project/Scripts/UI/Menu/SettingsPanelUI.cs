@@ -57,12 +57,19 @@ namespace FlagBandits.UI
         [SerializeField] private UIToast toast;
 
         // Controls page rows on touch devices: distance from the middle of the page
-        private const float TouchSensitivityRowY = 124f;
-        private const float TouchFireDragRowY = 20f;
-        private const float TouchInvertYRowY = -92f;
+        private const float TouchSensitivityRowY = 146f;
+        private const float TouchFireDragRowY = 58f;
+        private const float TouchSprintRowY = -34f;
+        private const float TouchInvertYRowY = -140f;
+        private const float TouchEditControlsY = -266f;
+
+        private static readonly Vector2 SprintOptionSize = new Vector2(300f, 84f);
+        private const float SprintOptionGap = 16f;
 
         private Slider fireDragSlider;
         private TMP_Text fireDragValueText;
+        private UIButtonWidget sprintEdgeButton;
+        private UIButtonWidget sprintButtonButton;
         private Coroutine popTween;
         private int activeTab;
 
@@ -109,6 +116,7 @@ namespace FlagBandits.UI
             if (saveNameButton != null) saveNameButton.BindClick(HandleSaveNameClicked);
 
             EnsureFireDragRow();
+            EnsureSprintRow();
             EnsureEditControlsButton();
             MobileControlLayoutStore.OnLayoutChanged += HandleLayoutSaved;
         }
@@ -148,6 +156,52 @@ namespace FlagBandits.UI
             if (invertYToggle != null) SetRowY(invertYToggle.transform, TouchInvertYRowY);
         }
 
+        /// <summary>Touch only: label of the sensitivity row, buttons of the frame rate setting.</summary>
+        private void EnsureSprintRow()
+        {
+            if (sprintEdgeButton != null || fireDragSlider == null || fps30Button == null || strings == null) return;
+
+            Transform sensitivityRow = sensitivitySlider.transform.parent;
+            GameObject row = Instantiate(sensitivityRow.gameObject, sensitivityRow.parent);
+            row.name = "SprintRow";
+            Destroy(row.GetComponentInChildren<Slider>(true).gameObject);
+            foreach (TMP_Text text in row.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (text.name == sensitivityValueText.name) Destroy(text.gameObject);
+                else text.text = strings.sprintSettingLabel;
+            }
+            SetRowY(row.transform, TouchSprintRowY);
+
+            sprintButtonButton = AddSprintOption(row.transform, strings.sprintSettingButton, TouchSprintMode.SprintButton, 0f);
+            sprintEdgeButton = AddSprintOption(row.transform, strings.sprintSettingEdge, TouchSprintMode.StickEdge,
+                -SprintOptionSize.x - SprintOptionGap);
+            RefreshSprintButtons();
+        }
+
+        private UIButtonWidget AddSprintOption(Transform row, string label, TouchSprintMode mode, float right)
+        {
+            UIButtonWidget option = Instantiate(fps30Button, row);
+            option.name = $"{mode}Btn";
+            option.SetText(label);
+            option.GetComponentInChildren<TMP_Text>(true).textWrappingMode = TextWrappingModes.NoWrap;
+            var rect = (RectTransform)option.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0.5f);
+            rect.anchoredPosition = new Vector2(right, 0f);
+            rect.sizeDelta = SprintOptionSize;
+            option.BindClick(() =>
+            {
+                SettingsStore.SetSprintMode(mode);
+                RefreshSprintButtons();
+            });
+            return option;
+        }
+
+        private void RefreshSprintButtons()
+        {
+            StyleOptionButton(sprintEdgeButton, SettingsStore.SprintMode == TouchSprintMode.StickEdge);
+            StyleOptionButton(sprintButtonButton, SettingsStore.SprintMode == TouchSprintMode.SprintButton);
+        }
+
         private static void SetRowY(Transform row, float y)
         {
             var rect = (RectTransform)row;
@@ -166,7 +220,7 @@ namespace FlagBandits.UI
                 UITheme uiTheme = MobileUiFactory.ResolveTheme(theme);
                 Vector2 mid = new Vector2(0.5f, 0.5f);
                 RectTransform rt = MobileUiFactory.CreateRect("EditControlsButton", controlsPage.transform, mid, mid, mid,
-                    new Vector2(0f, -236f), new Vector2(460f, uiTheme.standardButtonSize.y));
+                    new Vector2(0f, TouchEditControlsY), new Vector2(460f, uiTheme.standardButtonSize.y));
                 editControlsButton = MobileUiFactory.AddPillButton(rt, uiTheme, "EDIT CONTROLS", uiTheme.accent, uiTheme.darkTextOnAccent, null);
             }
             if (editControlsButton == null) return;
@@ -265,6 +319,7 @@ namespace FlagBandits.UI
             }
 
             RefreshGraphicsButtons();
+            RefreshSprintButtons();
 
             if (nameInput != null && RoomManager.Instance != null)
             {

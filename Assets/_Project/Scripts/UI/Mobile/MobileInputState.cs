@@ -31,7 +31,7 @@ namespace FlagBandits.UI
             Application.isMobilePlatform || ForceShowForTesting || TouchInputDetected;
 
         public static Vector2 MoveVector => moveVector;
-        /// <summary>The move stick is pushed far enough to sprint.</summary>
+        /// <summary>The move stick says sprint: at its edge, or with the sprint button.</summary>
         public static bool SprintHeld { get; private set; }
         public static bool IsFirePressed => isFirePressed;
         public static bool IsGrenadeHeld => isGrenadeHeld;

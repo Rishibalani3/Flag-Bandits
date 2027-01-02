@@ -15,6 +15,10 @@ MonoBehaviour:
   sprintStartDeflection: 0.8
   sprintStopDeflection: 0.7
   moveStickRestShare: 0.4
+  sprintButtonSize: 120
+  sprintButtonOffset: 200
+  sprintButtonStartDistance: 140
+  sprintButtonMaxAngle: 35
   grenadeTapTime: 0.18
   grenadeTapDistance: 20
   grenadeCancelOffset: 170

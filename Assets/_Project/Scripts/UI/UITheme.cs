@@ -161,5 +161,9 @@ namespace FlagBandits.UI
             // halfway cost tall phones 10% of the height, which made panels overlap.
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         }
+
+        // Track "weapons": running man on the touch sprint button
+        [Header("Sprint Button")]
+        public Sprite sprintSprite;
     }
 }

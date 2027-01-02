@@ -1,13 +1,15 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using FlagBandits.Network;
 using FlagBandits.Player;
 
 namespace FlagBandits.UI
 {
     /// <summary>
     /// Floating virtual joystick covering the left half of the screen.
-    /// Appears where the thumb lands and resets on release. Pushing it to the edge sprints.
+    /// Appears where the thumb lands and resets on release. Pushing it to the edge sprints, or dragging up to the
+    /// sprint button when the player chose that in the settings.
     /// </summary>
     public class FloatingJoystickUI : MonoBehaviour, IInitializePotentialDragHandler, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
@@ -33,6 +35,8 @@ namespace FlagBandits.UI
         private Image ringImage;
         private Color ringRestColor;
         private RectTransform sprintArrow;
+        private SprintButtonUI sprintButton;
+        private Vector2 thumbOffset; // from the middle of the stick in reference px, can leave the ring
 
         public RectTransform JoystickBase => joystickBase;
 
@@ -80,6 +84,7 @@ namespace FlagBandits.UI
             activePointerId = int.MinValue;
             MobileInputState.SetMoveVector(Vector2.zero);
             SetSprinting(false);
+            if (sprintButton != null) sprintButton.Hide();
             ResetVisual();
         }
 
@@ -93,9 +98,39 @@ namespace FlagBandits.UI
                 : opacity * MobileControlsSettings.Active.moveStickRestShare;
         }
 
-        // Starts at one deflection and stops at a lower one, so a thumb near the limit does not flicker.
+        // Also while the thumb rests: taking or dropping the flag changes what the button does.
+        private void Update()
+        {
+            if (activePointerId != int.MinValue && !MobileInputState.IsEditingLayout) UpdateSprint(MobileInputState.MoveVector);
+        }
+
         private void UpdateSprint(Vector2 move)
         {
+            SettingsStore.EnsureLoaded();
+            if (SettingsStore.SprintMode == TouchSprintMode.SprintButton) UpdateSprintFromButton(move);
+            else UpdateSprintFromEdge(move);
+        }
+
+        // Once on, the sprint stays on in every direction until the stick comes back.
+        private void UpdateSprintFromButton(Vector2 move)
+        {
+            MobileControlsSettings tuning = MobileControlsSettings.Active;
+            NetworkPlayer player = NetworkPlayer.LocalHumanPlayer;
+            bool isLocked = player != null && player.IsCarryingFlag;
+            bool isOnButton = thumbOffset.magnitude >= tuning.sprintButtonStartDistance
+                && Vector2.Angle(Vector2.up, thumbOffset) <= tuning.sprintButtonMaxAngle;
+            bool isHeld = isSprinting && move.magnitude >= tuning.sprintStopDeflection;
+            SetSprinting(!isLocked && (isOnButton || isHeld));
+
+            if (sprintArrow != null) sprintArrow.gameObject.SetActive(false); // it would lie under the button
+            if (sprintButton == null) sprintButton = SprintButtonUI.Create(joystickBase, (RectTransform)touchZone.parent);
+            sprintButton.Show(isSprinting, isLocked);
+        }
+
+        // Starts at one deflection and stops at a lower one, so a thumb near the limit does not flicker.
+        private void UpdateSprintFromEdge(Vector2 move)
+        {
+            if (sprintButton != null) sprintButton.Hide();
             MobileControlsSettings tuning = MobileControlsSettings.Active;
             float limit = isSprinting ? tuning.sprintStopDeflection : tuning.sprintStartDeflection;
             SetSprinting(move.sqrMagnitude > 0f && move.magnitude >= limit);
@@ -130,6 +165,7 @@ namespace FlagBandits.UI
             if (MobileInputState.IsEditingLayout) return;
             if (activePointerId != int.MinValue) return;
             activePointerId = eventData.pointerId;
+            thumbOffset = Vector2.zero;
 
             if (touchZone != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(
                     touchZone, eventData.position, eventData.pressEventCamera, out Vector2 localPoint))
@@ -165,6 +201,7 @@ namespace FlagBandits.UI
 
             Vector2 offset = localPoint - originLocalPos;
             float baseScale = joystickBase != null ? Mathf.Max(0.5f, joystickBase.localScale.x) : 1f;
+            thumbOffset = offset / baseScale;
             float radius = Mathf.Max(24f, maxRadius * baseScale);
             Vector2 clamped = Vector2.ClampMagnitude(offset, radius);
 

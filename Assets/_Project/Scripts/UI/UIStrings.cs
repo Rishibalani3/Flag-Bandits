@@ -156,5 +156,9 @@ namespace FlagBandits.UI
         public string dropFlagButton = "DROP";
         public string dropFlagPrompt = "Hold G to drop the flag";
         public string flagDroppedToast = "FLAG DROPPED";
+        public string sprintButtonHint = "Drag up to the button\nto sprint";
+        public string sprintSettingLabel = "Sprint";
+        public string sprintSettingEdge = "Stick edge";
+        public string sprintSettingButton = "Sprint button";
     }
 }

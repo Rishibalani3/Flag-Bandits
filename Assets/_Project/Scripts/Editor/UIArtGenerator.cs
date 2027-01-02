@@ -203,7 +203,33 @@ namespace FlagBandits.Editor
                     return shape * grad;
                 });
 
+            GenerateSprintSprite(theme);
             ImportWeaponIcons(theme);
+        }
+
+        /// <summary>Running man for the touch sprint button.</summary>
+        public static void GenerateSprintSprite(FlagBandits.UI.UITheme theme)
+        {
+            theme.sprintSprite = CreateSprite("Sprint", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float head = AlphaCapsule(p, new Vector2(16f, 41f), new Vector2(16f, 41f), 11.5f);
+                    float body = AlphaCapsule(p, new Vector2(7f, 20f), new Vector2(-7f, -6f), 9.5f);
+                    float frontArm = Mathf.Max(
+                        AlphaCapsule(p, new Vector2(8f, 22f), new Vector2(24f, 6f), 5.5f),
+                        AlphaCapsule(p, new Vector2(24f, 6f), new Vector2(40f, 16f), 5.5f));
+                    float backArm = Mathf.Max(
+                        AlphaCapsule(p, new Vector2(6f, 22f), new Vector2(-16f, 20f), 5.5f),
+                        AlphaCapsule(p, new Vector2(-16f, 20f), new Vector2(-28f, 4f), 5.5f));
+                    float frontLeg = Mathf.Max(
+                        AlphaCapsule(p, new Vector2(-6f, -6f), new Vector2(16f, -16f), 7f),
+                        AlphaCapsule(p, new Vector2(16f, -16f), new Vector2(12f, -42f), 7f));
+                    float backLeg = Mathf.Max(
+                        AlphaCapsule(p, new Vector2(-8f, -8f), new Vector2(-16f, -30f), 7f),
+                        AlphaCapsule(p, new Vector2(-16f, -30f), new Vector2(-42f, -32f), 7f));
+                    return Mathf.Max(head, body, Mathf.Max(frontArm, backArm), Mathf.Max(frontLeg, backLeg));
+                });
         }
 
         private static void ImportWeaponIcons(FlagBandits.UI.UITheme theme)
