@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using FlagBandits.Gameplay;
-using FlagBandits.Network;
 using FlagBandits.UI;
 
 namespace FlagBandits.Player
@@ -37,6 +36,8 @@ namespace FlagBandits.Player
         private bool isThrustCutByCeiling;
         private bool hasPressedJumpSinceGround;
         private readonly TouchFlyInput touchFly = new TouchFlyInput();
+        private readonly RingBoost ringBoost = new RingBoost();
+        private Vector3 lastStepPosition;
 
         private LadderZone activeLadder;
         private float ladderDetachCooldown;
@@ -123,6 +124,7 @@ namespace FlagBandits.Player
             JetpackSettings jetpackSettings = settings != null ? settings.jetpack : null;
             if (jetpackSettings == null) jetpackSettings = ScriptableObject.CreateInstance<JetpackSettings>();
 
+            lastStepPosition = transform.position;
             jetpack = gameObject.AddComponent<PlayerJetpack>();
             jetpack.Setup(jetpackSettings);
             jetpack.SetCarryingFlag(isCarryingFlag);
@@ -248,7 +250,7 @@ namespace FlagBandits.Player
         private void CheckFallReset()
         {
             MapRules rules = MapRulesSource.Current;
-            if (rules != null && rules.fallKills && IsNetworked && TryGetComponent(out NetworkHealth health))
+            if (rules != null && rules.fallKills && IsNetworked && TryGetComponent(out Network.NetworkHealth health))
             {
                 if (transform.position.y < rules.killY) health.ApplyFallDeath(rules);
                 return;
@@ -276,6 +278,8 @@ namespace FlagBandits.Player
             verticalVelocity = Vector3.zero;
             isWaitingForJumpTop = false;
             isThrustCutByCeiling = false;
+            ringBoost.Stop();
+            lastStepPosition = spawnPosition;
             if (jetpack != null) jetpack.RestartAtSpawn();
 
             if (controller != null && !keepControllerDisabled)
@@ -587,22 +591,53 @@ namespace FlagBandits.Player
             }
 
             verticalVelocity.y += settings.gravity * deltaTime;
-            if (jetpack != null) ApplyJetpack(deltaTime);
+            Vector3 velocity = verticalVelocity;
+            if (jetpack != null)
+            {
+                ApplyUpdraft();
+                ApplyJetpack(deltaTime);
+                velocity = verticalVelocity + ringBoost.Tick(deltaTime);
+            }
 
-            CollisionFlags hit = controller.Move(verticalVelocity * deltaTime);
+            CollisionFlags hit = controller.Move(velocity * deltaTime);
             if (jetpack != null && (hit & CollisionFlags.Above) != 0 && verticalVelocity.y > 0f)
             {
                 // Without the cut, holding Jump would press the player against the ceiling until the tank is empty.
                 verticalVelocity.y = 0f;
                 isThrustCutByCeiling = true;
             }
+            if (jetpack != null) CheckRings();
         }
 
         private float GetJetpackMapSpeed(float speed)
         {
+            if (ringBoost.IsActive) return 0f; // the push replaces walking
             // The gaps are made for this speed, so a carrier in the air keeps it with any weapon in hand.
             if (isCarryingFlag && !isGrounded) return settings.walkSpeed * settings.flagCarrierSpeedMultiplier;
             return jetpack.LimitSpeed(speed);
+        }
+
+        private void ApplyUpdraft()
+        {
+            Vector3 feet = transform.position + controller.center + Vector3.down * (controller.height * 0.5f);
+            if (!Updraft.TryFind(feet, out UpdraftSettings updraft)) return;
+
+            verticalVelocity.y = Mathf.Max(verticalVelocity.y, updraft.riseSpeed);
+            isGrounded = false;
+            isWaitingForJumpTop = jetpack.WaitsForJumpTop; // like a jump: nothing burns until the rise is over
+            if (updraft.refuels) jetpack.AddFuel(jetpack.FuelSeconds);
+        }
+
+        private void CheckRings()
+        {
+            Vector3 position = transform.position;
+            if (ringBoost.TryStart(lastStepPosition, position, isCarryingFlag))
+            {
+                jetpack.AddFuel(jetpack.FuelSeconds);
+                verticalVelocity.y = Mathf.Max(0f, verticalVelocity.y);
+                UISoundEffects.PlayBoost();
+            }
+            lastStepPosition = position;
         }
 
         private void ApplyJetpack(float deltaTime)

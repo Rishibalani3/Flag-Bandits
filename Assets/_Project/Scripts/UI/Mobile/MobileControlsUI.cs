@@ -56,9 +56,9 @@ namespace FlagBandits.UI
             if (fireButton != null) fireButton.ShowIconOnly();
             if (jumpButton != null) jumpButton.ShowIconOnly();
             if (reloadButton != null) reloadButton.SetLabel("SWAP");
+            AddDragAim<JumpDragUI>(jumpButton);
             fireAim = AddDragAim<FireAimJoystickUI>(fireButton);
             grenadeAim = AddDragAim<GrenadeAimStickUI>(grenadeButton);
-            AddDragAim<JumpDragUI>(jumpButton);
             for (int i = 0; i < MobileControlCatalog.All.Count; i++)
             {
                 string id = MobileControlCatalog.All[i].Id;

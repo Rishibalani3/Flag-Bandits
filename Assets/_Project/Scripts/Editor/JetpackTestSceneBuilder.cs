@@ -34,6 +34,8 @@ namespace FlagBandits.Editor
         private const float LaneSpacing = 14f;
         private const float StartTop = 20f;
         private const float CeilingUnderside = 24f;
+        private const int AirFeatureLanes = 3;
+        private const float UpdraftRadius = 2.5f;
         private const float SpawnX = -6f;
         private const float SpawnLift = 1.1f;
         private const float StartYaw = 90f;
@@ -106,7 +108,7 @@ namespace FlagBandits.Editor
             AssetDatabase.SaveAssets();
 
             var pads = new GameObject("Lanes").transform;
-            var hudLanes = new JetpackTestHud.Lane[Lanes.Length + 1];
+            var hudLanes = new JetpackTestHud.Lane[Lanes.Length + 1 + AirFeatureLanes];
             for (int i = 0; i < Lanes.Length; i++)
             {
                 LaneSpec lane = Lanes[i];
@@ -121,6 +123,8 @@ namespace FlagBandits.Editor
             CreateStartPad(ceilingLane, ceilingZ, pads);
             CreateBox($"Lane{ceilingLane + 1}_Ceiling", new Vector3(-PadSize.x * 0.5f, CeilingUnderside + PadSize.y * 0.5f, ceilingZ), PadSize, "M_Wall", pads);
             hudLanes[ceilingLane] = CreateHudLane("Ceiling", ceilingZ, "drops at once, never sticks", "drops at once, never sticks");
+
+            CreateAirFeatureLanes(hudLanes, ceilingLane + 1, pads);
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);
             player.transform.SetPositionAndRotation(hudLanes[0].spawn, Quaternion.Euler(0f, StartYaw, 0f));
@@ -144,6 +148,37 @@ namespace FlagBandits.Editor
             asset = ScriptableObject.CreateInstance<T>();
             AssetDatabase.CreateAsset(asset, path);
             return asset;
+        }
+
+        /// <summary>The geyser, the updraft under the Donut and the Ring Run, with the distances of the map (sections 7.1 and 7.2).</summary>
+        private static void CreateAirFeatureLanes(JetpackTestHud.Lane[] hudLanes, int firstLane, Transform parent)
+        {
+            // Home (20) to K1 (12 m higher). The column touches the edge, K1 starts 4 m from its middle.
+            float z = firstLane * LaneSpacing;
+            CreateStartPad(firstLane, z, parent);
+            AirFeatureBuilder.CreateUpdraft($"Lane{firstLane + 1}_Geyser", new Vector3(UpdraftRadius, StartTop - 6f, z), UpdraftRadius, 18f, parent);
+            CreateBox($"Lane{firstLane + 1}_Landing", new Vector3(10.5f, StartTop + 11.5f, z), PadSize, "M_Interact", parent);
+            hudLanes[firstLane] = CreateHudLane("Geyser: step off, ride up, steer forward", z, "lands 12 m higher", "lands 12 m higher");
+
+            // Cellar (20) to Donut (15 m higher) through its hole. You start outside the column.
+            int donut = firstLane + 1;
+            z = donut * LaneSpacing;
+            CreateStartPad(donut, z, parent);
+            AirFeatureBuilder.CreateUpdraft($"Lane{donut + 1}_Updraft", new Vector3(-PadSize.x * 0.5f, StartTop, z), UpdraftRadius, 17f, parent);
+            CreateBox($"Lane{donut + 1}_Landing", new Vector3(3f, StartTop + 14f, z), new Vector3(8f, 2f, 8f), "M_Interact", parent);
+            hudLanes[donut] = CreateHudLane("Donut updraft: walk in, steer forward at the top", z, "lands 15 m higher", "lands 15 m higher");
+            hudLanes[donut].spawn.x = -7.4f;
+
+            // Pier to pier: 64 m with five rings.
+            int ringRun = firstLane + 2;
+            z = ringRun * LaneSpacing;
+            CreateStartPad(ringRun, z, parent);
+            for (int i = 0; i < 5; i++)
+            {
+                AirFeatureBuilder.CreateRing($"Lane{ringRun + 1}_Ring{i + 1}", new Vector3(8f + 12f * i, StartTop + 5.5f, z), Vector3.right, parent);
+            }
+            CreateBox($"Lane{ringRun + 1}_Landing", new Vector3(70f, StartTop - 0.5f, z), new Vector3(12f, 1f, 9f), "M_Interact", parent);
+            hudLanes[ringRun] = CreateHudLane("Ring Run", z, "about 7 s, missing one ring = FALLS", "about 5 s, can skip one ring");
         }
 
         private static JetpackTestHud.Lane CreateHudLane(string name, float z, string carrier, string normal)
