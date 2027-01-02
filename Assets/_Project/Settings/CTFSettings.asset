@@ -33,3 +33,4 @@ MonoBehaviour:
   scoreToWin: 3
   matchDurationSeconds: 360
   matchRestartDelay: 10
+  lateJoinGraceSeconds: 15

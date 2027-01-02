@@ -15,6 +15,7 @@ namespace FlagBandits.Economy
 
         private int round = -1;
         private int firstTick;
+        private float arrivedAfterSeconds;
         private string matchId;
         private float seconds;
         private int activeBlocks;
@@ -23,39 +24,51 @@ namespace FlagBandits.Economy
         /// <summary>Call every network tick. Stops counting by itself when the round ends.</summary>
         public void Track(NetworkMatchManager match)
         {
-            EconomySettings settings = EconomyLocator.Settings;
-            if (settings == null || match.State != MatchState.Playing) return;
+            if (match.State != MatchState.Playing) return;
 
             if (round != match.MatchRound)
             {
                 round = match.MatchRound;
                 firstTick = match.Runner.Tick;
+                arrivedAfterSeconds = (firstTick - match.RoundStartTick) * match.Runner.DeltaTime;
                 matchId = Guid.NewGuid().ToString("N");
                 activeBlocks = 0;
                 lastActiveBlock = -1;
             }
 
             seconds = (match.Runner.Tick - firstTick) * match.Runner.DeltaTime;
+            EconomySettings settings = EconomyLocator.Settings;
+            if (settings == null) return;
             int block = (int)(seconds / Math.Max(1f, settings.match.activityBlockSeconds));
             if (block == lastActiveBlock || !HasInput()) return;
             lastActiveBlock = block;
             activeBlocks++;
         }
 
+        /// <summary>False for someone who joined on the results screen: they never played this round.</summary>
+        public bool WasInRound(NetworkMatchManager match)
+        {
+            return round == match.MatchRound;
+        }
+
+        public bool CountsInProfile(NetworkMatchManager match)
+        {
+            float grace = match.Settings != null ? match.Settings.lateJoinGraceSeconds : 0f;
+            float minSeconds = EconomyLocator.Settings != null ? EconomyLocator.Settings.match.minSeconds : 0f;
+            return WasInRound(match) && JoinRules.CountsInProfile(arrivedAfterSeconds, seconds, grace, minSeconds);
+        }
+
         public void Report(NetworkMatchManager match, PlayerStats stats, Team team)
         {
             EconomySettings settings = EconomyLocator.Settings;
-            if (settings == null) return;
+            if (settings == null || !WasInRound(match)) return;
 
-            // Someone who joined on the results screen was never in this round.
-            bool played = round == match.MatchRound;
-            float playedSeconds = played ? seconds : 0f;
             RoomManager room = RoomManager.Instance;
             EconomyService.ReportMatch(new MatchReport
             {
-                MatchId = played ? matchId : Guid.NewGuid().ToString("N"),
-                Seconds = playedSeconds,
-                WasActive = played && MatchCoinRules.WasActive(playedSeconds, activeBlocks, settings.match),
+                MatchId = matchId,
+                Seconds = seconds,
+                WasActive = MatchCoinRules.WasActive(seconds, activeBlocks, settings.match),
                 Result = match.WinningTeam == Team.None ? MatchResult.Draw
                     : match.WinningTeam == team ? MatchResult.Win : MatchResult.Loss,
                 IsPrivateRoom = room != null && room.ActiveMode == RoomMode.PrivateRoom,

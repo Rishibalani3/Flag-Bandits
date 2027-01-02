@@ -22,5 +22,14 @@ namespace FlagBandits.Network
             if (!settings.joinRunningMatches) return false;
             return isOnResults || secondsLeft > settings.joinClosesBeforeEndSeconds;
         }
+
+        /// <summary>
+        /// Does a finished match count in the profile? Always for people who were there from the start. Others need
+        /// as much time as for coins, so a short look at a lost match is not a defeat.
+        /// </summary>
+        public static bool CountsInProfile(float arrivedAfterSeconds, float playedSeconds, float graceSeconds, float minSeconds)
+        {
+            return arrivedAfterSeconds <= graceSeconds || playedSeconds >= minSeconds;
+        }
     }
 }

@@ -123,8 +123,19 @@ namespace FlagBandits.Network
             await SpawnLocalPlayer();
             if (this == null || runner == null || !runner.IsRunning) return;
             StartBotManager();
+            TellLateJoiner();
             wasMaster = runner.IsSharedModeMasterClient;
             isMapWatched = true;
+        }
+
+        private static void TellLateJoiner()
+        {
+            NetworkMatchManager match = NetworkMatchManager.Instance;
+            bool isPlaying = match != null && match.Object != null && match.Object.IsValid && match.State == MatchState.Playing;
+            if (isPlaying && RoomManager.Instance != null && RoomManager.Instance.JoinedRunningMatch)
+            {
+                FlagBandits.UI.ConnectionMessages.ShowJoinedRunningMatch();
+            }
         }
 
         // The host can leave before everything on the map exists. Whoever becomes host next then finishes it.

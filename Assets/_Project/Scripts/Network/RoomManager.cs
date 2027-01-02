@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Fusion;
 using Fusion.Photon.Realtime;
+using FlagBandits.Gameplay;
 
 namespace FlagBandits.Network
 {
@@ -41,12 +42,19 @@ namespace FlagBandits.Network
         public RoomFailure LastFailure { get; private set; } = RoomFailure.None;
         public bool CanRetry => lastAction != null;
 
+        /// <summary>The match was already running when this player got into the room.</summary>
+        public bool JoinedRunningMatch { get; private set; }
+
         public event Action OnStateChanged;
 
         /// <summary>An established lobby or match dropped unexpectedly. The manager is already Idle.</summary>
         public event Action<RoomFailure> OnConnectionLost;
-        /// <summary>Display name of a remote player who entered or left, in the lobby or in a match.</summary>
-        public event Action<string> OnPlayerJoinedRoom;
+        /// <summary>
+        /// Display name and team of a remote player who entered. During a match it is sent when they stand in the map,
+        /// not already while they load.
+        /// </summary>
+        public event Action<string, Team> OnPlayerJoinedRoom;
+        /// <summary>Display name of a remote player who left, in the lobby or in a match.</summary>
         public event Action<string> OnPlayerLeftRoom;
 
         private const string QuickPlayRoomPrefix = "QUICK-";
@@ -63,6 +71,7 @@ namespace FlagBandits.Network
         private float nextRosterPollTime;
         private bool rosterPrimed;
         private float roomStateMissingSince = -1f;
+        private bool sawWaitingRoom;
         private readonly Dictionary<PlayerRef, string> roster = new Dictionary<PlayerRef, string>();
         private readonly List<PlayerRef> rosterLeavers = new List<PlayerRef>();
 
@@ -96,6 +105,7 @@ namespace FlagBandits.Network
                 return;
             }
 
+            WatchForRunningMatch();
             if (Time.unscaledTime < nextRosterPollTime) return;
             nextRosterPollTime = Time.unscaledTime + RosterPollInterval;
             PollRoster();
@@ -119,6 +129,16 @@ namespace FlagBandits.Network
 
             bool offline = Application.internetReachability == NetworkReachability.NotReachable;
             OnConnectionLost?.Invoke(offline ? RoomFailure.NoInternet : RoomFailure.ConnectionLost);
+        }
+
+        // Whoever never saw the room waiting came too late for the start. The map can begin to load before the
+        // room state arrives, so a loading scene counts as well.
+        private void WatchForRunningMatch()
+        {
+            if (State != RoomConnectionState.InLobby || sawWaitingRoom || JoinedRunningMatch) return;
+            NetworkRoomState room = NetworkRoomState.Active;
+            if (room != null && !room.MatchStarted) sawWaitingRoom = true;
+            else if (room != null || runner.IsSceneManagerBusy) JoinedRunningMatch = true;
         }
 
         // Compares the active players with the last poll. Names replicate a moment after a player
@@ -145,10 +165,10 @@ namespace FlagBandits.Network
 
             foreach (var p in runner.ActivePlayers)
             {
-                if (p == runner.LocalPlayer || roster.ContainsKey(p) || !TryGetDisplayName(p, out string name)) continue;
+                if (p == runner.LocalPlayer || roster.ContainsKey(p) || !TryGetNewcomer(p, out string name, out Team team)) continue;
                 roster[p] = name;
                 // Players who were already in the room when we arrived are not news.
-                if (rosterPrimed) OnPlayerJoinedRoom?.Invoke(name);
+                if (rosterPrimed) OnPlayerJoinedRoom?.Invoke(name, team);
             }
 
             if (roster.Count >= CountRemotePlayers()) rosterPrimed = true;
@@ -164,17 +184,21 @@ namespace FlagBandits.Network
             return count;
         }
 
-        private static bool TryGetDisplayName(PlayerRef player, out string name)
+        // In the lobby a player counts as soon as they are on the list, in a match once they stand in the map.
+        private bool TryGetNewcomer(PlayerRef player, out string name, out Team team)
         {
             name = null;
-            var room = NetworkRoomState.Instance;
-            if (room != null && room.Object != null && room.Object.IsValid && room.Players.TryGet(player, out var info))
+            team = Team.None;
+            NetworkRoomState room = NetworkRoomState.Active;
+            if (NetworkPlayer.TryGetPlayer(player, out NetworkPlayer body))
+            {
+                name = body.PlayerName.ToString();
+                team = body.PlayerTeam;
+            }
+            else if (State == RoomConnectionState.InLobby && room != null && room.Players.TryGet(player, out var info))
             {
                 name = info.PlayerName.ToString();
-            }
-            else if (NetworkPlayer.TryGetPlayer(player, out var netPlayer))
-            {
-                name = netPlayer.PlayerName.ToString();
+                team = info.AssignedTeam;
             }
             return !string.IsNullOrEmpty(name);
         }
@@ -185,6 +209,8 @@ namespace FlagBandits.Network
             rosterPrimed = false;
             nextRosterPollTime = 0f;
             roomStateMissingSince = -1f;
+            sawWaitingRoom = false;
+            JoinedRunningMatch = false;
         }
 
         /// <summary>Repeats the last Quick Play, create or join request.</summary>
@@ -620,6 +646,7 @@ namespace FlagBandits.Network
 
         public void MarkInMatch()
         {
+            if (!sawWaitingRoom) JoinedRunningMatch = true;
             SetState(RoomConnectionState.InMatch, string.Empty);
         }
 

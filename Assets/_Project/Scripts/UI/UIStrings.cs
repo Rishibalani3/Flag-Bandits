@@ -154,5 +154,14 @@ namespace FlagBandits.UI
             if (loadingTips == null || loadingTips.Length == 0) return string.Empty;
             return loadingTips[Random.Range(0, loadingTips.Length)];
         }
+
+        // Track "join-match": joining a match that is already running
+        [Header("Joining a Running Match")]
+        public string joiningMatch = "Joining a running match...";
+        public string joinedRunningMatch = "You joined a running match";
+        public string joinedRoomFormat = "{0} joined";
+        public string joinedOwnTeamFormat = "{0} joined your team";
+        public string joinedEnemyTeamFormat = "{0} joined the enemy team";
+        public string nextMatchTitle = "NEXT MATCH";
     }
 }

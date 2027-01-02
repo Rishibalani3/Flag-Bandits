@@ -320,7 +320,8 @@ namespace FlagBandits.UI
             var room = NetworkRoomState.Instance;
             if (matchmakingCountdownText != null)
             {
-                if (room != null && room.Object != null && room.Object.IsValid && room.Mode == RoomMode.QuickPlay)
+                if (mgr.JoinedRunningMatch) matchmakingCountdownText.text = strings != null ? strings.joiningMatch : "Joining a running match...";
+                else if (room != null && room.Object != null && room.Object.IsValid && room.Mode == RoomMode.QuickPlay)
                 {
                     float rem = room.GetQuickPlayRemainingSeconds();
                     matchmakingCountdownText.text = $"Starting in {rem:0.0}s...";
