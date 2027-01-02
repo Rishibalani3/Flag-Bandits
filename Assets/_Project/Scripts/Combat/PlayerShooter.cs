@@ -28,7 +28,7 @@ namespace FlagBandits.Combat
         private WeaponVisuals weaponVisuals;
         private InputAction attackAction;
         private Camera mainCamera;
-        private float nextFireTime;
+        private ShotTimer shotTimer;
         private Material tracerMaterial;
         private Material flashMaterial;
 
@@ -150,7 +150,7 @@ namespace FlagBandits.Combat
                 if (touchFire) wantsToFire = true;
             }
 
-            if (wantsToFire && Time.time >= nextFireTime)
+            if (wantsToFire && shotTimer.TryShoot(Time.time, Time.deltaTime, weaponSettings.fireRate))
             {
                 Shoot();
             }
@@ -164,8 +164,6 @@ namespace FlagBandits.Combat
 
         private void Shoot()
         {
-            nextFireTime = Time.time + (1f / Mathf.Max(0.01f, weaponSettings.fireRate));
-
             if (mainCamera == null)
             {
                 mainCamera = Camera.main;
