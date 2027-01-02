@@ -18,7 +18,6 @@ namespace FlagBandits.Bots
         private const float StuckMoveThreshold = 0.6f;
         private const float LadderFacingTolerance = 35f; // degrees
         private const int LadderClimbLeg = 1;
-        private const float SidestepRoom = 2.5f; // m
 
         private NavMeshAgent agent;
         private BotSettings settings;
@@ -120,7 +119,7 @@ namespace FlagBandits.Bots
         /// <summary>True if there is walkable ground in this flat direction to step aside.</summary>
         public bool HasRoom(Vector3 direction)
         {
-            return IsActive && agent.isOnNavMesh && !agent.Raycast(agent.nextPosition + direction * SidestepRoom, out _);
+            return IsActive && agent.isOnNavMesh && !agent.Raycast(agent.nextPosition + direction * settings.dodgeRoom, out _);
         }
 
         /// <summary>

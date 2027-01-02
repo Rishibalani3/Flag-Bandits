@@ -395,7 +395,7 @@ namespace FlagBandits.Combat
                 {
                     CrosshairUI.TriggerHitMarker();
                     UISoundEffects.PlayHitMarker(true);
-                    HudEvents.NotifyDamageDealt(bestHit.point, weaponSettings.damage, true);
+                    HudEvents.NotifyDamageDealt(bestHit.point, weaponSettings.damage * NetworkBuggy.GetStabDamageShare(bestTarget as Component), true);
                     SpawnImpactSpark(bestHit.point, bestHit.normal);
                 }
             }

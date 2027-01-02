@@ -149,13 +149,15 @@ namespace FlagBandits.Bots
             if (hasRallied || !BotRoles.HasTeamwork(self.PlayerTeam, settings)) return false;
 
             // Long maps: wait just outside the own base. The normal distance could be past the middle, under mortar fire.
-            float rallyDistance = Mathf.Max(settings.rallyDistance, Vector3.Distance(ownBase, enemyFlag) - settings.rallyFromHome);
+            float fromHome = Vector3.Distance(ownBase, enemyFlag) - settings.rallyFromHome;
+            bool isLongMap = fromHome > settings.rallyDistance + settings.rallySlack;
+            float rallyDistance = isLongMap ? fromHome : settings.rallyDistance;
             if (!isRallying)
             {
                 float distance = Vector3.Distance(self.transform.position, enemyFlag);
                 if (distance > rallyDistance) return false;
                 // Already far ahead on a long map, for example after a buggy ride: don't stop in the open.
-                if (rallyDistance > settings.rallyDistance && distance < rallyDistance - settings.rallySlack)
+                if (isLongMap && distance < rallyDistance - settings.rallySlack)
                 {
                     hasRallied = true;
                     return false;

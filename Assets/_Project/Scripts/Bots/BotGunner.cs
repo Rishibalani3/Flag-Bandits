@@ -14,11 +14,9 @@ namespace FlagBandits.Bots
     [RequireComponent(typeof(NetworkShooter))]
     public class BotGunner : MonoBehaviour
     {
-        private const float OnTargetDegrees = 4f;
         private static readonly Vector3 AimOffset = new Vector3(0f, 0.3f, 0f); // from the body center
 
         private readonly System.Random rng = new System.Random();
-        private readonly RaycastHit[] hits = new RaycastHit[24];
         private NetworkPlayer self;
         private NetworkShooter shooter;
         private NetworkPlayer target;
@@ -50,7 +48,7 @@ namespace FlagBandits.Bots
             if (Time.time >= nextScanTime)
             {
                 nextScanTime = Time.time + settings.scanInterval;
-                Scan(ride, gun, settings);
+                Scan(gun, settings);
             }
             if (!IsEnemy(target)) target = null;
 
@@ -62,12 +60,12 @@ namespace FlagBandits.Bots
 
             trackedTime += deltaTime;
             bool isReady = trackedTime >= settings.reactionSeconds && Time.time >= nextShotTime && !gun.IsOverheated;
-            if (isReady && Vector3.Angle(aimDirection, wanted) <= OnTargetDegrees && CanSee(ride, gun, target, settings)) Fire(ride, gun, settings);
+            if (isReady && Vector3.Angle(aimDirection, wanted) <= settings.gunnerOnTargetDegrees && CanSee(gun, target, settings)) Fire(gun, settings);
         }
 
-        private void Scan(NetworkBuggy ride, MountedGun gun, BotSettings settings)
+        private void Scan(MountedGun gun, BotSettings settings)
         {
-            if (IsEnemy(target) && CanSee(ride, gun, target, settings))
+            if (IsEnemy(target) && CanSee(gun, target, settings))
             {
                 lastSeenTime = Time.time;
                 return;
@@ -79,7 +77,7 @@ namespace FlagBandits.Bots
             {
                 if (!IsEnemy(candidate)) continue;
                 float distance = Vector3.Distance(transform.position, candidate.transform.position);
-                if (distance >= bestDistance || !CanSee(ride, gun, candidate, settings)) continue;
+                if (distance >= bestDistance || !CanSee(gun, candidate, settings)) continue;
                 best = candidate;
                 bestDistance = distance;
             }
@@ -104,15 +102,15 @@ namespace FlagBandits.Bots
 
         private static Vector3 GetAimPoint(NetworkPlayer player) => player.transform.position + AimOffset;
 
-        private bool CanSee(NetworkBuggy ride, MountedGun gun, NetworkPlayer candidate, BotSettings settings)
+        private bool CanSee(MountedGun gun, NetworkPlayer candidate, BotSettings settings)
         {
             Vector3 toTarget = GetAimPoint(candidate) - gun.PivotPosition;
             if (toTarget.magnitude > settings.gunnerSightRange) return false;
-            return TryHit(ride, gun.PivotPosition, toTarget.normalized, settings.gunnerSightRange, gun.Settings.hitLayers, out RaycastHit hit)
+            return NetworkBuggy.RaycastPastRide(self, gun.PivotPosition, toTarget.normalized, out RaycastHit hit, settings.gunnerSightRange, gun.Settings.hitLayers)
                 && (hit.collider.GetComponentInParent<NetworkPlayer>() == candidate || NetworkBuggy.IsRideOf(candidate, hit.collider));
         }
 
-        private void Fire(NetworkBuggy ride, MountedGun gun, BotSettings settings)
+        private void Fire(MountedGun gun, BotSettings settings)
         {
             WeaponSettings weapon = gun.Settings;
             nextShotTime = Time.time + Random.Range(0.8f, 1.3f) / Mathf.Max(0.1f, weapon.fireRate * settings.fireRateFraction);
@@ -123,7 +121,7 @@ namespace FlagBandits.Bots
             Vector3 direction = PlayerShooter.ApplySpread(aimDirection, error, rng);
 
             Vector3 end = start + direction * weapon.maxRange;
-            if (TryHit(ride, start, direction, weapon.maxRange, weapon.hitLayers, out RaycastHit hit))
+            if (NetworkBuggy.RaycastPastRide(self, start, direction, out RaycastHit hit, weapon.maxRange, weapon.hitLayers))
             {
                 end = hit.point;
                 float damage = weapon.EvaluateDamage(hit.distance);
@@ -135,21 +133,6 @@ namespace FlagBandits.Bots
 
             shooter.OnLocalShot(start, end, WeaponType.VehicleMG, Random.Range(1, int.MaxValue));
             gun.AddShotHeat();
-        }
-
-        // The own buggy and its driver don't stop the gun's bullets, just like for human gunners.
-        private bool TryHit(NetworkBuggy ride, Vector3 start, Vector3 direction, float range, LayerMask layers, out RaycastHit nearest)
-        {
-            nearest = default;
-            float best = float.MaxValue;
-            int count = Physics.RaycastNonAlloc(start, direction, hits, range, layers, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-            {
-                if (hits[i].distance >= best || NetworkBuggy.IsRideOf(self, hits[i].collider)) continue;
-                best = hits[i].distance;
-                nearest = hits[i];
-            }
-            return best < float.MaxValue;
         }
     }
 }

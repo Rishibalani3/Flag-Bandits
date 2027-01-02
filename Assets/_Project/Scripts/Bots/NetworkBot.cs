@@ -25,6 +25,7 @@ namespace FlagBandits.Bots
     {
         // Move to spawn slightly before IsDead clears, so nobody sees the bot alive at its death spot.
         private const float RespawnTeleportLeadTime = 0.25f;
+        private const string LostLabel = "Got lost"; // kill feed
 
         [SerializeField] private BotSettings settings;
 
@@ -47,7 +48,7 @@ namespace FlagBandits.Bots
         private float nextThinkTime;
         private bool hasGoal;
         private BotGoal goal;
-        private bool warnedNoNavMesh;
+        private float lostTime;
 
         /// <summary>Attack or defend. Only up to date on the Master Client.</summary>
         public BotRole Role { get; private set; }
@@ -85,21 +86,6 @@ namespace FlagBandits.Bots
         {
             if (!HasStateAuthority) return;
 
-            bool isRiding = !health.IsDead && rider.TickRide();
-            if (isRiding)
-            {
-                motor.Deactivate();
-            }
-            else if (!motor.Activate(settings))
-            {
-                if (!warnedNoNavMesh)
-                {
-                    warnedNoNavMesh = true;
-                    Debug.LogWarning($"[NetworkBot] {name} has no NavMesh nearby at {transform.position}.");
-                }
-                return;
-            }
-
             var match = NetworkMatchManager.Instance;
             if (match != null && match.Object != null && match.Object.IsValid)
             {
@@ -128,11 +114,13 @@ namespace FlagBandits.Bots
             }
 
             bool isCarrying = NetworkFlag.IsPlayerCarryingAnyFlag(player);
-            if (isRiding && NetworkBuggy.TryGetRide(player, out NetworkBuggy ride, out _))
+            if (rider.TickRide())
             {
-                TickRiding(ride, isCarrying);
+                motor.Deactivate();
+                if (!health.IsDead && NetworkBuggy.TryGetRide(player, out NetworkBuggy ride, out _)) TickRiding(ride, isCarrying);
                 return;
             }
+            if (!TryStandOnNavMesh(isCarrying)) return;
 
             Think();
             combat.Tick(settings, Runner.DeltaTime, canFight: !motor.IsTraversingLink, isCarrying);
@@ -145,6 +133,25 @@ namespace FlagBandits.Bots
             Vector3? sidestep = null;
             if (!motor.IsTraversingLink && dodge.TryGetDirection(player, motor, settings, out Vector3 aside)) sidestep = aside;
             motor.Tick(Runner.DeltaTime, isCarrying, GetFaceDirection(), sidestep);
+        }
+
+        // A buggy can leave a bot where nobody can walk, for example on the train track. Then it starts over at its base.
+        private bool TryStandOnNavMesh(bool isCarrying)
+        {
+            if (motor.Activate(settings))
+            {
+                lostTime = 0f;
+                return true;
+            }
+
+            lostTime += Runner.DeltaTime;
+            if (lostTime < settings.lostSeconds) return false;
+            lostTime = 0f;
+            Debug.LogWarning($"[NetworkBot] {name} has no NavMesh nearby at {transform.position}, moved to its base.");
+            // Dying drops the flag here. Moving home with it would score.
+            if (isCarrying) health.ApplyHazardDamage(health.MaxHealth, transform.position, LostLabel, LostLabel);
+            else MoveToSpawn();
+            return false;
         }
 
         // The buggy moves the bot. It only shoots, and gets out when it has something to do on foot.

@@ -226,7 +226,7 @@ namespace FlagBandits.Bots
             Vector3 eye = transform.position + EyeOffset;
             Vector3 toTarget = candidate.transform.position + AimOffset - eye;
             if (toTarget.magnitude > range) return false;
-            return Physics.Raycast(eye, toTarget, out RaycastHit hit, range, weapon.hitLayers, QueryTriggerInteraction.Ignore)
+            return FlagBandits.Vehicles.NetworkBuggy.RaycastPastRide(self, eye, toTarget, out RaycastHit hit, range, weapon.hitLayers)
                 && (hit.collider.GetComponentInParent<NetworkPlayer>() == candidate || FlagBandits.Vehicles.NetworkBuggy.IsRideOf(candidate, hit.collider));
         }
 
@@ -252,7 +252,7 @@ namespace FlagBandits.Bots
             for (int i = 0; i < pellets; i++)
             {
                 Vector3 direction = PlayerShooter.ApplySpread(aimDirection, weapon.spreadAngleDegrees, pelletRng);
-                bool didHit = Physics.Raycast(eye, direction, out RaycastHit hit, weapon.maxRange, weapon.hitLayers, QueryTriggerInteraction.Ignore);
+                bool didHit = FlagBandits.Vehicles.NetworkBuggy.RaycastPastRide(self, eye, direction, out RaycastHit hit, weapon.maxRange, weapon.hitLayers);
                 if (pellets == 1) hitPoint = didHit ? hit.point : eye + direction * weapon.maxRange;
                 if (!didHit) continue;
 
