@@ -203,14 +203,12 @@ namespace FlagBandits.Editor
             GameObject prefab = PrefabUtility.LoadPrefabContents(prefabPath);
             try
             {
-                bool hasChanged = false;
                 foreach (System.Type component in components)
                 {
-                    if (prefab.GetComponent(component) != null) continue;
-                    prefab.AddComponent(component);
-                    hasChanged = true;
+                    if (prefab.GetComponent(component) == null) prefab.AddComponent(component);
                 }
-                if (hasChanged) PrefabUtility.SaveAsPrefabAsset(prefab, prefabPath);
+                // Always save: Unity adds components that another script requires while loading, but not to the file.
+                PrefabUtility.SaveAsPrefabAsset(prefab, prefabPath);
             }
             finally
             {
