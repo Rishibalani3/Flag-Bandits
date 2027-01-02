@@ -25,7 +25,7 @@ MonoBehaviour:
     carrierStop: 3
     maxFlagCoins: 15
     dailyCap: 400
-    minSeconds: 120
+    minSeconds: 110
     activityBlockSeconds: 10
     minActiveShare: 0.5
   questCoins: 30

@@ -27,8 +27,8 @@ namespace FlagBandits.Economy
         public int dailyCap = 400;
 
         [Header("When a match pays")]
-        [Tooltip("Seconds the player must have been in the round")]
-        public float minSeconds = 120f;
+        [Tooltip("Seconds the player must have been in the round. A 2-minute match counts as 119.97 s, so stay below that")]
+        public float minSeconds = 110f;
 
         [Tooltip("The round is split into blocks this long to notice idle players")]
         public float activityBlockSeconds = 10f;
