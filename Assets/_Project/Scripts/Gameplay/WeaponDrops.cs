@@ -7,7 +7,7 @@ using FlagBandits.Vehicles;
 namespace FlagBandits.Gameplay
 {
     /// <summary>
-    /// Puts the rifle or shotgun of a dead player on the ground, with the ammo that was left.
+    /// Puts the rifle and shotgun of a dead player on the ground, with the ammo that was left.
     /// Only the Master Client spawns them, because it owns all pickups.
     /// </summary>
     public static class WeaponDrops
@@ -37,26 +37,29 @@ namespace FlagBandits.Gameplay
             PickupSettings settings = pickupPrefab.GetComponent<NetworkPickup>().Settings;
             if (settings == null || !settings.dropWeaponOnDeath) return;
 
-            RemoveOldestAbove(settings.maxDroppedWeapons - 1);
             runner.SpawnAsync(pickupPrefab, ground, Quaternion.identity, null, (r, obj) =>
             {
                 obj.GetComponent<NetworkPickup>().InitializeDropped(r, kind, ground, ammo);
             });
         }
 
-        // Keeps the number of objects low on cheap phones.
-        private static void RemoveOldestAbove(int limit)
+        /// <summary>
+        /// True when enough newer guns lie around. Keeps the number of objects low on cheap phones. Every dropped gun
+        /// asks for itself, because a player can drop two at once and spawning takes a moment.
+        /// </summary>
+        public static bool IsTooMany(NetworkPickup drop, int limit)
         {
-            NetworkPickup oldest = null;
-            int count = 0;
+            if (!drop.IsAvailable) return false; // just taken, disappears by itself
+            int newer = 0;
             IReadOnlyList<NetworkPickup> pickups = NetworkPickup.ActivePickups;
             for (int i = 0; i < pickups.Count; i++)
             {
-                if (!pickups[i].IsDropped) continue;
-                count++;
-                if (oldest == null || pickups[i].GetRemainingTime() < oldest.GetRemainingTime()) oldest = pickups[i];
+                NetworkPickup other = pickups[i];
+                if (other == drop || !other.IsDropped || !other.IsAvailable) continue;
+                float difference = other.GetRemainingTime() - drop.GetRemainingTime();
+                if (difference > 0f || (difference == 0f && other.Object.Id.Raw > drop.Object.Id.Raw)) newer++;
             }
-            if (oldest != null && count > limit) oldest.Runner.Despawn(oldest.Object);
+            return newer >= limit;
         }
 
         private static bool TryFindGround(Vector3 position, out Vector3 ground)

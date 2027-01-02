@@ -8,16 +8,17 @@ using FlagBandits.Player;
 namespace FlagBandits.Combat
 {
     /// <summary>
-    /// Manages the local player's weapon slots:
-    /// Slot 0 (1): Basic Pistol (always owned, infinite ammo, forced while carrying flag)
-    /// Slot 1 (2): Special pickup gun (Rifle or Shotgun, limited ammo)
-    /// Slot 2 (3): Melee (always owned, infinite uses)
+    /// Manages the local player's weapon slots (desktop keys 1 to 4):
+    /// pistol and knife are always there and never run out, rifle and shotgun are pickups with their own ammo.
+    /// A gun without ammo counts as not owned.
     /// </summary>
     public class WeaponLoadout : MonoBehaviour
     {
         public const int SlotPistol = 0;
-        public const int SlotSpecial = 1;
-        public const int SlotMelee = 2;
+        public const int SlotRifle = 1;
+        public const int SlotShotgun = 2;
+        public const int SlotMelee = 3;
+        public const int SlotCount = 4;
 
         [Header("Default Weapon Assets")]
         [SerializeField] private WeaponSettings pistolSettings;
@@ -32,8 +33,7 @@ namespace FlagBandits.Combat
         [SerializeField] private bool showWeaponHud = true;
 
         private WeaponSettings mountedSettings;
-        private WeaponSettings specialSettings;
-        private int specialAmmo;
+        private readonly int[] ammo = new int[SlotCount]; // only used for rifle and shotgun
         private int grenadeCount;
         private float nextGrenadeTime;
         private int activeSlot = SlotPistol;
@@ -56,22 +56,12 @@ namespace FlagBandits.Combat
             get
             {
                 if (IsUsingMountedWeapon) return mountedSettings;
-                switch (activeSlot)
-                {
-                    case SlotSpecial:
-                        return specialSettings != null ? specialSettings : pistolSettings;
-                    case SlotMelee:
-                        return meleeSettings != null ? meleeSettings : pistolSettings;
-                    default:
-                        return pistolSettings;
-                }
+                WeaponSettings held = GetWeapon(activeSlot);
+                return held != null ? held : pistolSettings;
             }
         }
 
         public WeaponType CurrentWeaponType => CurrentWeapon != null ? CurrentWeapon.weaponType : WeaponType.Pistol;
-        public WeaponSettings SpecialWeapon => specialSettings;
-        public int SpecialAmmo => specialAmmo;
-        public int SpecialMaxAmmo => specialSettings != null ? specialSettings.maxAmmo : 0;
         public int GrenadeCount => grenadeCount;
         public int MaxGrenades => grenadeSettings != null ? grenadeSettings.maxGrenades : 4;
         /// <summary>The slot in hand, or -1 at a buggy's machine gun.</summary>
@@ -80,7 +70,38 @@ namespace FlagBandits.Combat
         public bool IsUsingMountedWeapon => mountedSettings != null && !isCarryingFlag;
         public bool IsCarryingFlag => isCarryingFlag;
         /// <summary>How fast the weapon in hand lets you walk and sprint. 1 = full speed.</summary>
-        public float MoveSpeedFactor => CurrentWeapon != null ? CurrentWeapon.moveSpeedFactor : 1f;
+        public float MoveSpeedFactor
+        {
+            get
+            {
+                WeaponSettings held = CurrentWeapon;
+                if (held == null) return 1f;
+                bool carriesBoth = IsBigGun(ActiveSlot) && Owns(GetOtherBigGun(activeSlot));
+                return carriesBoth ? held.moveSpeedFactor * held.twoGunsSpeedFactor : held.moveSpeedFactor;
+            }
+        }
+
+        public WeaponSettings GetWeapon(int slot)
+        {
+            switch (slot)
+            {
+                case SlotRifle: return rifleSettings;
+                case SlotShotgun: return shotgunSettings;
+                case SlotMelee: return meleeSettings;
+                default: return pistolSettings;
+            }
+        }
+
+        /// <summary>Shots left in the rifle or shotgun.</summary>
+        public int GetAmmo(int slot) => ammo[slot];
+
+        public bool Owns(int slot) => IsBigGun(slot) ? ammo[slot] > 0 : GetWeapon(slot) != null;
+
+        private static bool IsBigGun(int slot) => slot == SlotRifle || slot == SlotShotgun;
+
+        private static int GetOtherBigGun(int slot) => slot == SlotRifle ? SlotShotgun : SlotRifle;
+
+        private static int GetSlot(PickupType gun) => gun == PickupType.Shotgun ? SlotShotgun : SlotRifle;
 
         private void Awake()
         {
@@ -118,13 +139,13 @@ namespace FlagBandits.Combat
 #if UNITY_EDITOR
             if (enableDebugWeaponHotkeys && Keyboard.current != null)
             {
-                if (Keyboard.current.f6Key.wasPressedThisFrame && rifleSettings != null)
+                if (Keyboard.current.f6Key.wasPressedThisFrame)
                 {
-                    GrantWeapon(rifleSettings);
+                    GrantGun(SlotRifle);
                 }
-                else if (Keyboard.current.f7Key.wasPressedThisFrame && shotgunSettings != null)
+                else if (Keyboard.current.f7Key.wasPressedThisFrame)
                 {
-                    GrantWeapon(shotgunSettings);
+                    GrantGun(SlotShotgun);
                 }
                 else if (Keyboard.current.f8Key.wasPressedThisFrame)
                 {
@@ -158,131 +179,90 @@ namespace FlagBandits.Combat
             SyncEquippedWeapon();
         }
 
-        public bool CanEquipWeapon(WeaponSettings candidate)
+        /// <summary>Adds a rifle or shotgun. droppedAmmo = what is left in a dropped gun, or 0 for a fresh one.</summary>
+        private bool GrantGun(int slot, int droppedAmmo = 0)
         {
-            if (candidate == null) return false;
-            if (candidate.weaponType == WeaponType.Pistol || candidate.weaponType == WeaponType.Melee)
+            WeaponSettings gun = GetWeapon(slot);
+            if (!HasRoomFor(slot)) return false;
+
+            bool isNew = !Owns(slot);
+            ammo[slot] = Mathf.Min(gun.maxAmmo, ammo[slot] + (droppedAmmo > 0 ? droppedAmmo : gun.startingAmmo));
+            if (isNew && !isCarryingFlag)
             {
-                return false;
-            }
-
-            // Don't consume a pickup if player already holds this exact weapon at max ammo.
-            if (specialSettings == candidate && specialAmmo >= candidate.maxAmmo && candidate.maxAmmo > 0)
-            {
-                return false;
-            }
-
-            return true;
-        }
-
-        /// <summary>Adds a gun. ammo = what is left in a dropped gun, or 0 for a fresh one.</summary>
-        public bool GrantWeapon(WeaponSettings newWeapon, int ammo = 0)
-        {
-            if (!CanEquipWeapon(newWeapon)) return false;
-
-            int grantAmount = ammo > 0 ? ammo : newWeapon.startingAmmo > 0 ? newWeapon.startingAmmo : newWeapon.maxAmmo;
-            if (specialSettings == newWeapon)
-            {
-                int cap = newWeapon.maxAmmo > 0 ? newWeapon.maxAmmo : int.MaxValue;
-                specialAmmo = Mathf.Min(cap, specialAmmo + grantAmount);
-            }
-            else
-            {
-                specialSettings = newWeapon;
-                int cap = newWeapon.maxAmmo > 0 ? newWeapon.maxAmmo : int.MaxValue;
-                specialAmmo = Mathf.Min(cap, grantAmount);
-            }
-
-            if (!isCarryingFlag)
-            {
-                activeSlot = SlotSpecial;
-                SyncEquippedWeapon();
-            }
-
-            return true;
-        }
-
-        public bool SelectSlot(int slotIndex)
-        {
-            if (slotIndex < SlotPistol || slotIndex > SlotMelee || IsUsingMountedWeapon) return false;
-
-            if (isCarryingFlag && slotIndex != SlotPistol)
-            {
-                flagLockWarningTimer = 1.25f;
-                FlagBandits.UI.HudEvents.ShowToast("CARRYING FLAG: PISTOL ONLY");
-                if (activeSlot != SlotPistol)
-                {
-                    activeSlot = SlotPistol;
-                    SyncEquippedWeapon();
-                }
-                return false;
-            }
-
-            if (slotIndex == SlotSpecial && (specialSettings == null || specialAmmo <= 0))
-            {
-                return false;
-            }
-
-            if (slotIndex == SlotMelee && meleeSettings == null)
-            {
-                return false;
-            }
-
-            if (activeSlot != slotIndex)
-            {
-                activeSlot = slotIndex;
+                activeSlot = slot;
                 SyncEquippedWeapon();
             }
             return true;
         }
 
+        private bool HasRoomFor(int slot)
+        {
+            WeaponSettings gun = GetWeapon(slot);
+            return gun != null && ammo[slot] < gun.maxAmmo;
+        }
+
+        public bool SelectSlot(int slot)
+        {
+            if (slot < 0 || slot >= SlotCount || IsUsingMountedWeapon) return false;
+
+            if (isCarryingFlag && slot != SlotPistol)
+            {
+                WarnLockedByFlag();
+                return false;
+            }
+            if (!Owns(slot)) return false;
+
+            if (activeSlot != slot)
+            {
+                activeSlot = slot;
+                SyncEquippedWeapon();
+            }
+            return true;
+        }
+
+        /// <summary>Goes to the next weapon the player has: pistol, rifle, shotgun, knife.</summary>
         public void CycleWeapon(int direction)
         {
             if (isCarryingFlag)
             {
-                flagLockWarningTimer = 1.25f;
-                FlagBandits.UI.HudEvents.ShowToast("CARRYING FLAG: PISTOL ONLY");
+                WarnLockedByFlag();
                 return;
             }
 
-            int step = direction >= 0 ? 1 : -1;
-            int candidate = activeSlot;
-            for (int i = 0; i < 3; i++)
+            int step = direction >= 0 ? 1 : SlotCount - 1;
+            for (int i = 1; i < SlotCount; i++)
             {
-                candidate = (candidate + step + 3) % 3;
-                if (SelectSlot(candidate)) return;
+                if (SelectSlot((activeSlot + i * step) % SlotCount)) return;
             }
+        }
+
+        private void WarnLockedByFlag()
+        {
+            flagLockWarningTimer = 1.25f;
+            FlagBandits.UI.HudEvents.ShowToast("CARRYING FLAG: PISTOL ONLY");
         }
 
         public bool HasAmmoForCurrentWeapon()
         {
-            WeaponSettings weapon = CurrentWeapon;
-            if (weapon == null) return false;
-            if (weapon.infiniteAmmo || ActiveSlot != SlotSpecial) return true;
-            return specialAmmo > 0;
+            return !IsBigGun(ActiveSlot) || ammo[activeSlot] > 0;
         }
 
+        /// <summary>An empty gun makes way for the other big gun, or for the pistol.</summary>
         public void ConsumeAmmoAfterShot()
         {
-            WeaponSettings weapon = CurrentWeapon;
-            if (weapon == null || weapon.infiniteAmmo || ActiveSlot != SlotSpecial)
-            {
-                return;
-            }
+            if (!IsBigGun(ActiveSlot)) return;
 
-            specialAmmo = Mathf.Max(0, specialAmmo - 1);
-            if (specialAmmo <= 0)
-            {
-                specialSettings = null;
-                activeSlot = SlotPistol;
-                SyncEquippedWeapon();
-            }
+            ammo[activeSlot] = Mathf.Max(0, ammo[activeSlot] - 1);
+            if (ammo[activeSlot] > 0) return;
+
+            int other = GetOtherBigGun(activeSlot);
+            activeSlot = Owns(other) ? other : SlotPistol;
+            SyncEquippedWeapon();
         }
 
         public void ResetLoadout()
         {
-            specialSettings = null;
-            specialAmmo = 0;
+            System.Array.Clear(ammo, 0, ammo.Length);
             grenadeCount = grenadeSettings != null ? grenadeSettings.startingGrenades : 0;
             activeSlot = SlotPistol;
             flagLockWarningTimer = 0f;
@@ -294,28 +274,16 @@ namespace FlagBandits.Combat
             return grenadeCount < MaxGrenades;
         }
 
-        /// <summary>True when picking this gun up would replace a different one that still has ammo.</summary>
-        public bool HoldsOtherWeapon(PickupType type)
-        {
-            return TryGetDroppable(out PickupType held, out _) && held != type;
-        }
-
-        /// <summary>The rifle or shotgun this player would leave behind now, and its ammo.</summary>
-        public bool TryGetDroppable(out PickupType type, out int ammo)
-        {
-            type = specialSettings == shotgunSettings ? PickupType.Shotgun : PickupType.Rifle;
-            ammo = specialAmmo;
-            return specialSettings != null && specialAmmo > 0;
-        }
+        /// <summary>Ammo in the rifle or shotgun this player would leave behind now. 0 = does not have it.</summary>
+        public int GetDropAmmo(PickupType gun) => ammo[GetSlot(gun)];
 
         public bool CanAcceptPickup(PickupType type)
         {
             switch (type)
             {
                 case PickupType.Rifle:
-                    return CanEquipWeapon(rifleSettings);
                 case PickupType.Shotgun:
-                    return CanEquipWeapon(shotgunSettings);
+                    return HasRoomFor(GetSlot(type));
                 case PickupType.Grenades:
                     return CanAddGrenades();
                 default:
@@ -328,13 +296,11 @@ namespace FlagBandits.Combat
             switch (type)
             {
                 case PickupType.Rifle:
-                    if (!GrantWeapon(rifleSettings, droppedAmmo)) return false;
-                    ShowPickupToast($"+ ASSAULT RIFLE ({specialAmmo}/{specialSettings.maxAmmo})");
-                    return true;
-
                 case PickupType.Shotgun:
-                    if (!GrantWeapon(shotgunSettings, droppedAmmo)) return false;
-                    ShowPickupToast($"+ COMBAT SHOTGUN ({specialAmmo}/{specialSettings.maxAmmo})");
+                    int slot = GetSlot(type);
+                    if (!GrantGun(slot, droppedAmmo)) return false;
+                    string gunName = type == PickupType.Rifle ? "ASSAULT RIFLE" : "COMBAT SHOTGUN";
+                    ShowPickupToast($"+ {gunName} ({ammo[slot]}/{GetWeapon(slot).maxAmmo})");
                     return true;
 
                 case PickupType.Grenades:
@@ -524,9 +490,13 @@ namespace FlagBandits.Combat
                 }
                 else if (Keyboard.current.digit2Key.wasPressedThisFrame)
                 {
-                    SelectSlot(SlotSpecial);
+                    SelectSlot(SlotRifle);
                 }
                 else if (Keyboard.current.digit3Key.wasPressedThisFrame)
+                {
+                    SelectSlot(SlotShotgun);
+                }
+                else if (Keyboard.current.digit4Key.wasPressedThisFrame)
                 {
                     SelectSlot(SlotMelee);
                 }
@@ -602,13 +572,13 @@ namespace FlagBandits.Combat
             float x = Screen.width - slotW - 18f;
             float bottomY = Screen.height - 20f;
 
-            string specialLabel = specialSettings != null
-                ? $"[2] {ShortName(specialSettings)}  {specialAmmo}/{specialSettings.maxAmmo}"
-                : "[2] ---";
-
-            DrawSlotRow(new Rect(x, bottomY - (slotH * 4 + gap * 3), slotW, slotH), "[1] Pistol  INF", activeSlot == SlotPistol, true);
-            DrawSlotRow(new Rect(x, bottomY - (slotH * 3 + gap * 2), slotW, slotH), specialLabel, activeSlot == SlotSpecial, specialSettings != null && specialAmmo > 0 && !isCarryingFlag);
-            DrawSlotRow(new Rect(x, bottomY - (slotH * 2 + gap), slotW, slotH), "[3] Melee  INF", activeSlot == SlotMelee, !isCarryingFlag);
+            float topY = bottomY - (slotH * (SlotCount + 1) + gap * SlotCount);
+            for (int slot = 0; slot < SlotCount; slot++)
+            {
+                string shots = IsBigGun(slot) ? $"{ammo[slot]}/{GetWeapon(slot).maxAmmo}" : "INF";
+                var row = new Rect(x, topY + slot * (slotH + gap), slotW, slotH);
+                DrawSlotRow(row, $"[{slot + 1}] {GetWeapon(slot).weaponType}  {shots}", activeSlot == slot, Owns(slot) && (!isCarryingFlag || slot == SlotPistol));
+            }
             DrawSlotRow(new Rect(x, bottomY - slotH, slotW, slotH), $"[G] Grenades  {grenadeCount}/{MaxGrenades}", false, grenadeCount > 0 && !isCarryingFlag);
 
             if (flagLockWarningTimer > 0f)
@@ -620,7 +590,7 @@ namespace FlagBandits.Combat
                     fontStyle = FontStyle.Bold,
                     fontSize = 13
                 };
-                GUI.Label(new Rect(x - 100f, bottomY - (slotH * 4 + gap * 3) - 26f, slotW + 100f, 22f), "CARRYING FLAG: PISTOL ONLY", warnStyle);
+                GUI.Label(new Rect(x - 100f, topY - 26f, slotW + 100f, 22f), "CARRYING FLAG: PISTOL ONLY", warnStyle);
             }
 
             if (pickupToastTimer > 0f && !string.IsNullOrEmpty(pickupToastText))
@@ -632,7 +602,7 @@ namespace FlagBandits.Combat
                     fontStyle = FontStyle.Bold,
                     fontSize = 14
                 };
-                GUI.Label(new Rect(x - 140f, bottomY - (slotH * 4 + gap * 3) - 48f, slotW + 140f, 24f), pickupToastText, toastStyle);
+                GUI.Label(new Rect(x - 140f, topY - 48f, slotW + 140f, 24f), pickupToastText, toastStyle);
             }
 
             GUI.color = Color.white;
@@ -654,18 +624,6 @@ namespace FlagBandits.Combat
                 padding = new RectOffset(10, 8, 0, 0)
             };
             GUI.Label(rect, text, style);
-        }
-
-        private static string ShortName(WeaponSettings w)
-        {
-            if (w == null) return "---";
-            switch (w.weaponType)
-            {
-                case WeaponType.Rifle: return "Rifle";
-                case WeaponType.Shotgun: return "Shotgun";
-                case WeaponType.Melee: return "Melee";
-                default: return w.weaponName;
-            }
         }
     }
 }

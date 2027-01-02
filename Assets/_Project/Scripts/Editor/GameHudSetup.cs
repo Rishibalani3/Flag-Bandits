@@ -408,17 +408,19 @@ namespace FlagBandits.Editor
             badgeRt.anchoredPosition = new Vector2(0f, 6f);
             badgeRt.localScale = Vector3.one * 0.65f;
 
-            // Lower Row: 4 Stylized Arcade Weapon Dock Cards
-            var dockRt = UISetup.CreateRect("WeaponDock", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(600f, 128f));
+            // Lower Row: 5 Stylized Arcade Weapon Dock Cards
+            var dockRt = UISetup.CreateRect("WeaponDock", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(736f, 128f));
             var hlg = dockRt.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.spacing = 14f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false; // keeps the cards together when some are hidden
 
             var pistolCard = BuildWeaponSlotCard("Slot_Pistol", dockRt, theme, "1", theme.pistolSprite, "INF");
-            var specialCard = BuildWeaponSlotCard("Slot_Special", dockRt, theme, "2", theme.rifleSprite, "EMPTY");
-            var meleeCard = BuildWeaponSlotCard("Slot_Melee", dockRt, theme, "3", theme.meleeSprite, "MELEE");
+            var rifleCard = BuildWeaponSlotCard("Slot_Rifle", dockRt, theme, "2", theme.rifleSprite, "EMPTY");
+            var shotgunCard = BuildWeaponSlotCard("Slot_Shotgun", dockRt, theme, "3", theme.shotgunSprite, "EMPTY");
+            var meleeCard = BuildWeaponSlotCard("Slot_Melee", dockRt, theme, "4", theme.meleeSprite, "MELEE");
             var grenadeCard = BuildWeaponSlotCard("Slot_Grenade", dockRt, theme, "G", theme.grenadeSprite, "0/4");
 
             UISetup.WireFields(bar,
@@ -426,7 +428,7 @@ namespace FlagBandits.Editor
                 ("teamBadge", badge), ("healthShakeContainer", shakeRt),
                 ("heartBadgeTransform", heartRt), ("heartBadgeCircle", heartCircle),
                 ("healthFillImage", hpFill), ("damageTrailFillImage", trailFill), ("healthText", hpTxt),
-                ("pistolCard", pistolCard), ("specialCard", specialCard),
+                ("pistolCard", pistolCard), ("rifleCard", rifleCard), ("shotgunCard", shotgunCard),
                 ("meleeCard", meleeCard), ("grenadeCard", grenadeCard));
 
             return bar;
