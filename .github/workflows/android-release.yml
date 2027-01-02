@@ -87,6 +87,35 @@ jobs:
           echo "VersionCode:  ${VERSION_CODE}"
           echo "Output APK:   FlagBandits-${TAG_NAME}.apk"
 
+      # Android only installs an APK over an older one when both are signed with the same key. Without this secret
+      # Unity makes a new test key in every run. This is a debug key for test APKs, never the Play Store key.
+      - name: Check the fixed test key
+        id: signing
+        shell: bash
+        env:
+          ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_DEBUG_KEYSTORE_B64" ]]; then
+            echo "::warning::No ANDROID_DEBUG_KEYSTORE_B64 secret: this APK gets a new test key, so it cannot be installed over an older one."
+            exit 0
+          fi
+          # The next step deletes the Android SDK. Keep the small tool that reads the key of a finished APK.
+          cp "$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner.jar | sort -V | tail -n1)" "$RUNNER_TEMP/apksigner.jar"
+
+          KEY_FILE="$RUNNER_TEMP/debug-key-check.keystore"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          # Every debug keystore has the same public password (android) and key name (androiddebugkey).
+          if ! printf '%s' "$ANDROID_DEBUG_KEYSTORE_B64" | tr -d '\r\n' | base64 -d > "$KEY_FILE" \
+            || ! KEY_INFO="$(keytool -list -v -keystore "$KEY_FILE" -storepass android -alias androiddebugkey 2>/dev/null)"; then
+            echo "::error::ANDROID_DEBUG_KEYSTORE_B64 is not a base64 text of an Android debug keystore. See docs/design/GITHUB_BUILD_GUIDE.md"
+            exit 1
+          fi
+          FINGERPRINT="$(sed -n 's/^.*SHA256: //p' <<< "$KEY_INFO" | head -n1 | tr -d ':\r' | tr '[:upper:]' '[:lower:]')"
+          echo "keystore_name=debug.keystore" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=${FINGERPRINT}" >> "$GITHUB_OUTPUT"
+          echo "Test key fingerprint (public, it is in every APK): ${FINGERPRINT}"
+
       - name: Free disk space on runner
         shell: bash
         run: |
@@ -153,6 +182,12 @@ jobs:
           versioning: Custom
           version: ${{ steps.meta.outputs.version }}
           androidVersionCode: ${{ steps.meta.outputs.version_code }}
+          # All empty without the secret. Then Unity signs with its own test key, as before.
+          androidKeystoreName: ${{ steps.signing.outputs.keystore_name }}
+          androidKeystoreBase64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+          androidKeystorePass: ${{ steps.signing.outputs.keystore_name && 'android' || '' }}
+          androidKeyaliasName: ${{ steps.signing.outputs.keystore_name && 'androiddebugkey' || '' }}
+          androidKeyaliasPass: ${{ steps.signing.outputs.keystore_name && 'android' || '' }}
 
       - name: Clean up temporary secret files
         if: always()
@@ -160,9 +195,12 @@ jobs:
         run: |
           rm -rf Assets/Editor/CI
           rm -f Assets/Photon/Fusion/Resources/PhotonAppSettings.asset Assets/Photon/Fusion/Resources/PhotonAppSettings.asset.meta
+          rm -f debug.keystore
 
       - name: Verify and package APK
         shell: bash
+        env:
+          EXPECTED_KEY: ${{ steps.signing.outputs.fingerprint }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -181,6 +219,15 @@ jobs:
               exit 1
             fi
           done
+
+          if [[ -n "$EXPECTED_KEY" ]]; then
+            APK_KEY="$(java -jar "$RUNNER_TEMP/apksigner.jar" verify --print-certs "$BUILT_APK" | tr -d '\r' | sed -n 's/^.*certificate SHA-256 digest: //p' | head -n1)"
+            if [[ "$APK_KEY" != "$EXPECTED_KEY" ]]; then
+              echo "::error::The APK is signed with key ${APK_KEY}, not with the fixed test key ${EXPECTED_KEY}."
+              exit 1
+            fi
+            echo "Signed with the fixed test key."
+          fi
 
           OUT_APK="dist/${{ steps.meta.outputs.apk_name }}"
           cp "$BUILT_APK" "$OUT_APK"
