@@ -425,7 +425,7 @@ namespace FlagBandits.Network
         public void CopyRoomCodeToClipboard()
         {
             if (string.IsNullOrEmpty(ActiveRoomCode)) return;
-            GUIUtility.systemCopyBuffer = ActiveRoomCode;
+            FlagBandits.UI.SystemClipboard.Copy(ActiveRoomCode);
             StatusMessage = "Code copied!";
             OnStateChanged?.Invoke();
         }

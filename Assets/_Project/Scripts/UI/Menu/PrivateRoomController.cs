@@ -427,7 +427,7 @@ namespace FlagBandits.UI
             var mgr = RoomManager.Instance;
             if (mgr == null || string.IsNullOrEmpty(mgr.ActiveRoomCode)) return;
             string shareMsg = $"Join my Flag Bandits room! Code: {mgr.ActiveRoomCode}";
-            GUIUtility.systemCopyBuffer = shareMsg;
+            SystemClipboard.Copy(shareMsg);
             AppDialogs.ShowToast("Share message copied");
         }
 

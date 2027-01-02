@@ -150,7 +150,8 @@ namespace FlagBandits.UI
         private static void ApplySystemSettings()
         {
             AudioListener.volume = MasterVolume;
-            Application.targetFrameRate = TargetFps;
+            // In a browser -1 means "at the browser's own pace", which is smoother than a timer set to 60.
+            Application.targetFrameRate = Application.platform == RuntimePlatform.WebGLPlayer && TargetFps >= 60 ? -1 : TargetFps;
 
             int maxQuality = Mathf.Max(0, QualitySettings.names.Length - 1);
             if (maxQuality >= 0)
