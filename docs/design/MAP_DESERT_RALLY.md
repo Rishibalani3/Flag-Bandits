@@ -539,17 +539,17 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 - UI: speed/HP/gadget widget and mobile driving controls. **These need a UI_DESIGN.md addition first.**
 
 ### Acceptance checklist
-- [ ] 0 console errors with 2 MPPM players and 4 buggies (6 in 8v8).
+- [x] 0 console errors with 2 players and 4 buggies (6 in 8v8). (Editor + a Windows test player over the real server, and 8v8 with bots.)
 - [x] Boosted buggies clear the gap 10 out of 10 times, with and without the flag. Unboosted ones never do. (Real pads: 10 of 10 each. Unboosted: one run each at 18 and 13.5 m/s in step 3, one more at 18 in step 4.)
 - [x] Buggies can't enter the ribcage, climb the Skull, or touch a pedestal. (Rammed at up to 18 m/s, 7 places.)
 - [x] Both clients see the train at the same crossing within 1 m. (0.39 m at most, two connections on one PC with about 84 ms ping. Not tested between two phones.)
 - [x] The niche is safe during a train pass. The rest of the tunnel isn't.
 - [x] Sprinting out of WORM_3 lands a player on the Skull. (Landed 2.1 m past its edge. Feet reach 10.8 m, a buggy 6.2 m.)
-- [ ] Flag drops on: train, magnet drop kill, mine, MG kill, driver disconnecting.
+- [ ] Flag drops on: train ✅, mine ✅, driver disconnecting ✅, driver shot ✅. Open: magnet drop kill (step 8), MG kill (same code as the mine, not tried).
 - [x] The driver closing the game leaves a usable buggy. (Two connections on one PC.)
-- [ ] 10 train passes with 6 bots: no bot dies on a crossing.
+- [x] 10 train passes with 6 bots: no bot dies on a crossing. (Done with 15 bots in 8v8.)
 - [ ] Nobody can get stuck (behind scrap heaps, under the kicker, in the track cut).
-- [x] Under 150 draw calls on the busiest view. (2027-01-02, editor, Mobile quality, same views: 2 players 204 to 236 before, 62 to 84 after. 8v8 with 6 buggies: 77 to 121, about 200 FPS on the PC. Not measured on a phone.)
+- [x] Under 150 draw calls on the busiest view. (2027-01-02, editor, Mobile quality, same views: 2 players 204 to 236 before, 62 to 84 after. 8v8 with 6 buggies: 77 to 121, and with worm and gadgets 80 to 130. Not measured on a phone.)
 
 ## 15. Performance (low-end Android)
 
