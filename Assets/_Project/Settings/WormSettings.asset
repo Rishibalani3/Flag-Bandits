@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c65ce7214f342d4439fa9428d90af434, type: 3}
+  m_Name: WormSettings
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Gameplay.WormSettings
+  firstBreach: 15
+  interval: 12
+  warningSeconds: 2.5
+  radius: 4
+  activeSeconds: 0.3
+  maxTriggerHeight: 0.5
+  playerDamage: 56
+  vehicleDamage: 100
+  playerLaunchSpeed: 21
+  vehicleLaunchSpeed: 16
+  killerName: Worm
+  killLabel: Breach
+  shakeSeconds: 0.8
+  shakeDistance: 16
+  shakeStrength: 0.1
+  bodySeconds: 1.2
+  rumbleVolume: 0.7

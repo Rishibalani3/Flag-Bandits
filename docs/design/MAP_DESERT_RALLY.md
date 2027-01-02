@@ -523,7 +523,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | 3 ✅ | Buggy: drive, seats, ownership, HP, flag drop (built 2026-12-31) | STRONG |
 | 4 ✅ | Boost pads, highway jump, mounted MG, roadkill (built 2027-01-01) | STRONG |
 | 5 ✅ | Mortar asset, bots stage B, crew hits, health bars, menu entry (built 2027-01-02) | STRONG |
-| 6 | Worm | FAST |
+| 6 ✅ | Worm (built 2027-01-02) | FAST |
 | 7 | Rockets, mines, oil | FAST |
 | 8 | Magnet | STRONG |
 
@@ -540,7 +540,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 - [x] Buggies can't enter the ribcage, climb the Skull, or touch a pedestal. (Rammed at up to 18 m/s, 7 places.)
 - [x] Both clients see the train at the same crossing within 1 m. (0.39 m at most, two connections on one PC with about 84 ms ping. Not tested between two phones.)
 - [x] The niche is safe during a train pass. The rest of the tunnel isn't.
-- [ ] Sprinting out of WORM_3 lands a player on the Skull.
+- [x] Sprinting out of WORM_3 lands a player on the Skull. (Landed 2.1 m past its edge. Feet reach 10.8 m, a buggy 6.2 m.)
 - [ ] Flag drops on: train, magnet drop kill, mine, MG kill, driver disconnecting.
 - [x] The driver closing the game leaves a usable buggy. (Two connections on one PC.)
 - [ ] 10 train passes with 6 bots: no bot dies on a crossing.
@@ -597,7 +597,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | Spawn shed roof at 3 m, doorways 2 × 2.4 m | Roof at 4.5 m, doorways 3.5 × 4.5 m (Rishi, after the first playtest). The camera was squeezed against the low roof and the door tops | 5 |
 | Mortar copy | `MortarSettings` now has `directHitHealthLeft` 1. The Desert Rally copy keeps it: a direct hit leaves a full-health player on 1 HP | 7.2 |
 
-**Not built yet, each comes with its own step:** worm (6), gadget pads (7), magnet (8).
+**Not built yet, each comes with its own step:** gadget pads (7), magnet (8).
 
 **Still open, not needed for step 1:**
 - Bots can't reach a flag dropped in the middle of the track (about x −1.7..1.7), because they only cross on links (worked out from the NavMesh, not tested). It returns by itself after 10 s. Now more likely, because the train kills carriers there. Rishi to decide after playing.

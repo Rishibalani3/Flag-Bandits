@@ -17,8 +17,8 @@ using FlagBandits.Vehicles;
 namespace FlagBandits.Editor
 {
     /// <summary>
-    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 5:
-    /// greybox, bases, foot pickups, NavMesh, bot links, the train, buggy bays, boost pads and the mortar.
+    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 6:
+    /// greybox, bases, foot pickups, NavMesh, bot links, the train, buggy bays, boost pads, the mortar and the worm.
     /// Re-runnable: replaces the Map_DesertRally root and saves the scene and its baked NavMesh.
     /// </summary>
     public static class DesertRallyBlockoutBuilder
@@ -34,6 +34,7 @@ namespace FlagBandits.Editor
         private const string RoomSettingsPath = "Assets/_Project/Settings/RoomSettings.asset";
         private const string TrainSettingsPath = "Assets/_Project/Settings/TrainSettings.asset";
         private const string MortarSettingsPath = "Assets/_Project/Settings/MortarSettings.asset";
+        private const string WormSettingsPath = "Assets/_Project/Settings/WormSettings.asset";
         private const string MapMortarSettingsPath = "Assets/_Project/Settings/MortarSettings_DesertRally.asset";
         private const string LadderName = "Ladder";
         private const int WalkableArea = 0;
@@ -256,6 +257,12 @@ namespace FlagBandits.Editor
         private const float SignalHeight = 2.6f;
         private static readonly float[] SignalZ = { 30f, 22.6f, 15.1f, -12.4f, -32.4f };
 
+        // Section 8.2: Blue positions of the worm's holes, in the order it visits them.
+        private static readonly Vector3[] WormHoles = { new Vector3(-44f, 0f, -34f), new Vector3(-22f, 0f, -38f), new Vector3(-18f, 0f, 0f) };
+        private const float HoleMarkHeight = 0.02f;
+        private const int WormSegments = 5;
+        private const int BurstPieces = 60;
+
         // Section 5: Blue positions. The spawn order is the spec's index order.
         private static readonly Vector3 BasePosition = new Vector3(-76f, 0f, 0f);
         private const float PedestalTopY = 1f;
@@ -334,6 +341,8 @@ namespace FlagBandits.Editor
             TrainSettings trainSettings = LoadTrainSettings();
             CreateTrain(trainSettings, groups[GroupId.Hazards], materials);
             foreach (float z in SignalZ) CreateSignal(z, groups[GroupId.Hazards], materials);
+
+            CreateWorm(LoadWormSettings(), groups[GroupId.Hazards], materials);
 
             CreateTrackVolume(groups[GroupId.NavLinks]);
             surface.BuildNavMesh();
@@ -745,6 +754,113 @@ namespace FlagBandits.Editor
             Renderer lampRenderer = CreateMeshObject("Lamps", lamps, signal.transform, PaletteMesh.LoadMaterial());
             AudioSource bell = CreateSound("Bell", signal.transform, Vector3.up * SignalHeight, true, 6f, 45f);
             signal.AddComponent<TrainSignal>().Configure(new[] { lampRenderer }, bell);
+        }
+
+        private static WormSettings LoadWormSettings()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<WormSettings>(WormSettingsPath);
+            if (settings != null) return settings;
+            settings = ScriptableObject.CreateInstance<WormSettings>();
+            AssetDatabase.CreateAsset(settings, WormSettingsPath);
+            return settings;
+        }
+
+        private static void CreateWorm(WormSettings settings, Transform parent, Dictionary<MatId, Material> materials)
+        {
+            var worm = new GameObject("Worm");
+            worm.transform.SetParent(parent, false);
+            Material palette = PaletteMesh.LoadMaterial();
+
+            var bulgeMesh = new PaletteMesh();
+            bulgeMesh.Add(Resources.GetBuiltinResource<Mesh>("Sphere.fbx"), Matrix4x4.Scale(new Vector3(5f, 1.8f, 5f)), materials[MatId.Sand]);
+
+            // Thinner towards the top, with an open ring of teeth. The origin is the lower end.
+            var bodyMesh = new PaletteMesh();
+            for (int i = 0; i < WormSegments; i++)
+            {
+                float width = Mathf.Lerp(3.4f, 2.2f, i / (float)(WormSegments - 1));
+                bodyMesh.AddCylinder(new Vector3(0f, 0.7f + i * 1.3f, 0f), Quaternion.identity, new Vector3(width, 0.6f, width), materials[i % 2 == 0 ? MatId.Cover : MatId.Wood]);
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 side = Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward;
+                bodyMesh.AddBox(new Vector3(0f, 6.9f, 0f) + side * 0.9f, new Vector3(0.25f, 0.9f, 0.25f), materials[MatId.Roof]);
+            }
+
+            var sides = new MapWorm.Side[2];
+            for (int i = 0; i < sides.Length; i++)
+            {
+                bool east = i == 1;
+                string suffix = east ? "_E" : "_W";
+                var holes = new Transform[WormHoles.Length];
+                for (int h = 0; h < holes.Length; h++) holes[h] = CreateWormHole($"WORM_{h + 1}{suffix}", Mirror(WormHoles[h], east), settings.radius, worm.transform, materials);
+
+                Renderer bulge = CreateMeshObject("WormBulge", bulgeMesh, worm.transform, palette);
+                Renderer body = CreateMeshObject("WormBody", bodyMesh, worm.transform, palette);
+                bulge.name += suffix;
+                body.name += suffix;
+                sides[i] = new MapWorm.Side
+                {
+                    holes = holes,
+                    bulge = bulge.transform,
+                    body = body.transform,
+                    burst = CreateSandBurst("WormBurst" + suffix, worm.transform, materials[MatId.Sand]),
+                    rumble = CreateSound("WormRumble" + suffix, bulge.transform, Vector3.zero, true, 8f, 50f)
+                };
+                sides[i].rumble.transform.SetParent(worm.transform, false);
+                sides[i].rumble.transform.position = Mirror(WormHoles[1], east);
+            }
+            worm.AddComponent<MapWorm>().Configure(settings, sides);
+            worm.AddComponent<WormHazard>();
+        }
+
+        // A dark patch as big as the breach, so players learn where the worm comes out.
+        private static Transform CreateWormHole(string name, Vector3 position, float radius, Transform parent, Dictionary<MatId, Material> materials)
+        {
+            ProBuilderMesh mark = ShapeGenerator.GenerateCylinder(PivotLocation.Center, 24, radius, HoleMarkHeight, 0);
+            mark.name = name;
+            mark.transform.SetParent(parent, false);
+            mark.transform.position = position;
+            ApplyMaterial(mark, materials[MatId.Cover]);
+            RemoveColliders(mark.gameObject);
+            return mark.transform;
+        }
+
+        private static ParticleSystem CreateSandBurst(string name, Transform parent, Material material)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f); // the cone points up
+            var particles = go.AddComponent<ParticleSystem>();
+            particles.Stop();
+
+            ParticleSystem.MainModule main = particles.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 0.2f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.5f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(8f, 16f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 0.8f);
+            main.gravityModifier = 2f;
+            main.maxParticles = BurstPieces;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            ParticleSystem.EmissionModule emission = particles.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)BurstPieces) });
+
+            ParticleSystem.ShapeModule shape = particles.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 30f;
+            shape.radius = 2f;
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.mesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return particles;
         }
 
         private static void CreateSignalPost(Vector3 center, Transform parent, Material material)
