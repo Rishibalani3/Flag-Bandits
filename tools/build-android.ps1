@@ -150,7 +150,8 @@ try {
     $subject = Invoke-Git $buildCopy @('log', '-1', '--format=%s', $sha)
     Write-Host "           Commit $short : $subject"
 
-    $existing = Get-ChildItem -LiteralPath $apkFolder -Filter "FlagBandits_*_$short.apk" | Select-Object -First 1
+    $existing = Get-ChildItem -LiteralPath $apkFolder -Filter "FlagBandits_*_$short.apk" |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($existing -and -not $Force) {
         Write-Host "Already built: $($existing.FullName)" -ForegroundColor Green
         Write-Host "Phone: $(Copy-ToPhone $existing.FullName ((Get-Content (Join-Path $buildCopy 'ProjectSettings\ProjectVersion.txt') -TotalCount 1) -replace '^.*:\s*', ''))"
