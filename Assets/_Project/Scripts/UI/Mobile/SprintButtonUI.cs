@@ -68,12 +68,15 @@ namespace FlagBandits.UI
         /// <summary>Shows the button above the stick. isLocked = a flag carrier can't sprint.</summary>
         public void Show(bool isSprinting, bool isLocked)
         {
-            if (!gameObject.activeSelf) gameObject.SetActive(true);
+            if (!gameObject.activeSelf)
+            {
+                gameObject.SetActive(true);
+                PlaceInsideArea(); // once is enough: the stick stays where the thumb landed
+            }
             background.color = isSprinting ? theme.accent : theme.panel;
             icon.color = isSprinting ? theme.darkTextOnAccent : theme.text;
             group.alpha = isLocked ? LockedAlpha : 1f;
             if (lockIcon.activeSelf != isLocked) lockIcon.SetActive(isLocked);
-            PlaceInsideArea();
         }
 
         private void PlaceInsideArea()

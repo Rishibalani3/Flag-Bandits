@@ -122,7 +122,6 @@ namespace FlagBandits.UI
             bool isHeld = isSprinting && move.magnitude >= tuning.sprintStopDeflection;
             SetSprinting(!isLocked && (isOnButton || isHeld));
 
-            if (sprintArrow != null) sprintArrow.gameObject.SetActive(false); // it would lie under the button
             if (sprintButton == null) sprintButton = SprintButtonUI.Create(joystickBase, (RectTransform)touchZone.parent);
             sprintButton.Show(isSprinting, isLocked);
         }
@@ -134,6 +133,7 @@ namespace FlagBandits.UI
             MobileControlsSettings tuning = MobileControlsSettings.Active;
             float limit = isSprinting ? tuning.sprintStopDeflection : tuning.sprintStartDeflection;
             SetSprinting(move.sqrMagnitude > 0f && move.magnitude >= limit);
+            if (sprintArrow != null && sprintArrow.gameObject.activeSelf != isSprinting) sprintArrow.gameObject.SetActive(isSprinting);
             if (!isSprinting || sprintArrow == null || joystickHandle == null) return;
 
             Vector2 direction = move.normalized;
@@ -146,7 +146,7 @@ namespace FlagBandits.UI
         {
             isSprinting = sprinting;
             MobileInputState.SetSprintHeld(sprinting);
-            if (sprintArrow != null) sprintArrow.gameObject.SetActive(sprinting);
+            if (!sprinting && sprintArrow != null) sprintArrow.gameObject.SetActive(false); // only edge mode shows it
             if (ringImage != null) ringImage.color = sprinting ? MobileUiFactory.ResolveTheme().accent : ringRestColor;
         }
 
