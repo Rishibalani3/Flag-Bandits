@@ -326,6 +326,7 @@ namespace FlagBandits.Gameplay
             {
                 if (hits[i].collider == null) continue;
                 if (hits[i].collider.GetComponentInParent<NetworkPlayer>() != null) continue;
+                if (hits[i].collider.GetComponentInParent<FlagBandits.Vehicles.NetworkBuggy>() != null) continue;
                 if (hits[i].distance < closestDist)
                 {
                     closestDist = hits[i].distance;

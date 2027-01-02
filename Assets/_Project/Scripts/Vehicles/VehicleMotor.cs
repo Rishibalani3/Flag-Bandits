@@ -55,6 +55,13 @@ namespace FlagBandits.Vehicles
             IsGrounded = true;
         }
 
+        /// <summary>Carries on from wherever the transform is now, already rolling at this speed.</summary>
+        public void TakeOver(float speed)
+        {
+            Stop();
+            Speed = speed;
+        }
+
         /// <summary>Raises the forward speed at once. Does nothing in the air.</summary>
         public void Boost(float boostSpeed)
         {

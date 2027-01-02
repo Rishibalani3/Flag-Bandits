@@ -47,6 +47,8 @@ namespace FlagBandits.Vehicles
         public float maxHealth = 400f;
         [Tooltip("Damage multiplier for guns and grenades of players on foot")]
         public float smallArmsMultiplier = 0.5f;
+        [Tooltip("Share of a shot's damage the driver takes. The gunner takes all of it")]
+        public float driverDamageMultiplier = 0.5f;
         [Tooltip("Seconds until a destroyed buggy is back in its bay")]
         public float respawnSeconds = 20f;
         [Tooltip("Seconds until an empty buggy left somewhere returns to its bay")]

@@ -33,12 +33,11 @@ namespace FlagBandits.Vehicles
         private ThirdPersonCamera followCamera;
 
         private NetworkBuggy lastRide;   // owner only: where to get out
-        private bool wasDriver;          // every client: the driver's own collider is off
         private float lastRideYaw;
         private float faceFrontTimeLeft;
         private float nextRequestTime;
 
-        /// <summary>The buggy this player sits in, or null. Own shots pass through it.</summary>
+        /// <summary>The buggy this player sits in, or null.</summary>
         public Transform VehicleRoot { get; private set; }
         /// <summary>The machine gun this player sits at, or null. Only known on the player's own client.</summary>
         public MountedGun Gun { get; private set; }
@@ -109,6 +108,7 @@ namespace FlagBandits.Vehicles
             controller.enabled = false;
             transform.SetPositionAndRotation(exit, rotation);
             networkTransform.Teleport(exit, rotation);
+            SetSolid(true);
             controller.enabled = true;
         }
 
@@ -197,10 +197,7 @@ namespace FlagBandits.Vehicles
             bool isRiding = NetworkBuggy.TryGetRide(player, out NetworkBuggy ride, out bool isDriver) && !player.IsDead && !ride.IsWrecked;
             bool isDriving = isRiding && isDriver;
 
-            // The cage protects the driver: shots hit the buggy instead.
-            if (isDriving && controller.enabled) controller.enabled = false;
-            else if (!isDriving && wasDriver && !player.IsDead) controller.enabled = true;
-            wasDriver = isDriving;
+            SetSolid(!isRiding);
             if (movement != null) movement.IsDriving = isDriving;
 
             if (isRiding) FollowSeat(ride, isDriver);
@@ -211,6 +208,20 @@ namespace FlagBandits.Vehicles
                 loadout.SetMountedWeapon(Gun != null ? Gun.Settings : null);
             }
             VehicleRoot = isRiding ? ride.transform : null;
+        }
+
+        // The crew can be shot, but nobody bumps into them: a jump over a buggy must not end at the driver's head.
+        private void SetSolid(bool isSolid)
+        {
+            int ignoredLayers = isSolid ? 0 : ~0;
+            if (controller.excludeLayers != ignoredLayers) controller.excludeLayers = ignoredLayers;
+        }
+
+        /// <summary>True for the buggy this player sits in and for its crew. Own shots pass through them.</summary>
+        public bool IsOwnCrew(Transform root)
+        {
+            if (VehicleRoot == null) return false;
+            return root == VehicleRoot || (root.TryGetComponent(out VehicleRider other) && other.VehicleRoot == VehicleRoot);
         }
 
         private void UpdateCamera(NetworkBuggy ride, bool isDriving)

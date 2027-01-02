@@ -276,6 +276,7 @@ namespace FlagBandits.Combat
 
                 if (victimNetPlayer != null && victimNetPlayer.Object != null && victimNetPlayer.Object.IsValid)
                 {
+                    if (FlagBandits.Vehicles.NetworkBuggy.IsShieldedFromBlast(victimNetPlayer)) continue;
                     bool isSelf = !victimNetPlayer.IsBot && victimNetPlayer.Object.StateAuthority == ThrowerPlayer;
                     bool isTeammate = !isSelf && ThrowerTeam != Team.None && victimNetPlayer.PlayerTeam == ThrowerTeam;
 
@@ -333,6 +334,7 @@ namespace FlagBandits.Combat
                 if (b == null || b == sphereCollider) continue;
                 if (b.transform.root == targetRoot) continue;
                 if (b.GetComponentInParent<NetworkGrenade>() != null) continue;
+                if (FlagBandits.Vehicles.NetworkBuggy.IsCrew(b)) continue;
                 return false;
             }
             return true;

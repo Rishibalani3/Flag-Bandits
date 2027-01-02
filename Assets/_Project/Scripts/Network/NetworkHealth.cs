@@ -270,6 +270,7 @@ namespace FlagBandits.Network
             NetworkString<_16> weaponLabel)
         {
             if (IsFriendlyFire(attackerTeam)) return;
+            damage *= Vehicles.NetworkBuggy.GetShotDamageShare(networkPlayer);
             ValidateAndApplyDamage(damage, shooterPos, maxRange, attackerTeam, attackerId, weaponLabel.ToString());
         }
 
