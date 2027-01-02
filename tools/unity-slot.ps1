@@ -6,14 +6,16 @@ param(
     [Parameter(Mandatory = $true)][ValidateSet('take', 'release', 'list')][string]$Action,
     [string]$Track,
     [int]$WaitSeconds = 540,
-    [double]$MinFreeGB = 3
+    [double]$MinFreeGB = 3,
+    # The folder whose open Unity keeps the slot alive. The automatic build passes its build copy.
+    [string]$Project
 )
 
 $ErrorActionPreference = 'Stop'
 $slotRoot = 'C:\UnityBuilds\slots'
 $slotCount = 2
 $staleMinutes = 15
-$project = Split-Path $PSScriptRoot -Parent
+if (-not $Project) { $Project = Split-Path $PSScriptRoot -Parent }
 New-Item -ItemType Directory -Force $slotRoot | Out-Null
 
 function Get-Slot {
