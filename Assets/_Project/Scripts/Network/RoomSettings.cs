@@ -75,6 +75,12 @@ namespace FlagBandits.Network
         public int quickPlaySharedRooms = 2;
 
         [Header("Joining a Running Match")]
+        [Tooltip("Emergency switch. Off = a Quick Play room closes at the match start and stays closed")]
+        public bool joinRunningMatches = true;
+
+        [Tooltip("Nobody can enter for the last seconds of a match. The results screen is open again")]
+        [Min(0f)] public float joinClosesBeforeEndSeconds = 60f;
+
         [Tooltip("Seconds a newcomer waits for the host to name their team and spawn spot. After that they pick a team themselves")]
         [Min(0f)] public float joinInfoTimeoutSeconds = 5f;
 

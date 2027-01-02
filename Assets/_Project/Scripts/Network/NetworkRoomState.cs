@@ -124,7 +124,7 @@ namespace FlagBandits.Network
                 PruneDisconnectedPlayers();
                 FollowTeamsInMatch();
                 RefreshHostFlag();
-                CloseRoomWhileFull();
+                UpdateDoor();
             }
 
             if (!MatchStarted && Mode == RoomMode.QuickPlay && QuickPlayStartTimer.Expired(Runner))
@@ -431,11 +431,7 @@ namespace FlagBandits.Network
             CloseTeamSlotGaps();
             PrepareLocalLaunchContext();
 
-            // Close session so late random Quick Play players don't pile into an already-started private match.
-            if (Mode == RoomMode.PrivateRoom && Runner.SessionInfo.IsValid)
-            {
-                Runner.SessionInfo.IsOpen = false;
-            }
+            UpdateDoor();
 
             EnsureSettingsLoaded();
             string sceneName = settings != null ? settings.GetMapSceneName(MapIndex) : "Map_RuinedTown";
@@ -490,12 +486,36 @@ namespace FlagBandits.Network
             }
         }
 
-        // The Photon room always has space for 8v8, so a smaller team size is enforced by closing the door.
-        private void CloseRoomWhileFull()
+        // Photon only takes this from the Master Client. A new one carries on, because it reads the same clock.
+        private void UpdateDoor()
         {
-            if (Mode != RoomMode.PrivateRoom || MatchStarted || !Runner.SessionInfo.IsValid) return;
-            bool hasSpace = Players.Count < TeamSize * 2;
-            if (Runner.SessionInfo.IsOpen != hasSpace) Runner.SessionInfo.IsOpen = hasSpace;
+            if (!Runner.SessionInfo.IsValid || settings == null) return;
+            bool shouldBeOpen = Mode == RoomMode.PrivateRoom ? IsPrivateRoomOpen() : IsQuickPlayOpen();
+            if (Runner.SessionInfo.IsOpen != shouldBeOpen) Runner.SessionInfo.IsOpen = shouldBeOpen;
+        }
+
+        // The Photon room always has space for 8v8, so a smaller team size is enforced by closing the door.
+        private bool IsPrivateRoomOpen()
+        {
+            return !MatchStarted && Players.Count < TeamSize * 2;
+        }
+
+        private bool IsQuickPlayOpen()
+        {
+            NetworkMatchManager match = ActiveMatch;
+            bool isOnResults = match != null && match.State == MatchState.Ended;
+            // While the host still loads the map there is no clock yet, and the whole match is ahead.
+            float secondsLeft = match != null ? match.GetRemainingMatchTime() : float.MaxValue;
+            return JoinRules.IsQuickPlayOpen(MatchStarted, isOnResults, secondsLeft, settings);
+        }
+
+        private static NetworkMatchManager ActiveMatch
+        {
+            get
+            {
+                NetworkMatchManager match = NetworkMatchManager.Instance;
+                return match != null && match.Object != null && match.Object.IsValid ? match : null;
+            }
         }
 
         private Team PickTeamFor(PlayerRef player)
@@ -504,8 +524,8 @@ namespace FlagBandits.Network
             if (TryGetTeamInMatch(player, out Team current)) return current;
 
             GetTeamCounts(out int humansA, out int humansB);
-            NetworkMatchManager match = NetworkMatchManager.Instance;
-            bool isPlaying = match != null && match.Object != null && match.Object.IsValid && match.State == MatchState.Playing;
+            NetworkMatchManager match = ActiveMatch;
+            bool isPlaying = match != null && match.State == MatchState.Playing;
             return JoinRules.PickTeam(humansA, humansB, isPlaying ? match.TeamAScore : 0, isPlaying ? match.TeamBScore : 0);
         }
 

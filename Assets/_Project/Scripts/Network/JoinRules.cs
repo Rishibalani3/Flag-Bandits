@@ -11,5 +11,16 @@ namespace FlagBandits.Network
             if (humansA != humansB) return humansA < humansB ? Team.TeamA : Team.TeamB;
             return capturesB < capturesA ? Team.TeamB : Team.TeamA;
         }
+
+        /// <summary>
+        /// May new people enter a Quick Play room? Closed for the last seconds of a match, because nobody wants to
+        /// lose a match they saw for 20 seconds. Open again on the results screen, where the next one starts for everyone.
+        /// </summary>
+        public static bool IsQuickPlayOpen(bool matchStarted, bool isOnResults, float secondsLeft, RoomSettings settings)
+        {
+            if (!matchStarted) return true;
+            if (!settings.joinRunningMatches) return false;
+            return isOnResults || secondsLeft > settings.joinClosesBeforeEndSeconds;
+        }
     }
 }
