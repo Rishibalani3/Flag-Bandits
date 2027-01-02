@@ -15,6 +15,11 @@ name it in your report.
 | `jetpack` | `MAP_SKY_ISLANDS.md` section 18 and step 2a | `PlayerJetpack`, `JetpackSettings`, `MapRules`, `JetpackTest*`, `Test_Jetpack.unity`, the jump and jetpack part of `PlayerMovement` |
 | `shop` | `SHOP_ECONOMY.md` steps 4 and 5, coins from 110 s | `Scripts/Economy/`, new shop scripts, `MenuController`, `ResultsOverlayUI`, `MenuHudSetup`, `MainMenuCanvas.prefab`, `Lobby.unity`, `EconomySettings`, `Settings/Cosmetics/` |
 | `launch-prep` | Documents and build tools, no Unity | `docs/launch/`, `tools/` |
+| `sky-greybox` | `MAP_SKY_ISLANDS.md` steps 3 and 15, whales of step 9 without player code | `SkyIslandsBlockoutBuilder`, `Map_SkyIslands.unity`, new scripts for the bridge and the whales |
+| `webgl` | First web build and its test, lowest priority for a Unity slot | new files in `tools/`, web-only settings |
+| lead | Specs for what comes next | `docs/design/` |
+
+`desert-rally` goes on with steps 6 (worm) and 7 (rockets, mines, oil) when step 5 is done and committed.
 
 - `UIStrings`, `UITheme` and `HudEvents` are shared: only **add** lines, in one block at the end, with a comment
   naming your track.
