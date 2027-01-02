@@ -50,6 +50,9 @@ namespace FlagBandits.Gameplay
             }
         }
 
+        /// <summary>This device's player was there while the current round was played, not only on its results screen.</summary>
+        public bool WasInRound(NetworkMatchManager match) => rewards.WasInRound(match);
+
         public override void Spawned()
         {
             player = GetComponent<NetworkPlayer>();
@@ -85,7 +88,7 @@ namespace FlagBandits.Gameplay
             if (matchEndedAt < 0f) matchEndedAt = Time.unscaledTime;
             if (recorded || Time.unscaledTime - matchEndedAt < RecordDelaySeconds) return;
             recorded = true;
-            MatchHistory.RecordMatch(this, match.WinningTeam == player.PlayerTeam);
+            if (rewards.CountsInProfile(match)) MatchHistory.RecordMatch(this, match.WinningTeam == player.PlayerTeam);
             rewards.Report(match, this, player.PlayerTeam);
         }
 

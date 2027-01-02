@@ -85,6 +85,7 @@ namespace FlagBandits.UI
 
             if (GetComponent<DamageNumberOverlay>() == null) gameObject.AddComponent<DamageNumberOverlay>();
             if (GetComponent<KillStreakTracker>() == null) gameObject.AddComponent<KillStreakTracker>();
+            if (GetComponent<BuggyHealthBars>() == null) gameObject.AddComponent<BuggyHealthBars>();
             if (GetComponent<TeamMaterialSwapper>() == null) gameObject.AddComponent<TeamMaterialSwapper>();
             if (captureEffects == null) captureEffects = gameObject.AddComponent<CaptureEffectPlayer>();
             EnsurePingIndicator();
@@ -536,6 +537,8 @@ namespace FlagBandits.UI
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
                 CrosshairUI.SetVisible(false);
+                // A held finger must not keep the jetpack burning behind the menu.
+                if (PlayerJetpack.Local != null && MobileControlsUI.Instance != null) MobileControlsUI.Instance.ReleaseAllTouches();
                 EnsureEditControlsButtonInPause();
                 if (editControlsPauseButton != null)
                 {

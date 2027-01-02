@@ -112,7 +112,66 @@ MonoBehaviour:
   - December
   loadingTips:
   - "Flag carriers are slow \u2014 escort them!"
-  - You can only use your pistol while carrying the enemy flag.
+  - A rifle or shotgun in hand slows a flag carrier down even more.
   - Dropped flags return to base after 10 seconds.
   - Lock side-lane doors to stall escaping flag carriers!
   - Watch the 15m minimum range ring when aiming the Clock Tower mortar.
+  carrierSlowTag: SLOW
+  carrierNoBigGuns: 'CARRYING FLAG: NO BIG GUNS'
+  dropFlagButton: DROP
+  dropFlagPrompt: Hold G to drop the flag
+  flagDroppedToast: FLAG DROPPED
+  sprintButtonHint: 'Drag up to the button
+
+    to sprint'
+  sprintSettingLabel: Sprint
+  sprintSettingEdge: Stick edge
+  sprintSettingButton: Sprint button
+  shopTitle: SHOP
+  tabSpecial: SPECIAL
+  tabHats: HATS
+  tabWraps: WRAPS
+  tabEffects: EFFECTS
+  tabBadges: BADGES
+  tabMine: MINE
+  noneItem: None
+  ownedLabel: OWNED
+  equippedLabel: EQUIPPED
+  giftLabel: GIFT
+  moneyPriceUnknown: "\u2026"
+  equipButton: EQUIP
+  removeButton: REMOVE
+  moreCoinsFormat: '{0} more coins'
+  buyQuestionFormat: Buy {0} for {1} coins?
+  buyButton: BUY
+  unlockedLabel: UNLOCKED!
+  looksOnly: Looks only. No bonus.
+  rarityCommonName: COMMON
+  rarityRareName: RARE
+  rarityEpicName: EPIC
+  playEffectButton: PLAY
+  giftFromWelcome: Comes with the welcome gift
+  questsButton: Quests
+  shopButtonLabel: Shop
+  questsTitle: QUESTS
+  claimButton: CLAIM
+  noQuests: New quests come tomorrow.
+  weeklyGiftTitle: WEEKLY GIFT
+  weeklyGiftHint: Play on 3 days this week
+  chestTitle: BANDIT CHEST
+  chestProgressFormat: '{0} / {1}'
+  openButton: OPEN
+  oddsButton: ODDS
+  oddsTitle: CHEST ODDS
+  oddsCoinsFormat: '{0} coins: {1}%'
+  oddsItemFormat: 'A new common item: {0}%'
+  oddsNoItemFormat: You own them all? You get {0} coins instead.
+  niceButton: NICE!
+  chestGaveCoinsFormat: '{0} coins!'
+  chestGaveItemFormat: 'New item: {0}'
+  bonusCoinsFormat: +{0} coins
+  coinsReceivedFormat: +{0} coins
+  welcomeGiftTitle: WELCOME GIFT
+  welcomeGiftFormat: '{0} coins + Rookie badge'
+  openShopButton: OPEN SHOP
+  laterButton: LATER

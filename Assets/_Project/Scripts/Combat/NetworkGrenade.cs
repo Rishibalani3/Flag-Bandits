@@ -201,6 +201,7 @@ namespace FlagBandits.Combat
 
             HideGrenadeBody();
             ApplySplashDamage(pos);
+            FlagBandits.Vehicles.GadgetHazard.LightOil(pos);
             TriggerExplosionVisuals(pos);
 
             if (Object != null && Object.IsValid && Runner != null && Runner.IsRunning)
@@ -239,7 +240,7 @@ namespace FlagBandits.Combat
         private void ApplySplashDamage(Vector3 center)
         {
             float radius = settings != null ? settings.explosionRadius : 4.5f;
-            float maxDmg = settings != null ? settings.maxDamage : 85f;
+            float maxDmg = settings != null ? settings.maxDamage : 100f;
             float minDmg = settings != null ? settings.minDamage : 20f;
             float selfMult = settings != null ? settings.selfDamageMultiplier : 0.5f;
             float impulse = settings != null ? settings.explosionImpulse : 450f;
@@ -276,6 +277,7 @@ namespace FlagBandits.Combat
 
                 if (victimNetPlayer != null && victimNetPlayer.Object != null && victimNetPlayer.Object.IsValid)
                 {
+                    if (FlagBandits.Vehicles.NetworkBuggy.IsShieldedFromBlast(victimNetPlayer)) continue;
                     bool isSelf = !victimNetPlayer.IsBot && victimNetPlayer.Object.StateAuthority == ThrowerPlayer;
                     bool isTeammate = !isSelf && ThrowerTeam != Team.None && victimNetPlayer.PlayerTeam == ThrowerTeam;
 
@@ -333,6 +335,7 @@ namespace FlagBandits.Combat
                 if (b == null || b == sphereCollider) continue;
                 if (b.transform.root == targetRoot) continue;
                 if (b.GetComponentInParent<NetworkGrenade>() != null) continue;
+                if (FlagBandits.Vehicles.NetworkBuggy.IsCrew(b)) continue;
                 return false;
             }
             return true;

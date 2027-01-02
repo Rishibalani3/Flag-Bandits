@@ -42,7 +42,7 @@ namespace FlagBandits.Bots
             return special == null || SpecialAmmo <= special.startingAmmo * settings.lowAmmoFraction;
         }
 
-        /// <summary>Picks the gun for a target at this distance. Flag carriers may only use the pistol.</summary>
+        /// <summary>Picks the gun for a target at this distance. A bot with the flag keeps the pistol, to run as fast as it can.</summary>
         public WeaponSettings ChooseWeapon(float distance, bool isCarryingFlag, BotSettings settings)
         {
             WeaponSettings special = Special;

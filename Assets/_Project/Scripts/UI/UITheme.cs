@@ -106,6 +106,16 @@ namespace FlagBandits.UI
         public Sprite meleeSprite;
         public Sprite grenadeSprite;
 
+        // ---- shop track ----
+        [Header("Shop")]
+        public Color rarityRare = new Color32(0xB5, 0x7B, 0xFF, 0xFF);
+        public Sprite coinSprite;
+        public Sprite starSprite;
+        public Sprite chestSprite;
+        public Sprite giftSprite;
+        public Sprite shopBagSprite;
+        public Sprite playVideoSprite;
+
         /// <summary>
         /// Fallback lookup when a component is created dynamically without a serialized UITheme reference.
         /// </summary>
@@ -161,5 +171,16 @@ namespace FlagBandits.UI
             // halfway cost tall phones 10% of the height, which made panels overlap.
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         }
+
+        // Track "jetpack": fuel display (UI_DESIGN.md section 16)
+        [Header("Jetpack Fuel")]
+        public float fuelArcSize = 142f;
+        public float fuelArcDegrees = 100f;
+        public Sprite thinRingSprite;
+        public Sprite flameSprite;
+
+        // Track "weapons": running man on the touch sprint button
+        [Header("Sprint Button")]
+        public Sprite sprintSprite;
     }
 }

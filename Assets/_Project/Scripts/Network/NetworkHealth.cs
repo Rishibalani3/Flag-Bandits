@@ -29,8 +29,15 @@ namespace FlagBandits.Network
         public string LastAttackerWeapon { get; private set; }
         public Gameplay.Team LastAttackerTeam { get; private set; }
 
+        private const float FallDamage = 9999f;
+
         private NetworkPlayer networkPlayer;
         private float lastDamageTime;
+
+        // Owner only: the last enemy who hurt this player, for kills by knocking someone off the map
+        private NetworkId lastEnemyId;
+        private Gameplay.Team lastEnemyTeam;
+        private float lastEnemyHitTime;
 
         private void Awake()
         {
@@ -137,6 +144,12 @@ namespace FlagBandits.Network
             LastAttackerTeam = attackerTeam;
             LastAttackerName = killerName;
             LastAttackerWeapon = weaponName;
+            if (attackerId.IsValid && attackerTeam != Gameplay.Team.None && !IsFriendlyFire(attackerTeam))
+            {
+                lastEnemyId = attackerId;
+                lastEnemyTeam = attackerTeam;
+                lastEnemyHitTime = CurrentSimulationTime();
+            }
 
             if (shooterPos != default)
             {
@@ -171,6 +184,20 @@ namespace FlagBandits.Network
         public void ApplyHazardDamage(float amount, Vector3 source, string hazardName, string label)
         {
             ApplyDamage(amount, source, weaponLabel: label, attackerName: hazardName);
+        }
+
+        /// <summary>
+        /// The player fell off the map. An enemy who hurt them shortly before gets the kill, otherwise nobody does.
+        /// Call it on the victim's client.
+        /// </summary>
+        public void ApplyFallDeath(Gameplay.MapRules rules)
+        {
+            bool wasKnockedOff = lastEnemyId.IsValid
+                && CurrentSimulationTime() - lastEnemyHitTime <= rules.knockoutCreditSeconds
+                && NetworkPlayer.TryGetPlayer(lastEnemyId, out _);
+
+            if (wasKnockedOff) ApplyDamage(FallDamage, default, lastEnemyTeam, lastEnemyId, rules.fallLabel);
+            else ApplyHazardDamage(FallDamage, default, rules.fallKillerName, rules.fallLabel);
         }
 
         private void ReportDeathStats(NetworkId attackerId)
@@ -237,6 +264,7 @@ namespace FlagBandits.Network
             LastAttackerName = null;
             LastAttackerWeapon = null;
             LastAttackerTeam = Gameplay.Team.None;
+            lastEnemyId = default;
             CurrentHealth = MaxHealth;
             IsDead = false;
             lastDamageTime = CurrentSimulationTime();
@@ -270,6 +298,7 @@ namespace FlagBandits.Network
             NetworkString<_16> weaponLabel)
         {
             if (IsFriendlyFire(attackerTeam)) return;
+            damage *= Vehicles.NetworkBuggy.GetShotDamageShare(networkPlayer);
             ValidateAndApplyDamage(damage, shooterPos, maxRange, attackerTeam, attackerId, weaponLabel.ToString());
         }
 

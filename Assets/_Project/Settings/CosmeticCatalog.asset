@@ -15,9 +15,25 @@ MonoBehaviour:
   items:
   - {fileID: 11400000, guid: 9d63f69a13695594080551ed454d42bd, type: 2}
   - {fileID: 11400000, guid: 8440cdf619773b24eb2540c0b4ab8b2a, type: 2}
+  - {fileID: 11400000, guid: 621643d94d6e24544b49e4271571b6dd, type: 2}
   - {fileID: 11400000, guid: 141f815a62159c946b51a0d1bd4f7619, type: 2}
   - {fileID: 11400000, guid: 1e3980a71c4b27342ad4ab39280ed62a, type: 2}
+  - {fileID: 11400000, guid: 20d62805f708cda408bc759736c9739b, type: 2}
+  - {fileID: 11400000, guid: ded518d071c6c3648b3083ffed1abed8, type: 2}
+  - {fileID: 11400000, guid: 6d81c0796bd21e04cbfd96ddeb917937, type: 2}
   - {fileID: 11400000, guid: 5f717b388f47e2f4bbee5c6b0f9dcba4, type: 2}
+  - {fileID: 11400000, guid: b3cdb0589eca92342adcb91d652b2a66, type: 2}
+  - {fileID: 11400000, guid: 3c0b59169930691428eddbdcc7f53df0, type: 2}
+  - {fileID: 11400000, guid: 073db47b0a5468e4d81ecd5033c3742b, type: 2}
+  - {fileID: 11400000, guid: a8bc0e7332f0df34aac5765038884ba7, type: 2}
+  - {fileID: 11400000, guid: 523fd5567772dca419be09a475ce4e8a, type: 2}
+  - {fileID: 11400000, guid: 64965f8d5481c4e48a9e27e429f15b02, type: 2}
+  - {fileID: 11400000, guid: 75e93bd6a2746a34aa81346fccc1399e, type: 2}
+  - {fileID: 11400000, guid: 0ee47573011e0374ead4b77135c5ec1a, type: 2}
+  - {fileID: 11400000, guid: aa9a7975d98121649a635affa8ec7c6f, type: 2}
+  - {fileID: 11400000, guid: 91f3ec66630fab546916f9f718d27a05, type: 2}
+  - {fileID: 11400000, guid: 546bb50fc014c2446b4c41c3e469d034, type: 2}
+  - {fileID: 11400000, guid: 08402790fc60c9b43900e5c89d97953d, type: 2}
   commonPrice: 250
   rarePrice: 900
   epicPrice: 2500

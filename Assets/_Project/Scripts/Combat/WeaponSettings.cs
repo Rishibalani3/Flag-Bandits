@@ -74,6 +74,13 @@ namespace FlagBandits.Combat
         [Tooltip("Maximum ammo capacity")]
         public int maxAmmo = 0;
 
+        [Header("Movement")]
+        [Tooltip("Walk and sprint speed with this weapon in hand. 1 = full speed")]
+        [Range(0.5f, 1f)] public float moveSpeedFactor = 1f;
+
+        [Tooltip("Multiplied on top while the other big gun (rifle or shotgun) is carried too")]
+        [Range(0.5f, 1f)] public float twoGunsSpeedFactor = 1f;
+
         [Header("Overheating")]
         [Tooltip("Seconds of non-stop fire until the gun overheats. 0 = never")]
         public float overheatSeconds = 0f;

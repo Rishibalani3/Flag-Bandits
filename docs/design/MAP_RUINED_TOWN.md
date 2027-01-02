@@ -3,6 +3,11 @@
 > Phase 4b builds this spec **exactly**. If any number looks wrong or two
 > objects overlap in a bad way, write it under PROGRESS.md → "Open Questions"
 > and ask Rishi. Don't improvise.
+>
+> **Team size (Rishi, 2027-01-02):** at most 5v5 on this map, also in Private Rooms.
+>
+> **Flag carriers may hold big guns (Rishi, 2027-01-02):** then they walk at 3.7 to 3.8 m/s, not 4.5. The route times in
+> section 11 and the carrier jump in section 2 count for pistol and knife only.
 
 ## 0. Changes from v1
 

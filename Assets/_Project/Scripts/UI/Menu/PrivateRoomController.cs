@@ -427,7 +427,7 @@ namespace FlagBandits.UI
             var mgr = RoomManager.Instance;
             if (mgr == null || string.IsNullOrEmpty(mgr.ActiveRoomCode)) return;
             string shareMsg = $"Join my Flag Bandits room! Code: {mgr.ActiveRoomCode}";
-            GUIUtility.systemCopyBuffer = shareMsg;
+            SystemClipboard.Copy(shareMsg);
             AppDialogs.ShowToast("Share message copied");
         }
 
@@ -555,7 +555,7 @@ namespace FlagBandits.UI
             if (teamSizeStepper != null)
             {
                 int minS = rs != null ? rs.minTeamSize : 2;
-                int maxS = rs != null ? rs.maxTeamSize : 5;
+                int maxS = rs != null ? rs.GetMaxTeamSize(room.MapIndex) : 5;
                 teamSizeStepper.Configure(strings != null ? strings.teamSizeLabel : "Team size", minS, maxS, 1, room.TeamSize);
                 teamSizeStepper.SetInteractable(isHost);
             }
@@ -715,7 +715,20 @@ namespace FlagBandits.UI
             mapDropdown.AddOptions(options);
         }
 
-        private void HandleMapChanged(int idx) => PushHostSettings(mapIdx: idx);
+        private void HandleMapChanged(int idx)
+        {
+            var room = NetworkRoomState.Instance;
+            bool isRoomReady = room != null && room.Object != null && room.Object.IsValid;
+            if (!suppressSettingCallbacks && isRoomReady && !room.FitsOnMap(idx))
+            {
+                // The next refresh puts the dropdown back.
+                int max = room.Settings.GetMaxTeamSize(idx);
+                AppDialogs.ShowToast($"{room.Settings.GetMapLabel(idx)} allows {max} per team. Someone has to switch or leave");
+                return;
+            }
+            PushHostSettings(mapIdx: idx);
+        }
+
         private void HandleTimeChanged(int val) => PushHostSettings(timeMinutes: val);
         private void HandleCapturesChanged(int val) => PushHostSettings(captures: val);
         private void HandleTeamSizeChanged(int val) => PushHostSettings(teamSize: val);

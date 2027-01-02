@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a7506fd31d447f0a724072887b44272, type: 3}
+  m_Name: wrap_lava
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.CosmeticItem
+  id: wrap_lava
+  networkId: 11
+  slot: 1
+  displayName: Lava Crack
+  description: Handle with care.
+  icon: {fileID: 21300000, guid: 16f36064cc0bd1d4db89a7ff22fdf421, type: 3}
+  rarity: 2
+  priceType: 1
+  playProductId: 
+  packItems: []
+  placeholderArt: 1
+  prefab: {fileID: 0}
+  material: {fileID: 2100000, guid: b91e8c0dd8e28d546a740cf879016daf, type: 2}

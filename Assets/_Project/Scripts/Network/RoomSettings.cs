@@ -13,6 +13,9 @@ namespace FlagBandits.Network
         [Tooltip("Photon fixed region so all local dev instances share the same cluster.")]
         public string fixedRegion = "asia";
 
+        [Tooltip("Encrypts everything between the phone and Photon. Needs Photon's DatagramEncryption plugin in the project. Browsers are always encrypted.")]
+        public bool encryptTraffic = false;
+
         [Tooltip("Session property value used to match Quick Play rooms.")]
         public string quickPlayModeTag = "quick";
 
@@ -36,6 +39,9 @@ namespace FlagBandits.Network
         [Tooltip("Human-readable labels matching availableMapScenes.")]
         public string[] availableMapLabels = new[] { "Ruined Town" };
 
+        [Tooltip("Largest team on each map, matching availableMapScenes. A map without an entry allows maxTeamSize.")]
+        public int[] maxTeamSizePerMap = new[] { 5 };
+
         [Header("Match Defaults")]
         public int defaultMatchTimeMinutes = 6;
         public int defaultCapturesToWin = 3;
@@ -52,7 +58,7 @@ namespace FlagBandits.Network
         public int minCapturesToWin = 1;
         public int maxCapturesToWin = 10;
         public int minTeamSize = 2;
-        [Tooltip("Largest team a Private Room host can pick. NetworkRoomState.MaxPlayers must be at least twice this.")]
+        [Tooltip("Largest team a Private Room host can pick on any map, see also maxTeamSizePerMap. NetworkRoomState.MaxPlayers must be at least twice this.")]
         public int maxTeamSize = 8;
 
         [Header("Lobby Start Rules")]
@@ -71,6 +77,16 @@ namespace FlagBandits.Network
         [Tooltip("Fixed-name Quick Play rooms tried first so simultaneous players always meet. Extra players use random matching.")]
         public int quickPlaySharedRooms = 2;
 
+        [Header("Joining a Running Match")]
+        [Tooltip("Emergency switch. Off = a Quick Play room closes at the match start and stays closed")]
+        public bool joinRunningMatches = true;
+
+        [Tooltip("Nobody can enter for the last seconds of a match. The results screen is open again")]
+        [Min(0f)] public float joinClosesBeforeEndSeconds = 60f;
+
+        [Tooltip("Seconds a newcomer waits for the host to name their team and spawn spot. After that they pick a team themselves")]
+        [Min(0f)] public float joinInfoTimeoutSeconds = 5f;
+
         [Header("Connection")]
         [Tooltip("Silent extra tries when Photon refuses or times out a connection, before showing the error popup.")]
         [Min(0)] public int connectRetries = 2;
@@ -87,7 +103,13 @@ namespace FlagBandits.Network
         public int QuickPlayMaxPlayers => defaultTeamSize * 2;
         public int PrivateRoomMaxPlayers => maxTeamSize * 2;
 
-        public int ClampTeamSize(int value) => Mathf.Clamp(value, minTeamSize, maxTeamSize);
+        public int GetMaxTeamSize(int mapIndex)
+        {
+            bool hasEntry = maxTeamSizePerMap != null && mapIndex >= 0 && mapIndex < maxTeamSizePerMap.Length;
+            return hasEntry ? Mathf.Clamp(maxTeamSizePerMap[mapIndex], minTeamSize, maxTeamSize) : maxTeamSize;
+        }
+
+        public int ClampTeamSize(int value, int mapIndex) => Mathf.Clamp(value, minTeamSize, GetMaxTeamSize(mapIndex));
 
         public int ClampMapIndex(int index)
         {

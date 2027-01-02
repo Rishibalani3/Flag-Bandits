@@ -43,6 +43,11 @@ namespace FlagBandits.Bots
         private float nextStrafeSwitchTime;
 
         public bool HasTarget => target != null;
+        /// <summary>How fast the gun in hand lets the bot run. 1 = full speed.</summary>
+        public float MoveSpeedFactor => weapon != null ? weapon.moveSpeedFactor : 1f;
+
+        /// <summary>In a fight: it has a target or was just hurt.</summary>
+        public bool IsBusy => HasTarget || Time.time < alertUntil;
 
         /// <summary>Flat direction the bot should face while fighting.</summary>
         public Vector3 AimDirection => aimPoint - transform.position;
@@ -226,8 +231,8 @@ namespace FlagBandits.Bots
             Vector3 eye = transform.position + EyeOffset;
             Vector3 toTarget = candidate.transform.position + AimOffset - eye;
             if (toTarget.magnitude > range) return false;
-            return Physics.Raycast(eye, toTarget, out RaycastHit hit, range, weapon.hitLayers, QueryTriggerInteraction.Ignore)
-                && hit.collider.GetComponentInParent<NetworkPlayer>() == candidate;
+            return FlagBandits.Vehicles.NetworkBuggy.RaycastPastRide(self, eye, toTarget, out RaycastHit hit, range, weapon.hitLayers)
+                && (hit.collider.GetComponentInParent<NetworkPlayer>() == candidate || FlagBandits.Vehicles.NetworkBuggy.IsRideOf(candidate, hit.collider));
         }
 
         private void Fire(BotSettings settings)
@@ -252,12 +257,12 @@ namespace FlagBandits.Bots
             for (int i = 0; i < pellets; i++)
             {
                 Vector3 direction = PlayerShooter.ApplySpread(aimDirection, weapon.spreadAngleDegrees, pelletRng);
-                bool didHit = Physics.Raycast(eye, direction, out RaycastHit hit, weapon.maxRange, weapon.hitLayers, QueryTriggerInteraction.Ignore);
+                bool didHit = FlagBandits.Vehicles.NetworkBuggy.RaycastPastRide(self, eye, direction, out RaycastHit hit, weapon.maxRange, weapon.hitLayers);
                 if (pellets == 1) hitPoint = didHit ? hit.point : eye + direction * weapon.maxRange;
                 if (!didHit) continue;
 
                 var victim = hit.collider.GetComponentInParent<NetworkHealth>();
-                if (victim == null) continue;
+                if (victim == null) { FlagBandits.Vehicles.NetworkBuggy.TakeBotShot(self, hit.collider, weapon.EvaluateDamage(hit.distance)); continue; }
                 damageByVictim.TryGetValue(victim, out float damage);
                 damageByVictim[victim] = damage + weapon.EvaluateDamage(hit.distance);
             }

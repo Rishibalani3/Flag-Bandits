@@ -111,6 +111,7 @@ namespace FlagBandits.Editor
                 root.name = "Bot";
 
                 // Local-human components. The ones that require PlayerInput must go first.
+                Object.DestroyImmediate(root.GetComponent<FlagDropInput>());
                 Object.DestroyImmediate(root.GetComponent<WeaponLoadout>());
                 Object.DestroyImmediate(root.GetComponent<PlayerShooter>());
                 Object.DestroyImmediate(root.GetComponent<PlayerMovement>());
@@ -129,6 +130,7 @@ namespace FlagBandits.Editor
 
                 root.AddComponent<BotMotor>();
                 root.AddComponent<BotPickupFinder>();
+                root.AddComponent<BotPassenger>();
                 root.AddComponent<BotBrain>();
 
                 var loadout = new SerializedObject(root.AddComponent<BotLoadout>());
@@ -138,6 +140,7 @@ namespace FlagBandits.Editor
                 loadout.ApplyModifiedPropertiesWithoutUndo();
 
                 root.AddComponent<BotCombat>();
+                root.AddComponent<BotGunner>();
 
                 var so = new SerializedObject(root.AddComponent<NetworkBot>());
                 so.FindProperty("settings").objectReferenceValue = settings;

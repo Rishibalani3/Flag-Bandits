@@ -54,6 +54,7 @@ namespace FlagBandits.UI
         [Header("Overlays")]
         [SerializeField] private SettingsPanelUI settingsPanel;
         [SerializeField] private AgeGateUI ageGate;
+        [SerializeField] private ShopFlow shopFlow;
 
         private float splashElapsed;
         private float matchmakingElapsed;
@@ -90,7 +91,7 @@ namespace FlagBandits.UI
                 privateRoomController.OnClosed += ReturnFromPrivateRoom;
             }
             if (settingsButton != null) settingsButton.BindClick(HandleSettingsClicked);
-            if (shopButton != null) shopButton.BindClick(HandleComingSoonClicked);
+            if (shopButton != null) shopButton.BindClick(HandleShopClicked);
             if (passButton != null) passButton.BindClick(HandleComingSoonClicked);
             if (profileButton != null)
             {
@@ -203,6 +204,13 @@ namespace FlagBandits.UI
             if (showingPrivateBridge)
             {
                 return;
+            }
+
+            // The shop's screens replace the menu until the player leaves them or a room starts.
+            if (shopFlow != null && shopFlow.IsScreenOpen)
+            {
+                if (mgr.State == RoomConnectionState.Idle) return;
+                shopFlow.CloseScreens();
             }
 
             // A retry from a popup can start a private room while the main menu is showing.
@@ -320,7 +328,8 @@ namespace FlagBandits.UI
             var room = NetworkRoomState.Instance;
             if (matchmakingCountdownText != null)
             {
-                if (room != null && room.Object != null && room.Object.IsValid && room.Mode == RoomMode.QuickPlay)
+                if (mgr.JoinedRunningMatch) matchmakingCountdownText.text = strings != null ? strings.joiningMatch : "Joining a running match...";
+                else if (room != null && room.Object != null && room.Object.IsValid && room.Mode == RoomMode.QuickPlay)
                 {
                     float rem = room.GetQuickPlayRemainingSeconds();
                     matchmakingCountdownText.text = $"Starting in {rem:0.0}s...";
@@ -447,6 +456,8 @@ namespace FlagBandits.UI
                 return;
             }
 
+            if (shopFlow != null && shopFlow.HandleBack()) return;
+
             if (settingsPanel != null && settingsPanel.gameObject.activeInHierarchy)
             {
                 if (!wasTyping) settingsPanel.Close();
@@ -571,6 +582,11 @@ namespace FlagBandits.UI
                     + $"Best score: {MatchHistory.BestScore}",
                 "CLOSE",
                 null);
+        }
+
+        private void HandleShopClicked()
+        {
+            if (shopFlow == null || !shopFlow.TryOpenShop()) HandleComingSoonClicked();
         }
 
         private void HandleComingSoonClicked()

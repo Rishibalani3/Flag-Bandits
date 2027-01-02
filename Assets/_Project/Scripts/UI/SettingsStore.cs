@@ -3,6 +3,13 @@ using UnityEngine;
 
 namespace FlagBandits.UI
 {
+    /// <summary>How touch players sprint: push the stick to its edge, or drag up to a button above it.</summary>
+    public enum TouchSprintMode
+    {
+        StickEdge = 0,
+        SprintButton = 1
+    }
+
     /// <summary>
     /// Centralized persistent player settings (Controls, Audio, Graphics) backed by PlayerPrefs.
     /// Per docs/design/UI_DESIGN.md section 5.
@@ -11,6 +18,7 @@ namespace FlagBandits.UI
     {
         private const string KeyMouseSens = "FB_MouseSensitivity";
         private const string KeyFireDrag = "FB_FireDragSpeed";
+        private const string KeySprintMode = "FB_SprintMode";
         private const string KeyInvertY = "FB_InvertY";
         private const string KeyMasterVol = "FB_MasterVolume";
         private const string KeyMusicVol = "FB_MusicVolume";
@@ -24,6 +32,7 @@ namespace FlagBandits.UI
         public const float MinFireDragSpeed = 0.3f;
         public const float MaxFireDragSpeed = 2.0f;
 
+        public static TouchSprintMode SprintMode { get; private set; } = TouchSprintMode.StickEdge;
         public static bool InvertY { get; private set; }
         public static float MasterVolume { get; private set; } = 1.0f;
         public static float MusicVolume { get; private set; } = 0.7f;
@@ -46,6 +55,9 @@ namespace FlagBandits.UI
         {
             MouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(KeyMouseSens, 1.0f), 0.2f, 3.0f);
             FireDragSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(KeyFireDrag, 1.0f), MinFireDragSpeed, MaxFireDragSpeed);
+            SprintMode = PlayerPrefs.GetInt(KeySprintMode, 0) == (int)TouchSprintMode.SprintButton
+                ? TouchSprintMode.SprintButton
+                : TouchSprintMode.StickEdge;
             InvertY = PlayerPrefs.GetInt(KeyInvertY, 0) != 0;
             MasterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(KeyMasterVol, 1.0f));
             MusicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(KeyMusicVol, 0.7f));
@@ -72,6 +84,14 @@ namespace FlagBandits.UI
         {
             FireDragSpeed = Mathf.Clamp(value, MinFireDragSpeed, MaxFireDragSpeed);
             PlayerPrefs.SetFloat(KeyFireDrag, FireDragSpeed);
+            PlayerPrefs.Save();
+            OnSettingsChanged?.Invoke();
+        }
+
+        public static void SetSprintMode(TouchSprintMode mode)
+        {
+            SprintMode = mode;
+            PlayerPrefs.SetInt(KeySprintMode, (int)mode);
             PlayerPrefs.Save();
             OnSettingsChanged?.Invoke();
         }
@@ -130,7 +150,8 @@ namespace FlagBandits.UI
         private static void ApplySystemSettings()
         {
             AudioListener.volume = MasterVolume;
-            Application.targetFrameRate = TargetFps;
+            // In a browser -1 means "at the browser's own pace", which is smoother than a timer set to 60.
+            Application.targetFrameRate = Application.platform == RuntimePlatform.WebGLPlayer && TargetFps >= 60 ? -1 : TargetFps;
 
             int maxQuality = Mathf.Max(0, QualitySettings.names.Length - 1);
             if (maxQuality >= 0)

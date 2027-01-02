@@ -21,7 +21,7 @@ MonoBehaviour:
   throwCooldown: 0.8
   bounciness: 0.45
   explosionRadius: 4.5
-  maxDamage: 85
+  maxDamage: 100
   minDamage: 20
   selfDamageMultiplier: 0.5
   explosionImpulse: 450

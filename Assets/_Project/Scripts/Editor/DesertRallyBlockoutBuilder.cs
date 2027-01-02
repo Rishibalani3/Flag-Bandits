@@ -17,10 +17,9 @@ using FlagBandits.Vehicles;
 namespace FlagBandits.Editor
 {
     /// <summary>
-    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 4:
-    /// greybox, bases, foot pickups, NavMesh, bot links, the train, buggy bays and boost pads. Worm, magnet and mortar come in later steps.
+    /// Builds Assets/_Project/Scenes/Map_DesertRally.unity from docs/design/MAP_DESERT_RALLY.md (spec v1.1), build steps 1 to 7:
+    /// greybox, bases, foot pickups, NavMesh, bot links, the train, buggy bays, boost pads, the mortar, the worm and the gadget pads.
     /// Re-runnable: replaces the Map_DesertRally root and saves the scene and its baked NavMesh.
-    /// The scene is not added to Build Settings or RoomSettings until Rishi says so.
     /// </summary>
     public static class DesertRallyBlockoutBuilder
     {
@@ -29,14 +28,19 @@ namespace FlagBandits.Editor
         private const string DevSessionName = "dev-desert"; // Own room, so it never meets a Ruined Town dev session.
         private const string MaterialsDir = "Assets/_Project/Materials/Blockout";
         private const string PrefabsDir = "Assets/_Project/Prefabs";
+        private const string MeshesDir = "Assets/_Project/Meshes/DesertRally";
+        private const float LaneZ = 15f; // merged meshes are cut here, so the lanes you can't see are skipped
         private const string PlayerSettingsPath = "Assets/_Project/Settings/PlayerSettings.asset";
         private const string RoomSettingsPath = "Assets/_Project/Settings/RoomSettings.asset";
         private const string TrainSettingsPath = "Assets/_Project/Settings/TrainSettings.asset";
+        private const string MortarSettingsPath = "Assets/_Project/Settings/MortarSettings.asset";
+        private const string WormSettingsPath = "Assets/_Project/Settings/WormSettings.asset";
+        private const string MapMortarSettingsPath = "Assets/_Project/Settings/MortarSettings_DesertRally.asset";
         private const string LadderName = "Ladder";
         private const int WalkableArea = 0;
         private const int NotWalkableArea = 1;
 
-        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks, Hazards, VehicleBlockers, VehicleBays, BoostPads }
+        private enum GroupId { Walkable, Blockers, Cover, Ladders, Pickups, Bases, Mortar, NavLinks, Hazards, VehicleBlockers, VehicleBays, BoostPads, GadgetPads }
 
         private enum MatId { Sand, Ground, Wall, Roof, Cover, Wood, TeamBlue, TeamRed, Interact, Signal }
 
@@ -181,7 +185,8 @@ namespace FlagBandits.Editor
             new Piece("SC_W_PileN", -40f, 1.5f, 11f, 10f, 3f, 8f, GroupId.Blockers, MatId.Cover),
             new Piece("SC_W_CranePlatform", -40f, 1.5f, -10f, 4f, 3f, 4f, GroupId.Walkable, MatId.Roof),
             new Piece("SC_W_CraneMast", -40f, 7f, -11.5f, 1f, 8f, 1f, GroupId.Blockers, MatId.Interact),
-            new Piece("SC_W_CraneBoom", -40f, 11.3f, -5.5f, 0.8f, 0.6f, 13f, GroupId.Blockers, MatId.Interact),
+            // No collider: it would catch the mortar shells aimed at the magnet zone below, and nobody gets up there.
+            new Piece("SC_W_CraneBoom", -40f, 11.3f, -5.5f, 0.8f, 0.6f, 13f, GroupId.Blockers, MatId.Interact, Shape.Visual),
             new Piece("SC_W_PileS", -43.5f, 1.5f, -9.5f, 3f, 3f, 5f, GroupId.Blockers, MatId.Cover),
             new Piece("SC_W_Wreck_1", -52f, 0.75f, -5.5f, 4f, 1.5f, 2f, GroupId.Cover, MatId.Cover),
             new Piece("SC_W_Wreck_2", -28f, 0.75f, 4.5f, 4f, 1.5f, 2f, GroupId.Cover, MatId.Cover),
@@ -206,7 +211,7 @@ namespace FlagBandits.Editor
             new Piece("SK_W_HornS", -7.5f, 10.6f, -6.5f, 1f, 1.2f, 3f, GroupId.Cover, MatId.Cover),
             new Piece("SK_C_Plinth", 0f, 11f, 0f, 5f, 2f, 5f, GroupId.Walkable, MatId.Roof),
             new Piece("SK_W_PlinthRamp", -5f, 11f, 0f, 5f, 2f, 2.5f, GroupId.Walkable, MatId.Roof, Shape.WedgePosX),
-            // Only the block for now. MortarSpawnPoint comes with build step 5, or the Ruined Town mortar would spawn here.
+            // The block the mortar stands on. CreateMortarSpawn puts the marker on it.
             new Piece("SK_C_MortarMount", 0f, 12.6f, 0f, 1.2f, 1.2f, 1.2f, GroupId.Mortar, MatId.Interact),
         };
 
@@ -252,6 +257,12 @@ namespace FlagBandits.Editor
         private const float SignalHeight = 2.6f;
         private static readonly float[] SignalZ = { 30f, 22.6f, 15.1f, -12.4f, -32.4f };
 
+        // Section 8.2: Blue positions of the worm's holes, in the order it visits them.
+        private static readonly Vector3[] WormHoles = { new Vector3(-44f, 0f, -34f), new Vector3(-22f, 0f, -38f), new Vector3(-18f, 0f, 0f) };
+        private const float HoleMarkHeight = 0.02f;
+        private const int WormSegments = 5;
+        private const int BurstPieces = 60;
+
         // Section 5: Blue positions. The spawn order is the spec's index order.
         private static readonly Vector3 BasePosition = new Vector3(-76f, 0f, 0f);
         private const float PedestalTopY = 1f;
@@ -269,7 +280,12 @@ namespace FlagBandits.Editor
         private static readonly Vector3 BoostPadCenter = new Vector3(-20f, 5.05f, 30f);
         private static readonly Vector3 BoostPadSize = new Vector3(4f, 0.1f, 7f);
 
-        // Section 9.4: Blue positions of the foot pads. The gadget pads are for vehicles (step 7).
+        // Section 9.4: Blue positions of the drive-through pads.
+        private static readonly Vector3 RocketPad = new Vector3(-14f, 0.05f, -14f);
+        private static readonly Vector3 MinePad = new Vector3(-52f, 0.05f, 2f);
+        private static readonly Vector3 OilPad = new Vector3(-33f, 1.55f, -36f);
+
+        // Section 9.4: Blue positions of the foot pads.
         private static readonly Vector3 RiflePad = new Vector3(-27f, 0.05f, 21.5f);
         private static readonly Vector3 ShotgunPad = new Vector3(-4f, 0.05f, 0f);
 
@@ -319,6 +335,7 @@ namespace FlagBandits.Editor
                 CreateLadder(ladder, true, groups[GroupId.Ladders], materials[MatId.Wood], ladderLayer);
             }
 
+            CreateMortarSpawn(groups[GroupId.Mortar]);
             CreatePickupPair("PK_Rifle", RiflePad, PickupType.Rifle, groups[GroupId.Pickups], materials[MatId.Interact]);
             CreatePickupPair("PK_Shotgun", ShotgunPad, PickupType.Shotgun, groups[GroupId.Pickups], materials[MatId.Interact]);
 
@@ -329,6 +346,8 @@ namespace FlagBandits.Editor
             TrainSettings trainSettings = LoadTrainSettings();
             CreateTrain(trainSettings, groups[GroupId.Hazards], materials);
             foreach (float z in SignalZ) CreateSignal(z, groups[GroupId.Hazards], materials);
+
+            CreateWorm(LoadWormSettings(), groups[GroupId.Hazards], materials);
 
             CreateTrackVolume(groups[GroupId.NavLinks]);
             surface.BuildNavMesh();
@@ -341,6 +360,10 @@ namespace FlagBandits.Editor
             CreateBayPair("BAY_3", new Vector3(-65f, 0f, -2.8f), 90f, true, groups[GroupId.VehicleBays]);
 
             CreateBoostPadPair("BP_Boost", BoostPadCenter, BoostPadSize, groups[GroupId.BoostPads], materials[MatId.Interact]);
+            CreateGadgetPadPair("GP_Rockets", RocketPad, GadgetKind.Rockets, groups[GroupId.GadgetPads], materials);
+            CreateGadgetPadPair("GP_Mines", MinePad, GadgetKind.Mines, groups[GroupId.GadgetPads], materials);
+            CreateGadgetPadPair("GP_Oil", OilPad, GadgetKind.Oil, groups[GroupId.GadgetPads], materials);
+            MergeVisuals(root.transform);
 
             // Links come after the bake, so their ends can snap onto the finished NavMesh.
             foreach (LinkSpec link in Links)
@@ -399,6 +422,67 @@ namespace FlagBandits.Editor
 
             if (InvisiblePieces.Contains(piece.Name)) go.GetComponent<MeshRenderer>().enabled = false;
             GameObjectUtility.SetStaticEditorFlags(go, MapStaticFlags);
+        }
+
+        /// <summary>
+        /// Draws the map with a few big meshes instead of one draw call per block. The blocks stay for their
+        /// colliders, only their own look is switched off.
+        /// </summary>
+        private static void MergeVisuals(Transform root)
+        {
+            var meshes = new Dictionary<string, PaletteMesh>();
+            var ownMaterials = new Dictionary<string, Material>();
+            foreach (ProBuilderMesh block in root.GetComponentsInChildren<ProBuilderMesh>())
+            {
+                var renderer = block.GetComponent<MeshRenderer>();
+                if (!renderer.enabled) continue;
+                renderer.enabled = false;
+                GameObjectUtility.SetStaticEditorFlags(block.gameObject, 0);
+
+                Material material = renderer.sharedMaterial;
+                bool hasPaletteColor = PaletteMesh.HasColor(material);
+                string part = hasPaletteColor ? GetMapPart(block.transform.position, renderer.bounds.size) : material.name;
+                if (!meshes.TryGetValue(part, out PaletteMesh mesh)) meshes[part] = mesh = new PaletteMesh();
+
+                Mesh shape = block.GetComponent<MeshFilter>().sharedMesh;
+                if (hasPaletteColor)
+                {
+                    mesh.Add(shape, block.transform.localToWorldMatrix, material);
+                }
+                else
+                {
+                    mesh.AddUncolored(shape, block.transform.localToWorldMatrix);
+                    ownMaterials[part] = material;
+                }
+            }
+
+            var visuals = new GameObject("Visuals");
+            visuals.transform.SetParent(root, false);
+            Material palette = PaletteMesh.LoadMaterial();
+            foreach (KeyValuePair<string, PaletteMesh> entry in meshes)
+            {
+                Material material = ownMaterials.TryGetValue(entry.Key, out Material own) ? own : palette;
+                Renderer renderer = CreateMeshObject(entry.Key, entry.Value, visuals.transform, material);
+                GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+            }
+        }
+
+        private static string GetMapPart(Vector3 center, Vector3 size)
+        {
+            bool spansMap = size.x > HalfTrack && size.z > HalfTrack || size.z > 2f * HalfTrack - 1f;
+            if (spansMap) return "WholeMap";
+            string lane = center.z > LaneZ ? "North" : center.z < -LaneZ ? "South" : "Center";
+            return lane + (center.x <= 0f ? "West" : "East");
+        }
+
+        private static Renderer CreateMeshObject(string name, PaletteMesh mesh, Transform parent, Material material)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh.Save($"{MeshesDir}/{name}.asset");
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            return renderer;
         }
 
         private static Vector3 GetHighDirection(Shape shape, bool east)
@@ -541,6 +625,28 @@ namespace FlagBandits.Editor
             }
         }
 
+        /// <summary>Flat round plates to drive over, with the gadget floating above.</summary>
+        private static void CreateGadgetPadPair(string name, Vector3 bluePosition, GadgetKind kind, Transform parent, Dictionary<MatId, Material> materials)
+        {
+            float radius = GadgetSetup.LoadSettings().padRadius;
+            PaletteMesh item = GadgetSetup.CreateItemMesh(kind);
+            for (int side = 0; side < 2; side++)
+            {
+                bool east = side == 1;
+                ProBuilderMesh plate = ShapeGenerator.GenerateCylinder(PivotLocation.Center, 20, radius, 0.1f, 0);
+                GameObject pad = plate.gameObject;
+                pad.name = name + (east ? "_E" : "_W");
+                pad.transform.SetParent(parent, false);
+                pad.transform.position = Mirror(bluePosition, east);
+                ApplyMaterial(plate, materials[MatId.Interact]);
+                RemoveColliders(pad);
+
+                Renderer floating = CreateMeshObject($"Item_{kind}", item, pad.transform, PaletteMesh.LoadMaterial());
+                floating.transform.localPosition = Vector3.up * 1.6f;
+                pad.AddComponent<GadgetPad>().Configure(kind, floating.gameObject);
+            }
+        }
+
         /// <summary>Creates the TeamBaseZone with its flag spot and spawn points. Returns the first spawn point.</summary>
         private static Transform CreateTeamBase(string name, Team team, Transform parent)
         {
@@ -605,6 +711,29 @@ namespace FlagBandits.Editor
             if (!spec.Mirrored) go.AddComponent<TrainCrossingLink>();
         }
 
+        private static void CreateMortarSpawn(Transform parent)
+        {
+            Transform mount = parent.Find("SK_C_MortarMount");
+            float halfHeight = mount.GetComponent<BoxCollider>().size.y * 0.5f;
+            mount.gameObject.AddComponent<MortarSpawnPoint>().Configure(halfHeight, LoadMortarSettings());
+        }
+
+        // Section 7.2: a copy of the Ruined Town mortar with more range and a wider, slower shell.
+        private static MortarSettings LoadMortarSettings()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<MortarSettings>(MapMortarSettingsPath);
+            if (settings != null) return settings;
+            settings = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<MortarSettings>(MortarSettingsPath));
+            settings.reloadSeconds = 3.5f;
+            settings.minRange = 16f;
+            settings.maxRange = 46f;
+            settings.splashRadius = 4.5f;
+            settings.flightDuration = 2f;
+            settings.overheadCameraHeight = 44f;
+            AssetDatabase.CreateAsset(settings, MapMortarSettingsPath);
+            return settings;
+        }
+
         private static TrainSettings LoadTrainSettings()
         {
             var settings = AssetDatabase.LoadAssetAtPath<TrainSettings>(TrainSettingsPath);
@@ -624,14 +753,15 @@ namespace FlagBandits.Editor
             // The front of the train is at the body's origin and the wagons follow behind it.
             float spacing = settings.length / WagonCount;
             float boxHeight = settings.height - WheelHeight;
+            var mesh = new PaletteMesh();
             for (int i = 0; i < WagonCount; i++)
             {
                 var center = new Vector3(0f, WheelHeight + boxHeight * 0.5f, -spacing * (i + 0.5f));
-                var size = new Vector3(settings.width, boxHeight, spacing - WagonGap);
-                CreateProp(i == 0 ? "Engine" : $"Wagon_{i}", center, size, body.transform, materials[i == 0 ? MatId.Interact : MatId.Cover]);
+                mesh.AddBox(center, new Vector3(settings.width, boxHeight, spacing - WagonGap), materials[i == 0 ? MatId.Interact : MatId.Cover]);
             }
-            CreateProp("Undercarriage", new Vector3(0f, WheelHeight * 0.5f, -settings.length * 0.5f),
-                new Vector3(settings.width * 0.7f, WheelHeight, settings.length - WagonGap), body.transform, materials[MatId.Ground]);
+            mesh.AddBox(new Vector3(0f, WheelHeight * 0.5f, -settings.length * 0.5f),
+                new Vector3(settings.width * 0.7f, WheelHeight, settings.length - WagonGap), materials[MatId.Ground]);
+            CreateMeshObject("Wagons", mesh, body.transform, PaletteMesh.LoadMaterial());
 
             AudioSource rumble = CreateSound("Rumble", body.transform, new Vector3(0f, 2f, -spacing), true, 8f, 60f);
             AudioSource horn = CreateSound("Horn", train.transform, new Vector3(0f, 2f, 0f), false, 40f, 160f);
@@ -645,29 +775,132 @@ namespace FlagBandits.Editor
             signal.transform.SetParent(parent, false);
             signal.transform.position = new Vector3(0f, 0f, z);
 
-            var lamps = new Renderer[2];
-            for (int side = 0; side < 2; side++)
+            var lamps = new PaletteMesh();
+            foreach (float x in new[] { -SignalPostX, SignalPostX })
             {
-                float x = side == 0 ? -SignalPostX : SignalPostX;
-                CreateProp("Post", new Vector3(x, SignalHeight * 0.5f, 0f), new Vector3(0.2f, SignalHeight, 0.2f), signal.transform, materials[MatId.Wall]);
-                lamps[side] = CreateProp("Lamp", new Vector3(x, SignalHeight, 0f), new Vector3(0.6f, 0.6f, 0.6f), signal.transform, materials[MatId.Signal]);
+                CreateSignalPost(new Vector3(x, SignalHeight * 0.5f, z), signal.transform, materials[MatId.Wall]);
+                lamps.AddBox(new Vector3(x, SignalHeight, 0f), new Vector3(0.6f, 0.6f, 0.6f), materials[MatId.Signal]);
             }
+            Renderer lampRenderer = CreateMeshObject("Lamps", lamps, signal.transform, PaletteMesh.LoadMaterial());
             AudioSource bell = CreateSound("Bell", signal.transform, Vector3.up * SignalHeight, true, 6f, 45f);
-            signal.AddComponent<TrainSignal>().Configure(lamps, bell);
+            signal.AddComponent<TrainSignal>().Configure(new[] { lampRenderer }, bell);
         }
 
-        /// <summary>A moving or blinking box: no collider and not static.</summary>
-        private static Renderer CreateProp(string name, Vector3 localCenter, Vector3 size, Transform parent, Material material)
+        private static WormSettings LoadWormSettings()
         {
-            GameObject prop = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            prop.name = name;
-            RemoveColliders(prop);
-            prop.transform.SetParent(parent, false);
-            prop.transform.localPosition = localCenter;
-            prop.transform.localScale = size;
-            var renderer = prop.GetComponent<MeshRenderer>();
+            var settings = AssetDatabase.LoadAssetAtPath<WormSettings>(WormSettingsPath);
+            if (settings != null) return settings;
+            settings = ScriptableObject.CreateInstance<WormSettings>();
+            AssetDatabase.CreateAsset(settings, WormSettingsPath);
+            return settings;
+        }
+
+        private static void CreateWorm(WormSettings settings, Transform parent, Dictionary<MatId, Material> materials)
+        {
+            var worm = new GameObject("Worm");
+            worm.transform.SetParent(parent, false);
+            Material palette = PaletteMesh.LoadMaterial();
+
+            var bulgeMesh = new PaletteMesh();
+            bulgeMesh.Add(Resources.GetBuiltinResource<Mesh>("Sphere.fbx"), Matrix4x4.Scale(new Vector3(5f, 1.8f, 5f)), materials[MatId.Sand]);
+
+            // Thinner towards the top, with an open ring of teeth. The origin is the lower end.
+            var bodyMesh = new PaletteMesh();
+            for (int i = 0; i < WormSegments; i++)
+            {
+                float width = Mathf.Lerp(3.4f, 2.2f, i / (float)(WormSegments - 1));
+                bodyMesh.AddCylinder(new Vector3(0f, 0.7f + i * 1.3f, 0f), Quaternion.identity, new Vector3(width, 0.6f, width), materials[i % 2 == 0 ? MatId.Cover : MatId.Wood]);
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 side = Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward;
+                bodyMesh.AddBox(new Vector3(0f, 6.9f, 0f) + side * 0.9f, new Vector3(0.25f, 0.9f, 0.25f), materials[MatId.Roof]);
+            }
+
+            var sides = new MapWorm.Side[2];
+            for (int i = 0; i < sides.Length; i++)
+            {
+                bool east = i == 1;
+                string suffix = east ? "_E" : "_W";
+                var holes = new Transform[WormHoles.Length];
+                for (int h = 0; h < holes.Length; h++) holes[h] = CreateWormHole($"WORM_{h + 1}{suffix}", Mirror(WormHoles[h], east), settings.radius, worm.transform, materials);
+
+                Renderer bulge = CreateMeshObject("WormBulge", bulgeMesh, worm.transform, palette);
+                Renderer body = CreateMeshObject("WormBody", bodyMesh, worm.transform, palette);
+                bulge.name += suffix;
+                body.name += suffix;
+                sides[i] = new MapWorm.Side
+                {
+                    holes = holes,
+                    bulge = bulge.transform,
+                    body = body.transform,
+                    burst = CreateSandBurst("WormBurst" + suffix, worm.transform, materials[MatId.Sand]),
+                    rumble = CreateSound("WormRumble" + suffix, bulge.transform, Vector3.zero, true, 8f, 50f)
+                };
+                sides[i].rumble.transform.SetParent(worm.transform, false);
+                sides[i].rumble.transform.position = Mirror(WormHoles[1], east);
+            }
+            worm.AddComponent<MapWorm>().Configure(settings, sides);
+            worm.AddComponent<WormHazard>();
+        }
+
+        // A dark patch as big as the breach, so players learn where the worm comes out.
+        private static Transform CreateWormHole(string name, Vector3 position, float radius, Transform parent, Dictionary<MatId, Material> materials)
+        {
+            ProBuilderMesh mark = ShapeGenerator.GenerateCylinder(PivotLocation.Center, 24, radius, HoleMarkHeight, 0);
+            mark.name = name;
+            mark.transform.SetParent(parent, false);
+            mark.transform.position = position;
+            ApplyMaterial(mark, materials[MatId.Cover]);
+            RemoveColliders(mark.gameObject);
+            return mark.transform;
+        }
+
+        private static ParticleSystem CreateSandBurst(string name, Transform parent, Material material)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f); // the cone points up
+            var particles = go.AddComponent<ParticleSystem>();
+            particles.Stop();
+
+            ParticleSystem.MainModule main = particles.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 0.2f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.5f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(8f, 16f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 0.8f);
+            main.gravityModifier = 2f;
+            main.maxParticles = BurstPieces;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            ParticleSystem.EmissionModule emission = particles.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)BurstPieces) });
+
+            ParticleSystem.ShapeModule shape = particles.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 30f;
+            shape.radius = 2f;
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.mesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             renderer.sharedMaterial = material;
-            return renderer;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return particles;
+        }
+
+        private static void CreateSignalPost(Vector3 center, Transform parent, Material material)
+        {
+            ProBuilderMesh mesh = ShapeGenerator.GenerateCube(PivotLocation.Center, new Vector3(0.2f, SignalHeight, 0.2f));
+            mesh.name = "Post";
+            mesh.transform.SetParent(parent, false);
+            mesh.transform.position = center;
+            ApplyMaterial(mesh, material);
+            RemoveColliders(mesh.gameObject);
         }
 
         private static AudioSource CreateSound(string name, Transform parent, Vector3 localPosition, bool loop, float fullVolumeDistance, float silentDistance)
@@ -719,6 +952,7 @@ namespace FlagBandits.Editor
             SetPrefab(so, "doorPrefab", "LockableDoor");
             SetPrefab(so, "mortarPrefab", "CenterMortar");
             SetPrefab(so, "buggyPrefab", "Buggy");
+            SetPrefab(so, "gadgetsPrefab", "MapGadgets");
             so.FindProperty("sessionName").stringValue = DevSessionName;
             var roomSettings = AssetDatabase.LoadAssetAtPath<RoomSettings>(RoomSettingsPath);
             if (roomSettings != null) so.FindProperty("fixedRegion").stringValue = roomSettings.fixedRegion;

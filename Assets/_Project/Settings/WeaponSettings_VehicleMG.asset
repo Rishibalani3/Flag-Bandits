@@ -29,6 +29,8 @@ MonoBehaviour:
   infiniteAmmo: 1
   startingAmmo: 0
   maxAmmo: 0
+  moveSpeedFactor: 1
+  twoGunsSpeedFactor: 1
   overheatSeconds: 4
   cooldownSeconds: 2.5
   tracerDuration: 0.04

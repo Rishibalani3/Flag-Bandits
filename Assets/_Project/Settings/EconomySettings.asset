@@ -25,7 +25,7 @@ MonoBehaviour:
     carrierStop: 3
     maxFlagCoins: 15
     dailyCap: 400
-    minSeconds: 120
+    minSeconds: 110
     activityBlockSeconds: 10
     minActiveShare: 0.5
   questCoins: 30
@@ -67,3 +67,4 @@ MonoBehaviour:
   chestBigChance: 25
   chestItemChance: 5
   welcomeGiftCoins: 150
+  welcomeGiftItemId: badge_rookie

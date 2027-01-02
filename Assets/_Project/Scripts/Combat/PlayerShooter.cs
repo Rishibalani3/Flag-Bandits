@@ -28,7 +28,7 @@ namespace FlagBandits.Combat
         private WeaponVisuals weaponVisuals;
         private InputAction attackAction;
         private Camera mainCamera;
-        private float nextFireTime;
+        private ShotTimer shotTimer;
         private Material tracerMaterial;
         private Material flashMaterial;
 
@@ -150,7 +150,7 @@ namespace FlagBandits.Combat
                 if (touchFire) wantsToFire = true;
             }
 
-            if (wantsToFire && Time.time >= nextFireTime)
+            if (wantsToFire && shotTimer.TryShoot(Time.time, Time.deltaTime, weaponSettings.fireRate))
             {
                 Shoot();
             }
@@ -164,8 +164,6 @@ namespace FlagBandits.Combat
 
         private void Shoot()
         {
-            nextFireTime = Time.time + (1f / Mathf.Max(0.01f, weaponSettings.fireRate));
-
             if (mainCamera == null)
             {
                 mainCamera = Camera.main;
@@ -267,6 +265,7 @@ namespace FlagBandits.Combat
                         transform.position,
                         weaponSettings.maxRange
                     );
+                    totalDamage *= NetworkBuggy.GetShotDamageShare(victimNetHealth.GetComponent<NetworkPlayer>());
                 }
                 else if (target is NetworkBuggy buggy)
                 {
@@ -394,7 +393,7 @@ namespace FlagBandits.Combat
                 {
                     CrosshairUI.TriggerHitMarker();
                     UISoundEffects.PlayHitMarker(true);
-                    HudEvents.NotifyDamageDealt(bestHit.point, weaponSettings.damage, true);
+                    HudEvents.NotifyDamageDealt(bestHit.point, weaponSettings.damage * NetworkBuggy.GetStabDamageShare(bestTarget as Component), true);
                     SpawnImpactSpark(bestHit.point, bestHit.normal);
                 }
             }
@@ -642,7 +641,7 @@ namespace FlagBandits.Combat
             for (int i = 0; i < hits.Length; i++)
             {
                 Transform hitRoot = hits[i].transform.root;
-                if (hitRoot != rootTransform && (vehicleRoot == null || hitRoot != vehicleRoot))
+                if (hitRoot != rootTransform && (vehicleRoot == null || !vehicleRider.IsOwnCrew(hitRoot)))
                 {
                     closestHit = hits[i];
                     return true;

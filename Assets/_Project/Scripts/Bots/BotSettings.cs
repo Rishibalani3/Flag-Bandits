@@ -25,6 +25,9 @@ namespace FlagBandits.Bots
         [Tooltip("Seconds a client waits after becoming host before adding or removing bots")]
         public float hostTakeoverDelay = 1f;
 
+        [Tooltip("A bot that is one too many may finish its fight for this long before it has to leave. A bot with the flag always stays")]
+        public float leaveMaxWaitSeconds = 8f;
+
         [Header("Movement")]
         [Tooltip("Run speed in m/s (human walk = 6, sprint = 9)")]
         public float moveSpeed = 6.5f;
@@ -57,6 +60,9 @@ namespace FlagBandits.Bots
         [Tooltip("Seconds without progress before the bot drops its path and plans again")]
         public float stuckSeconds = 2.5f;
 
+        [Tooltip("Seconds away from any walkable ground before the bot is put back at its base")]
+        public float lostSeconds = 2f;
+
         [Header("Goals")]
         [Tooltip("Seconds between goal decisions")]
         public float thinkInterval = 0.25f;
@@ -73,6 +79,9 @@ namespace FlagBandits.Bots
 
         [Tooltip("Attackers wait at this distance (m) from the enemy flag. The bases are about 67 m apart")]
         public float rallyDistance = 42f;
+
+        [Tooltip("On long maps attackers wait this close (m) to their own flag instead. Only counts where that is farther from the enemy flag than rallyDistance plus rallySlack, so not on Ruined Town")]
+        public float rallyFromHome = 25f;
 
         [Tooltip("Attackers up to this much farther (m) from the enemy flag already count as arrived")]
         public float rallySlack = 6f;
@@ -126,6 +135,56 @@ namespace FlagBandits.Bots
 
         [Tooltip("Seconds between searches for a pickup")]
         public float pickupSearchInterval = 1f;
+
+        [Header("Buggies: Riding as Gunner")]
+        [Tooltip("Attackers look for a buggy with a human teammate at the wheel within this distance (m)")]
+        public float rideSearchRadius = 12f;
+
+        [Tooltip("They only get in while it is slower than this (m/s)")]
+        public float rideBoardSpeed = 3f;
+
+        [Tooltip("This close (m) to the flag they want, or to their own base with the flag, they get out")]
+        public float rideLeaveDistance = 14f;
+
+        [Tooltip("They only get out while it is slower than this (m/s)")]
+        public float rideLeaveSpeed = 6f;
+
+        [Tooltip("Seconds without a driver before they get out")]
+        public float rideDriverlessSeconds = 2f;
+
+        [Tooltip("Slower than this (m/s) counts as standing still")]
+        public float rideStandingSpeed = 1f;
+
+        [Tooltip("Seconds of standing still before they get out")]
+        public float rideStandingSeconds = 10f;
+
+        [Tooltip("Seconds after getting out before they want a ride again. A bot that got out to fetch the flag may return with it at once")]
+        public float rideAgainSeconds = 10f;
+
+        [Tooltip("Max distance (m) at which a bot gunner can see and shoot an enemy")]
+        public float gunnerSightRange = 45f;
+
+        [Tooltip("How fast a bot swings the mounted gun around (degrees per second)")]
+        public float gunnerTurnSpeed = 200f;
+
+        [Tooltip("The gun fires once it points this close to the target (degrees)")]
+        public float gunnerOnTargetDegrees = 4f;
+
+        [Header("Buggies: Stepping Aside")]
+        [Tooltip("Bots notice an enemy buggy that would hit them within this many seconds")]
+        public float dodgeLookAheadSeconds = 1f;
+
+        [Tooltip("Seconds until they start to move. Varies by 30%")]
+        public float dodgeReactionSeconds = 0.35f;
+
+        [Tooltip("Free space (m) they want between themselves and the buggy")]
+        public float dodgeMargin = 0.8f;
+
+        [Tooltip("They step to the other side if there is less walkable ground than this (m)")]
+        public float dodgeRoom = 2.5f;
+
+        [Tooltip("Buggies further above or below them than this (m) are ignored")]
+        public float dodgeMaxHeight = 3f;
 
         [Header("New Player Help")]
         [Tooltip("Bots are easier for this many of a player's first matches, only while they are the only human. 0 = off")]

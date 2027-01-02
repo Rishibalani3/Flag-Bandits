@@ -25,6 +25,10 @@ namespace FlagBandits.UI
         [SerializeField] private TMP_Text ammoText;
         [SerializeField] private Button selectButton;
 
+        private static readonly Vector2 TagSize = new Vector2(104f, 40f);
+
+        private RectTransform tagRoot;
+        private TMP_Text tagText;
         private bool isActiveState;
         private Vector3 targetScale = Vector3.one;
         private float targetLiftY;
@@ -91,6 +95,26 @@ namespace FlagBandits.UI
             }
 
             ApplyPalette(isActive, isAvailable, isLockedByFlag, isLowAmmo);
+        }
+
+        /// <summary>Small label on the top edge of the card, for example "SLOW". Null hides it.</summary>
+        public void SetTag(string label)
+        {
+            bool isShown = !string.IsNullOrEmpty(label);
+            if (isShown && tagRoot == null) BuildTag();
+            if (tagRoot == null) return;
+            if (tagRoot.gameObject.activeSelf != isShown) tagRoot.gameObject.SetActive(isShown);
+            if (isShown) tagText.text = label;
+        }
+
+        private void BuildTag()
+        {
+            UITheme uiTheme = MobileUiFactory.ResolveTheme(theme);
+            Vector2 topRight = Vector2.one;
+            tagRoot = MobileUiFactory.CreateRect("Tag", animatedRoot, topRight, topRight, new Vector2(1f, 0.75f), Vector2.zero, TagSize);
+            MobileUiFactory.AddImage(tagRoot, uiTheme.pillSprite, uiTheme.bg, sliced: true, raycastTarget: false);
+            tagText = MobileUiFactory.AddText(MobileUiFactory.CreateStretched("Text", tagRoot), uiTheme, uiTheme.minFontSize,
+                uiTheme.accent, TextAlignmentOptions.Center, string.Empty);
         }
 
         private void ApplyPalette(bool isActive, bool isAvailable, bool isLockedByFlag, bool isLowAmmo)

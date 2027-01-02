@@ -81,3 +81,15 @@ MonoBehaviour:
   shotgunSprite: {fileID: 21300000, guid: c2ee43c0586139c488c018839bc2ec66, type: 3}
   meleeSprite: {fileID: 21300000, guid: 37c20b402b2d6914c8ea5740f827289c, type: 3}
   grenadeSprite: {fileID: 21300000, guid: 377cb40452ef5794583d2684a37906d2, type: 3}
+  sprintSprite: {fileID: 21300000, guid: 8f87029f179682b43b273ffdba28152b, type: 3}
+  rarityRare: {r: 0.70980394, g: 0.48235294, b: 1, a: 1}
+  coinSprite: {fileID: 21300000, guid: b5a3ec2606e6fdf4bb918a63d9ea90cd, type: 3}
+  starSprite: {fileID: 21300000, guid: 36d701e3032b4b74e822b94d87ca0e03, type: 3}
+  chestSprite: {fileID: 21300000, guid: 2ff54dd5d7354144c993352b4892b2da, type: 3}
+  giftSprite: {fileID: 21300000, guid: 72bc579e2e3b58145918aae6dd471e6b, type: 3}
+  shopBagSprite: {fileID: 21300000, guid: 7b056ee7558b3254a834d44d3121708c, type: 3}
+  playVideoSprite: {fileID: 21300000, guid: ca02128e18f36504fa6de94f0dad4ab1, type: 3}
+  fuelArcSize: 142
+  fuelArcDegrees: 100
+  thinRingSprite: {fileID: 21300000, guid: e78349edf0cb3db4cbe8e3133007b56c, type: 3}
+  flameSprite: {fileID: 21300000, guid: 090cf1c892ce9f14ab63d2a94dbedd29, type: 3}

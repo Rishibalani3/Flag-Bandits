@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 using TMPro;
 using FlagBandits.Combat;
@@ -28,9 +29,17 @@ namespace FlagBandits.UI
 
         [Header("Weapon Loadout Dock")]
         [SerializeField] private UIWeaponSlotCard pistolCard;
-        [SerializeField] private UIWeaponSlotCard specialCard;
+        [FormerlySerializedAs("specialCard")]
+        [SerializeField] private UIWeaponSlotCard rifleCard;
+        [SerializeField] private UIWeaponSlotCard shotgunCard;
         [SerializeField] private UIWeaponSlotCard meleeCard;
         [SerializeField] private UIWeaponSlotCard grenadeCard;
+
+        private const float LowAmmoShare = 0.25f;
+
+        // Ammo text per weapon slot, rebuilt only when the number changes
+        private readonly int[] shownAmmo = new int[WeaponLoadout.SlotCount];
+        private readonly string[] ammoTexts = new string[WeaponLoadout.SlotCount];
 
         private Team lastTeam = (Team)(-1);
         private float lastObservedHealth = -1f;
@@ -198,7 +207,8 @@ namespace FlagBandits.UI
             {
                 boundLoadout = loadout;
                 if (pistolCard != null) pistolCard.BindClick(() => boundLoadout?.SelectSlot(WeaponLoadout.SlotPistol));
-                if (specialCard != null) specialCard.BindClick(() => boundLoadout?.SelectSlot(WeaponLoadout.SlotSpecial));
+                if (rifleCard != null) rifleCard.BindClick(() => boundLoadout?.SelectSlot(WeaponLoadout.SlotRifle));
+                if (shotgunCard != null) shotgunCard.BindClick(() => boundLoadout?.SelectSlot(WeaponLoadout.SlotShotgun));
                 if (meleeCard != null) meleeCard.BindClick(() => boundLoadout?.SelectSlot(WeaponLoadout.SlotMelee));
             }
 
@@ -218,33 +228,18 @@ namespace FlagBandits.UI
                     isLockedByFlag: false);
             }
 
-            if (specialCard != null)
-            {
-                WeaponSettings spec = loadout.SpecialWeapon;
-                bool hasSpecial = spec != null && loadout.SpecialAmmo > 0;
-                Sprite specSprite = hasSpecial ? theme.GetWeaponSprite(spec.weaponType) : theme.rifleSprite;
-                string ammoStr = hasSpecial ? $"{loadout.SpecialAmmo}/{loadout.SpecialMaxAmmo}" : "EMPTY";
-                bool lowAmmo = hasSpecial && spec.maxAmmo > 0 && (loadout.SpecialAmmo / (float)spec.maxAmmo) <= 0.25f;
-
-                specialCard.SetState(
-                    "2",
-                    specSprite,
-                    ammoStr,
-                    isActive: !carrying && activeSlot == WeaponLoadout.SlotSpecial && hasSpecial,
-                    isAvailable: hasSpecial,
-                    isLockedByFlag: carrying,
-                    isLowAmmo: lowAmmo);
-            }
+            RefreshGunCard(rifleCard, loadout, WeaponLoadout.SlotRifle, "2");
+            RefreshGunCard(shotgunCard, loadout, WeaponLoadout.SlotShotgun, "3");
 
             if (meleeCard != null)
             {
                 meleeCard.SetState(
-                    "3",
+                    "4",
                     theme.meleeSprite,
                     "MELEE",
-                    isActive: !carrying && activeSlot == WeaponLoadout.SlotMelee,
+                    isActive: activeSlot == WeaponLoadout.SlotMelee,
                     isAvailable: true,
-                    isLockedByFlag: carrying);
+                    isLockedByFlag: false);
             }
 
             if (grenadeCard != null)
@@ -258,6 +253,35 @@ namespace FlagBandits.UI
                     isAvailable: hasNades,
                     isLockedByFlag: carrying);
             }
+        }
+
+        // Touch screens have no room for a gun you don't own, so its card is hidden there.
+        private void RefreshGunCard(UIWeaponSlotCard card, WeaponLoadout loadout, int slot, string keyLabel)
+        {
+            if (card == null) return;
+
+            bool isOwned = loadout.Owns(slot);
+            bool isShown = isOwned || !MobileInputState.ShouldShowTouchControls;
+            if (card.gameObject.activeSelf != isShown) card.gameObject.SetActive(isShown);
+            if (!isShown) return;
+
+            WeaponSettings gun = loadout.GetWeapon(slot);
+            int shots = loadout.GetAmmo(slot);
+            if (ammoTexts[slot] == null || shownAmmo[slot] != shots)
+            {
+                shownAmmo[slot] = shots;
+                ammoTexts[slot] = isOwned ? $"{shots}/{gun.maxAmmo}" : "EMPTY";
+            }
+            card.SetState(
+                keyLabel,
+                theme.GetWeaponSprite(gun.weaponType),
+                ammoTexts[slot],
+                isActive: loadout.ActiveSlot == slot,
+                isAvailable: isOwned,
+                isLockedByFlag: loadout.IsLockedByFlag(slot),
+                isLowAmmo: isOwned && shots <= gun.maxAmmo * LowAmmoShare);
+            bool showSlow = isOwned && loadout.IsCarryingFlag && !loadout.IsLockedByFlag(slot);
+            card.SetTag(showSlow && strings != null ? strings.carrierSlowTag : null);
         }
 
         private static void SetBarFill(Image img, float pct)

@@ -49,6 +49,8 @@ namespace FlagBandits.Economy
         public CosmeticItem[] packItems;
 
         [Header("Look")]
+        [Tooltip("PLACEHOLDER ART: the look is a generated shape. Untick once real art is in (build step 6)")]
+        public bool placeholderArt;
         [Tooltip("Hat mesh or capture effect particles")]
         public GameObject prefab;
         [Tooltip("Weapon wrap")]

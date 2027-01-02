@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using FlagBandits.Combat;
 using FlagBandits.Gameplay;
+using FlagBandits.UI;
 
 namespace FlagBandits.Player
 {
@@ -14,8 +16,12 @@ namespace FlagBandits.Player
         [Header("References")]
         [SerializeField] private Transform cameraTransform;
 
+        // Covers frames without a network tick
+        private const float SprintMemorySeconds = 0.1f;
+
         private CharacterController controller;
         private PlayerInput playerInput;
+        private WeaponLoadout weaponLoadout;
         private InputAction moveAction;
         private InputAction jumpAction;
         private InputAction sprintAction;
@@ -28,6 +34,17 @@ namespace FlagBandits.Player
         private float jumpBufferTimer;
         private float coyoteTimer;
         private Vector2 lastInput;
+        private bool touchSprint;
+        private float lastSprintTime = float.NegativeInfinity;
+
+        private PlayerJetpack jetpack; // null on maps without one
+        private bool isJumpHeld;
+        private bool isWaitingForJumpTop;
+        private bool isThrustCutByCeiling;
+        private bool hasPressedJumpSinceGround;
+        private readonly TouchFlyInput touchFly = new TouchFlyInput();
+        private readonly RingBoost ringBoost = new RingBoost();
+        private Vector3 lastStepPosition;
 
         private LadderZone activeLadder;
         private float ladderDetachCooldown;
@@ -41,6 +58,8 @@ namespace FlagBandits.Player
 
         public bool IsGrounded => isGrounded;
         public bool IsMoving { get; private set; }
+        /// <summary>Sprint is on and the body really moves that fast, so not against a wall.</summary>
+        public bool IsSprinting => Time.time - lastSprintTime < SprintMemorySeconds;
         public bool IsClimbingLadder => activeLadder != null;
         public bool IsOperatingMortar => isOperatingMortar;
         /// <summary>Set by VehicleRider while this player sits at a buggy's wheel.</summary>
@@ -68,6 +87,7 @@ namespace FlagBandits.Player
         {
             controller = GetComponent<CharacterController>();
             playerInput = GetComponent<PlayerInput>();
+            weaponLoadout = GetComponent<WeaponLoadout>();
             ladderMask = LayerMask.GetMask("Ladder");
 
             if (cameraTransform == null && Camera.main != null)
@@ -87,6 +107,8 @@ namespace FlagBandits.Player
         {
             DetachFromLadder(0f);
             isOperatingMortar = false;
+            isJumpHeld = false;
+            if (jetpack != null) jetpack.StopThrust();
             FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
             moveAction?.Disable();
             jumpAction?.Disable();
@@ -100,6 +122,25 @@ namespace FlagBandits.Player
                 spawnPosition = transform.position;
                 spawnRotation = transform.rotation;
             }
+
+            AddJetpackIfMapHasOne();
+        }
+
+        private void AddJetpackIfMapHasOne()
+        {
+            MapRules rules = MapRulesSource.Current;
+            if (rules == null || !rules.jetpackEnabled) return;
+
+            JetpackSettings jetpackSettings = settings != null ? settings.jetpack : null;
+            if (jetpackSettings == null) jetpackSettings = ScriptableObject.CreateInstance<JetpackSettings>();
+
+            lastStepPosition = transform.position;
+            jetpack = gameObject.AddComponent<PlayerJetpack>();
+            jetpack.Setup(jetpackSettings);
+            jetpack.SetCarryingFlag(isCarryingFlag);
+
+            // Flames for every player, and the fuel display and hint for this one
+            new GameObject("JetpackEffects", typeof(JetpackFuelUI), typeof(JetpackHintUI)).AddComponent<JetpackFlames>().Setup(jetpackSettings);
         }
 
         private void SetupInputActions()
@@ -132,6 +173,10 @@ namespace FlagBandits.Player
             {
                 jumpRequested = true;
             }
+
+            isJumpHeld = !FlagBandits.UI.MobileInputState.IsEditingLayout
+                && ((jumpAction != null && jumpAction.IsPressed())
+                    || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed));
 
             // In offline mode (no Fusion runner), drive movement from Unity's Update
             if (!IsNetworked)
@@ -187,11 +232,13 @@ namespace FlagBandits.Player
 
             if (activeLadder != null)
             {
+                if (jetpack != null) jetpack.EndFlight();
                 FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), "Climbing ladder", 5);
                 HandleLadderClimb(deltaTime);
                 return;
             }
 
+            RideWhale(deltaTime);
             CheckGrounded();
             Vector3 moveDirection = HandleMovement(deltaTime);
             HandleJumpAndGravity(deltaTime);
@@ -211,8 +258,25 @@ namespace FlagBandits.Player
             }
         }
 
+        // The back of a sky whale takes you along (MAP_SKY_ISLANDS.md 7.3).
+        private void RideWhale(float deltaTime)
+        {
+            if (jetpack == null || !MapClock.TryGetTickTime(out float time)) return;
+            Vector3 feet = transform.position + controller.center + Vector3.down * (controller.height * 0.5f);
+            if (!SkyWhale.TryCarry(feet, time - deltaTime, time, out Vector3 step) || !isGrounded) return;
+            // Pressed down a little, because a level move makes the controller report "in the air".
+            controller.Move(step + Vector3.down * controller.skinWidth);
+        }
+
         private void CheckFallReset()
         {
+            MapRules rules = MapRulesSource.Current;
+            if (rules != null && rules.fallKills && IsNetworked && TryGetComponent(out Network.NetworkHealth health))
+            {
+                if (transform.position.y < rules.killY) health.ApplyFallDeath(rules);
+                return;
+            }
+
             float resetThreshold = settings != null ? settings.fallResetY : -10f;
             if (transform.position.y < resetThreshold)
             {
@@ -233,6 +297,11 @@ namespace FlagBandits.Player
             transform.position = spawnPosition;
             transform.rotation = spawnRotation;
             verticalVelocity = Vector3.zero;
+            isWaitingForJumpTop = false;
+            isThrustCutByCeiling = false;
+            ringBoost.Stop();
+            lastStepPosition = spawnPosition;
+            if (jetpack != null) jetpack.RestartAtSpawn();
 
             if (controller != null && !keepControllerDisabled)
             {
@@ -343,7 +412,7 @@ namespace FlagBandits.Player
 
             bool isSprinting = ((sprintAction != null && sprintAction.IsPressed())
                 || (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed))
-                || FlagBandits.UI.MobileInputState.SprintHeld)
+                || IsTouchSprintOn())
                 && !isCarryingFlag;
             float targetSpeed = isSprinting ? settings.sprintSpeed : settings.walkSpeed;
 
@@ -351,9 +420,27 @@ namespace FlagBandits.Player
             {
                 targetSpeed *= settings.flagCarrierSpeedMultiplier;
             }
+            if (weaponLoadout != null) targetSpeed *= weaponLoadout.MoveSpeedFactor;
 
+            if (jetpack != null) targetSpeed = GetJetpackMapSpeed(targetSpeed); // after every other speed change
+
+            Vector3 start = transform.position;
             controller.Move(moveDirection * (targetSpeed * deltaTime));
+            if (isSprinting)
+            {
+                Vector3 step = transform.position - start;
+                step.y = 0f;
+                if (step.magnitude > settings.sprintMinSpeed * deltaTime) lastSprintTime = Time.time;
+            }
             return moveDirection;
+        }
+
+        // With the sprint button a jump keeps the speed it started with, until you land (MAP_SKY_ISLANDS.md 17.4).
+        private bool IsTouchSprintOn()
+        {
+            bool keepsTakeOffSpeed = !isGrounded && SettingsStore.SprintMode == TouchSprintMode.SprintButton;
+            if (!keepsTakeOffSpeed) touchSprint = MobileInputState.SprintHeld;
+            return touchSprint;
         }
 
         private void TryAttachToLadder(Vector3 moveDirection)
@@ -402,6 +489,8 @@ namespace FlagBandits.Player
                 coyoteTimer = 0f;
                 DetachFromLadder(0.35f);
                 verticalVelocity.y = Mathf.Sqrt(2f * settings.jumpHeight * -settings.gravity);
+                isWaitingForJumpTop = true;
+                hasPressedJumpSinceGround = true;
                 return;
             }
 
@@ -504,6 +593,15 @@ namespace FlagBandits.Player
 
         private void HandleJumpAndGravity(float deltaTime)
         {
+            if (jumpRequested || isGrounded)
+            {
+                // A new press starts the jetpack at once. If that press is a jump, it waits again below.
+                isWaitingForJumpTop = false;
+                isThrustCutByCeiling = false;
+                hasPressedJumpSinceGround = jumpRequested;
+                if (isGrounded && jetpack != null) jetpack.EndFlight();
+            }
+
             if (jumpRequested)
             {
                 jumpBufferTimer = settings != null ? settings.jumpBufferTime : 0.12f;
@@ -525,10 +623,68 @@ namespace FlagBandits.Player
                 jumpBufferTimer = 0f;
                 coyoteTimer = 0f;
                 isGrounded = false;
+                isWaitingForJumpTop = true;
+                hasPressedJumpSinceGround = true;
             }
 
             verticalVelocity.y += settings.gravity * deltaTime;
-            controller.Move(verticalVelocity * deltaTime);
+            Vector3 velocity = verticalVelocity;
+            if (jetpack != null)
+            {
+                ApplyUpdraft();
+                ApplyJetpack(deltaTime);
+                velocity = verticalVelocity + ringBoost.Tick(deltaTime);
+            }
+
+            CollisionFlags hit = controller.Move(velocity * deltaTime);
+            if (jetpack != null && (hit & CollisionFlags.Above) != 0 && verticalVelocity.y > 0f)
+            {
+                // Without the cut, holding Jump would press the player against the ceiling until the tank is empty.
+                verticalVelocity.y = 0f;
+                isThrustCutByCeiling = true;
+            }
+            if (jetpack != null) CheckRings();
+        }
+
+        private float GetJetpackMapSpeed(float speed)
+        {
+            if (ringBoost.IsActive) return 0f; // the push replaces walking
+            // The gaps are made for this speed, so a carrier in the air keeps it with any weapon in hand.
+            if (isCarryingFlag && !isGrounded) return settings.walkSpeed * settings.flagCarrierSpeedMultiplier;
+            return jetpack.LimitSpeed(speed);
+        }
+
+        private void ApplyUpdraft()
+        {
+            Vector3 feet = transform.position + controller.center + Vector3.down * (controller.height * 0.5f);
+            if (!Updraft.TryFind(feet, out UpdraftSettings updraft)) return;
+
+            verticalVelocity.y = Mathf.Max(verticalVelocity.y, updraft.riseSpeed);
+            isGrounded = false;
+            isWaitingForJumpTop = jetpack.WaitsForJumpTop; // like a jump: nothing burns until the rise is over
+            if (updraft.refuels) jetpack.AddFuel(jetpack.FuelSeconds);
+        }
+
+        private void CheckRings()
+        {
+            Vector3 position = transform.position;
+            if (ringBoost.TryStart(lastStepPosition, position, isCarryingFlag))
+            {
+                jetpack.AddFuel(jetpack.FuelSeconds);
+                verticalVelocity.y = Mathf.Max(0f, verticalVelocity.y);
+                UISoundEffects.PlayBoost();
+            }
+            lastStepPosition = position;
+        }
+
+        private void ApplyJetpack(float deltaTime)
+        {
+            if (verticalVelocity.y <= 0f || !jetpack.WaitsForJumpTop) isWaitingForJumpTop = false;
+
+            bool isFlyHeld = touchFly.IsHeld(jetpack.TouchFlyMode, hasPressedJumpSinceGround) || isJumpHeld;
+            jetpack.IsHeldByStick = touchFly.IsHeldByStick;
+            bool wantsThrust = isFlyHeld && !isWaitingForJumpTop && !isThrustCutByCeiling && !AreHandsBusy;
+            verticalVelocity.y = jetpack.Tick(verticalVelocity.y, wantsThrust, isGrounded, deltaTime);
         }
 
         public void FaceAimDirection(bool instant = false)
@@ -556,9 +712,21 @@ namespace FlagBandits.Player
             }
         }
 
+        /// <summary>Throws the player straight up, for example when the worm breaches. They keep their air control.</summary>
+        public void Launch(float upSpeed)
+        {
+            DetachFromLadder(0.35f);
+            jumpRequested = false;
+            jumpBufferTimer = 0f;
+            coyoteTimer = 0f;
+            verticalVelocity = Vector3.up * upSpeed;
+            controller.Move(Vector3.up * 0.05f); // off the ground, or the next step still counts as standing
+        }
+
         public void SetCarryingFlag(bool carrying)
         {
             isCarryingFlag = carrying;
+            if (jetpack != null) jetpack.SetCarryingFlag(carrying);
         }
 
         public void SetCameraTransform(Transform cam)

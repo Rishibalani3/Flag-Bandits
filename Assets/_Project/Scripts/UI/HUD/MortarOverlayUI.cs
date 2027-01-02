@@ -36,6 +36,7 @@ namespace FlagBandits.UI
                 exitButton.BindClick(() =>
                 {
                     if (NetworkMortar.Instance != null) NetworkMortar.Instance.RequestLocalExit();
+                    if (TryGetMyCannon(out _, out AACannonOperator cannonOperator)) cannonOperator.RequestExit();
                 });
             }
         }
@@ -43,7 +44,8 @@ namespace FlagBandits.UI
         private void Update()
         {
             var mortar = NetworkMortar.Instance;
-            bool active = mortar != null && mortar.IsLocalOperating;
+            bool atCannon = TryGetMyCannon(out NetworkAACannon cannon, out _);
+            bool active = atCannon || (mortar != null && mortar.IsLocalOperating);
 
             if (rootPanel != null && rootPanel.activeSelf != active)
             {
@@ -53,7 +55,7 @@ namespace FlagBandits.UI
 
             if (reloadRingFill != null)
             {
-                float progress = mortar.ReloadProgress01;
+                float progress = atCannon ? cannon.ReloadProgress01 : mortar.ReloadProgress01;
                 reloadRingFill.fillAmount = progress;
                 if (theme != null)
                 {
@@ -63,7 +65,7 @@ namespace FlagBandits.UI
 
             if (reloadStatusText != null)
             {
-                float rem = mortar.ReloadRemainingSeconds;
+                float rem = atCannon ? cannon.ReloadRemainingSeconds : mortar.ReloadRemainingSeconds;
                 reloadStatusText.text = rem <= 0.05f ? "READY" : $"{rem:0.0}s";
             }
 
@@ -75,6 +77,14 @@ namespace FlagBandits.UI
                     exposedWarningRoot.SetActive(exposed);
                 }
             }
+        }
+
+        /// <summary>The anti-air cannon of Sky Islands, while this player operates it. It uses the same overlay.</summary>
+        private static bool TryGetMyCannon(out NetworkAACannon cannon, out AACannonOperator cannonOperator)
+        {
+            cannon = NetworkAACannon.Active;
+            cannonOperator = null;
+            return cannon != null && cannon.TryGetComponent(out cannonOperator) && cannonOperator.IsOperating;
         }
 
         private static bool CheckEnemyDangerNearMortar(NetworkPlayer local)

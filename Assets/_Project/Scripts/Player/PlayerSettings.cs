@@ -82,9 +82,48 @@ namespace FlagBandits.Player
         [Tooltip("Extra distance (m) before the character is shown again, to avoid flicker")]
         [Min(0f)] public float cameraHideBodyHysteresis = 0.15f;
 
+        [Header("Sprint You Can See")]
+        [Tooltip("Zoom-out and dust only show when the body really moves faster than this (m/s)")]
+        [Min(0f)] public float sprintMinSpeed = 7f;
+
+        [Tooltip("Degrees added to the camera's field of view while sprinting")]
+        [Range(0f, 25f)] public float sprintFovBoost = 8f;
+
+        [Tooltip("Seconds until the zoom-out is complete")]
+        [Min(0.01f)] public float sprintFovInSeconds = 0.2f;
+
+        [Tooltip("Seconds until the view is normal again")]
+        [Min(0.01f)] public float sprintFovOutSeconds = 0.25f;
+
+        [Tooltip("Seconds between two dust puffs of one player")]
+        [Min(0.05f)] public float sprintDustInterval = 0.3f;
+
+        [Tooltip("Players farther from the camera than this (m) leave no dust")]
+        [Min(0f)] public float sprintDustRange = 25f;
+
+        [Tooltip("Dust pieces alive at once, for all players together")]
+        [Min(0)] public int sprintDustMaxPieces = 24;
+
+        [Min(1)] public int sprintDustPiecesPerPuff = 3;
+
+        [Tooltip("Size of one piece (m)")]
+        [Min(0.01f)] public float sprintDustSize = 0.28f;
+
+        [Tooltip("Seconds until a piece is gone")]
+        [Min(0.05f)] public float sprintDustSeconds = 0.45f;
+
+        public Color sprintDustColor = new Color(0.86f, 0.78f, 0.64f);
+
+        [Tooltip("No dust when empty")]
+        public Material sprintDustMaterial;
+
         [Header("Mobile")]
         [Tooltip("Touch stick and aim assist values. Code defaults are used when empty")]
         public MobileControlsSettings mobileControls;
+
+        [Header("Jetpack")]
+        [Tooltip("Only used on maps whose MapRules turn the jetpack on. Code defaults are used when empty")]
+        public JetpackSettings jetpack;
 
         [Header("Fall & Boundaries")]
         [Tooltip("Y-level below which the player resets back to spawn")]

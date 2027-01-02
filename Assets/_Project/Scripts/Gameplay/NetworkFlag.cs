@@ -4,6 +4,7 @@ using System.Linq;
 using UnityEngine;
 using Fusion;
 using FlagBandits.Network;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Gameplay
 {
@@ -39,12 +40,17 @@ namespace FlagBandits.Gameplay
         [Networked] public NetworkId CarrierId { get; set; }
         [Networked] public Vector3 WorldAnchorPosition { get; set; }
         [Networked] public TickTimer ReturnTimer { get; set; }
+        // Who put the flag down on purpose, and until when they can't take it again. Networked for a new Master Client.
+        [Networked] private NetworkId DropperId { get; set; }
+        [Networked] private TickTimer DropperTimer { get; set; }
 
         public event Action<NetworkFlag, FlagState, FlagState> OnFlagStateChanged;
 
         public Team Team => (Object != null && Object.IsValid && OwningTeam != Team.None) ? OwningTeam : flagTeam;
         public CTFSettings Settings => settings;
         public Vector3 BasePosition => basePosition;
+        /// <summary>Whales and Cracker stones: they move or vanish, so a flag never lands on them.</summary>
+        public static int MovingGroundLayers => LayerMask.GetMask("MovingPlatform");
 
         private Vector3 basePosition;
         private Quaternion baseRotation = Quaternion.identity;
@@ -62,6 +68,7 @@ namespace FlagBandits.Gameplay
         private float MaxHeightDiff => settings != null ? settings.maxInteractionHeightDiff : 2.5f;
         private float DroppedReturnDelay => settings != null ? settings.flagDroppedReturnDelay : 10f;
         private float DropCooldown => settings != null ? settings.flagPickupCooldownAfterDrop : 0.5f;
+        private float DropperCooldown => settings != null ? settings.flagDropperPickupCooldown : 1.5f;
         private float PostRespawnDelay => settings != null && settings.postRespawnPickupDelay > 0f ? settings.postRespawnPickupDelay : 0.5f;
         private bool TouchOwnToReturn => settings == null || settings.touchOwnDroppedFlagToReturn;
         private bool RequireOwnFlagAtBaseToScore => settings == null || settings.requireOwnFlagAtBaseToScore;
@@ -141,6 +148,12 @@ namespace FlagBandits.Gameplay
             TeamView.OnChanged += ApplyTeamColors;
             UpdateVisualTransform();
             gameObject.name = $"Flag_{Team}";
+
+            if (HasBalloon(out _))
+            {
+                bool hasBanner = teamColoredRenderers != null && teamColoredRenderers.Length > 0;
+                gameObject.AddComponent<FlagBalloon>().Setup(this, hasBanner ? teamColoredRenderers[0] : null);
+            }
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -219,6 +232,24 @@ namespace FlagBandits.Gameplay
             transform.SetPositionAndRotation(basePosition, baseRotation);
 
             Debug.Log($"[NetworkFlag] {Team} flag returned to base.");
+        }
+
+        /// <summary>
+        /// The carrier wants to put the flag down. Only their own client may ask, and the Master Client decides.
+        /// </summary>
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        public void RPC_RequestDrop(RpcInfo info = default)
+        {
+            if (State != FlagState.Carried) return;
+            if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.State == MatchState.Ended) return;
+            if (!NetworkPlayer.TryGetPlayer(CarrierId, out NetworkPlayer carrier) || carrier.IsBot || carrier.IsDead) return;
+
+            PlayerRef asker = info.IsInvokeLocal ? Runner.LocalPlayer : info.Source;
+            if (carrier.Object.StateAuthority != asker) return;
+
+            DropperId = CarrierId;
+            DropperTimer = TickTimer.CreateFromSeconds(Runner, DropperCooldown);
+            DropAt(carrier.transform.position);
         }
 
         private void TickAtBase()
@@ -317,7 +348,8 @@ namespace FlagBandits.Gameplay
         private bool TryResolveGroundDropPosition(Vector3 originPos, out Vector3 groundPos)
         {
             Vector3 probeStart = originPos + Vector3.up * 1.0f;
-            var hits = Physics.RaycastAll(probeStart, Vector3.down, 25f, ~0, QueryTriggerInteraction.Ignore);
+            // Not on a ladder's rungs, and not on a buggy that drives off.
+            var hits = Physics.RaycastAll(probeStart, Vector3.down, 25f, ~LayerMask.GetMask("Ladder"), QueryTriggerInteraction.Ignore);
             float closestDist = float.MaxValue;
             Vector3 bestPoint = originPos;
             bool foundHit = false;
@@ -325,7 +357,9 @@ namespace FlagBandits.Gameplay
             for (int i = 0; i < hits.Length; i++)
             {
                 if (hits[i].collider == null) continue;
+                if ((MovingGroundLayers & (1 << hits[i].collider.gameObject.layer)) != 0) continue;
                 if (hits[i].collider.GetComponentInParent<NetworkPlayer>() != null) continue;
+                if (hits[i].collider.GetComponentInParent<NetworkBuggy>() != null) continue;
                 if (hits[i].distance < closestDist)
                 {
                     closestDist = hits[i].distance;
@@ -340,6 +374,13 @@ namespace FlagBandits.Gameplay
                 return true;
             }
 
+            if (HasBalloon(out MapRules rules))
+            {
+                float height = Mathf.Clamp(originPos.y, rules.flagBalloonMinY, rules.flagBalloonMaxY);
+                groundPos = new Vector3(originPos.x, height, originPos.z);
+                return true;
+            }
+
             if (originPos.y >= -5f)
             {
                 groundPos = new Vector3(originPos.x, Mathf.Max(0f, originPos.y), originPos.z);
@@ -348,6 +389,13 @@ namespace FlagBandits.Gameplay
 
             groundPos = basePosition;
             return false;
+        }
+
+        /// <summary>On maps where falling kills, a flag dropped over nothing hangs from a balloon.</summary>
+        private static bool HasBalloon(out MapRules rules)
+        {
+            rules = MapRulesSource.Current;
+            return rules != null && rules.fallKills;
         }
 
         private void UpdatePlayerRespawnTracking()
@@ -372,6 +420,7 @@ namespace FlagBandits.Gameplay
 
         private bool IsPlayerBlockedFromFlagPickup(NetworkId playerId)
         {
+            if (playerId == DropperId && !DropperTimer.ExpiredOrNotRunning(Runner)) return true;
             return respawnPickupGrace.TryGetValue(playerId, out var timer) && !timer.ExpiredOrNotRunning(Runner);
         }
 

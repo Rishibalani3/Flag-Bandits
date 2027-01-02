@@ -63,6 +63,7 @@ namespace FlagBandits.Editor
 
             // 3. Upgrade Lobby.unity with 3D idle character + MainMenuCanvas + EventSystem
             BuildLobbyScene(theme, roomSettings, roomStatePrefab, menuPrefab);
+            AddLaterAdditions();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -85,10 +86,18 @@ namespace FlagBandits.Editor
 
             GameObject menuPrefab = BuildMainMenuPrefab(theme, strings);
             BuildLobbyScene(theme, roomSettings, roomStatePrefab, menuPrefab);
+            AddLaterAdditions();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[MenuHudSetup] Phase 8b Step 5 complete: Private Room UI built into MainMenuCanvas.prefab and Lobby.unity.");
+        }
+
+        // The menu prefab and the lobby were just rebuilt from scratch, so these go back on top.
+        private static void AddLaterAdditions()
+        {
+            AgeGateSetup.SetupAgeQuestion();
+            ShopSetup.SetupShop();
         }
 
         private static GameObject BuildMainMenuPrefab(UITheme theme, UIStrings strings)
@@ -310,7 +319,7 @@ namespace FlagBandits.Editor
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.zero;
             rt.anchoredPosition = anchoredPos;
-            rt.sizeDelta = new Vector2(220f, 96f);
+            rt.sizeDelta = new Vector2(220f, 120f);
 
             var lockIcon = UISetup.CreateHudIcon("LockIcon", rt, theme.lockSprite, theme.textDim, 30f);
             lockIcon.rectTransform.anchorMin = new Vector2(1f, 1f);

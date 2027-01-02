@@ -32,6 +32,8 @@ namespace FlagBandits.Network
         public NetworkBool IsHost;
         /// <summary>Badge item network number, 0 = none.</summary>
         public int Badge;
+        /// <summary>Own place in the team (0 = first). Nobody else in the team has the same one.</summary>
+        public int TeamSlot;
     }
 
     public struct MatchConfig

@@ -1,7 +1,7 @@
 # Automatic Android build pipeline
 
 Status: **steps 1 to 3 built and tested** (2026-12-31), except copying to a real phone, installing the APK and connecting
-with Quick Play. Step 4 (build by itself) and step 5 (signing key) are not built. Stage 2 (GitHub) is optional, later.
+with Quick Play. Steps 4 (build by itself) and 5 (signing key): see "Not built or not tested yet". Stage 2 (GitHub) is optional, later.
 
 ## Quick guide
 
@@ -82,8 +82,8 @@ the script copies it to the phone and does not build. If it has more than one (a
 
 ### Not built or not tested yet
 
-- Step 4, building by itself after a merge: not built. Skipping docs-only changes belongs to it and is not built either.
-- Step 5, release signing key: not built. APKs use the Android debug key.
+- Step 4, building by itself after a merge (skips docs-only changes): written, **not switched on**. See `docs/launch/AUTO_BUILD_GUIDE.md`.
+- Step 5, release signing key: guide in `docs/launch/SIGNING_KEY_GUIDE.md`, no key made yet. APKs use the Android debug key.
 - Copying to a real phone: written, not tested.
 - Installing a pipeline APK and connecting with Quick Play: not tested.
 - Build time with new code: not measured.

@@ -350,7 +350,7 @@ through walls or at teammates. Settings: **Off / Light (default) / Strong**.
 | State | Move | Fire stick | Jump | Grenade | Swap | Context |
 |---|---|---|---|---|---|---|
 | Normal | ✓ | ✓ | ✓ | ✓ | ✓ | if prompt |
-| Flag carrier | ✓ (no sprint) | pistol only | ✓ | 🔒 | 🔒 | if prompt |
+| Flag carrier (**changed 2027-01-02, 15.3**) | ✓ (no sprint) | every weapon | ✓ | **DROP FLAG** | ✓ | if prompt |
 | On ladder | climbs | aims only (dim) | jump off | 🔒 | ✓ | hidden |
 | Mortar | moves reticle | **tap = fire mortar**; drag moves the reticle (`delta × 0.6`, existing mortar gain); no edge turn | hidden | hidden | hidden | **EXIT** |
 | Dead / respawn | hidden | hidden | hidden | hidden | hidden | hidden |
@@ -545,8 +545,8 @@ desktop. Touch controls stay hidden unless touch is detected (existing
 ### 8. Flag Carrier State
 - Screen border glows in the enemy flag's color.
 - Top banner: "YOU HAVE THE FLAG — GET HOME!"
-- Big arrow to your base; Fire is limited to the basic gun (other
-  weapon icons greyed out).
+- Big arrow to your base. Since 2027-01-02 a carrier may use every weapon
+  and drop the flag, see 15.3. Grenades stay locked.
 
 ### 9. Feedback
 - Hit marker: white X; red X + "ding" on a kill
@@ -580,6 +580,318 @@ desktop. Touch controls stay hidden unless touch is detected (existing
 - Error / Reconnect / Confirm leave: centered panel, title, message,
   max 2 buttons. Dim the background to 60% black.
 - Toasts (small, top center, 2s) for minor info ("Code copied").
+
+### 15. Additions of 2027-01-02 (exact spec, overrides older sections)
+Sizes are reference px at 1920×1080. [T] values live in a settings asset. Colors and fonts come from `UITheme`, texts from `UIStrings`.
+
+#### 15.1 Sprint you can see
+| Part | Rule |
+|---|---|
+| Camera | While you really sprint (sprint on and faster than 7 m/s), the field of view grows by **8°** [T] in 0.2 s and goes back in 0.25 s. Never while aiming the mortar or sitting in a buggy. Aiming gain stays the same |
+| Dust | A small puff at the feet every 0.3 s on the ground, for every sprinting player within 25 m. One shared pool, at most 24 pieces, no light |
+| Sprint button | Rules and sizes: `MAP_SKY_ISLANDS.md` 17.4. It counts for **every** map |
+| Setting | Settings → Controls (touch only), new row under "Move stick": **Sprint: Stick edge / Sprint button**. Default Stick edge. Key `FB_SprintMode` |
+| Hint | With the button on, the sprint hint says "Drag up to the button to sprint" |
+
+#### 15.2 Weapon dock with four weapons
+- Order and desktop keys: **1 pistol, 2 rifle, 3 shotgun, 4 knife**, G grenade. The knife moves from key 3 to key 4. Q and the mouse wheel go through all owned weapons.
+- Same card size as today. The dock grows by one card and stays centered.
+- **Desktop:** all cards show, a missing gun is dimmed with "EMPTY", as today. **Touch:** a card for a gun you don't own is hidden, so there are 2 to 4 cards.
+- Swap (touch) goes through pistol → rifle → shotgun → knife and skips what you don't own.
+- When a gun is empty, you switch to the other big gun if it has ammo, otherwise to the pistol.
+- Picking up a gun you don't own puts it in your hand. The "Swap gun" prompt is gone, because both fit.
+
+#### 15.3 Flag carrier
+- All weapon cards work. A rifle or shotgun card shows a small "SLOW" tag (32 px, `accent`) while you carry the flag.
+- If `carrierCanUseBigGuns` is off, rifle and shotgun get the lock icon as today.
+- **Drop flag, touch:** the Grenade button becomes DROP FLAG while you carry (flag icon, label "DROP", ring in `accent`). **Hold 0.4 s** [T]: a ring fills, then the flag drops. Letting go earlier does nothing. Same place and id as the Grenade button, so saved layouts keep working.
+- **Drop flag, desktop:** hold **G** for 0.4 s. Prompt text while carrying: "Hold G to drop the flag", for the first 3 s and again after damage for 2 s.
+- **In a buggy with mines or oil:** a short press uses the gadget, holding 0.4 s drops the flag (Claude, 2027-01-02, Rishi can change it).
+- Toast after dropping: "FLAG DROPPED". The top banner goes away.
+
+#### 15.4 Buggy health
+| | For others | For the crew |
+|---|---|---|
+| Where | 40 px above the buggy on the screen | Bottom center, 16 px above the health bar |
+| Size | 180 × 18, dark outline 4 | 452 × 36, buggy icon left, text "320 / 400" (32 px) |
+| Color | `teamBlue` / `teamOrange` as seen by you (`TeamView`), `textDim` when empty | `success`, below 30% `danger` with a slow pulse |
+| When | For 4 s after it was damaged, or while your crosshair is on it. Up to 60 m, never through walls | While you sit in it |
+| Movement | White trail when it loses health, like the player bar | The same, plus a 0.25 s shake |
+
+- **Gun heat, gunner only:** 452 × 14 bar right above the crew bar, `accent`, turning `danger` when overheated, with the text "GUN HOT" (32 px).
+- The prompt is only "[E] Get out" / "Get out" again, without the percentage and the heat.
+- Built in code like `DamageNumberOverlay` (own component, pooled, at most 6 bars). `GameHUD.prefab` is not changed for it.
+
+#### 15.5 The rest
+- Jetpack fuel display: section 16.
+- Sign-in, `[SAVE MY PROGRESS]` and the gift popup: section 17.
+- Sniper zoom on touch: section 18.
+
+### 16. Jetpack fuel display (exact spec, 2027-01-02)
+From `MAP_SKY_ISLANDS.md` 17.5, 17.6 and 18. Sizes are reference px, [T] values live in a settings asset. **Default** = my choice, Rishi can change it.
+It shows only when your player has a jetpack (`PlayerJetpack.Local` is not empty). On every other map nothing changes.
+
+Two numbers drive everything:
+- `share` = `Fuel` ÷ `JetpackSettings.fuelSeconds`. Full tank = 1, full carrier tank = 0.5.
+- `low` = `Fuel` ÷ `MaxFuel` is under `lowFuelFraction` (0.25).
+
+#### 16.1 Fuel arc (PC and touch)
+```
+      |      \     ← top end of a full tank
+      |       |
+   ---+---     |   ← top end of a carrier's full tank (half as long)
+      |       |
+      |      /     ← the lower end never moves
+```
+| Part | Value |
+|---|---|
+| Place | Centered on the crosshair, on its right side, from 50° above to 50° below horizontal. A child of `CrosshairRoot`, so it hides together with the crosshair |
+| Size | 142 × 142 image. The line is 10 wide, its middle is 64 from the center. The widest crosshair (firing) ends at 34, so they never touch |
+| Full length | 100° for a normal tank, **50° for a carrier** (the lower half only) |
+| Emptying | The **top end moves down**. The length is 100° × `share` |
+| Background | The same arc in `outlineColor` at 55%, as long as your full tank is right now |
+| Color | `text` at 85%. `accent` while the jetpack burns. `danger` when low |
+| Low fuel | Also blinks: 0.2 s bright, 0.2 s at 35%. So color is never the only sign |
+| Empty | One short click sound, and the background shakes once (4 px, 0.15 s) |
+| Picking up the flag | The upper half disappears at once |
+| Shows | When you leave the ground or the tank is not full. Fades in within 0.08 s |
+| Hides | 0.4 s after you stand on the ground with a full tank. Fades out in 0.2 s |
+| Never | Dead, at the cannon, on Results, with the scoreboard or pause open |
+
+- This is the only exception to the rule "the HUD must never cover the center of the screen": thin, beside the crosshair, and only while you need it.
+- No number and no word. The arc is enough, and there is no room for 32 px text.
+
+#### 16.2 Ring on the Jump button (touch, when Jump can fly: `HoldJump` or `Both`)
+| Part | Value |
+|---|---|
+| Size | 164 × 164 image around the 132 button, line about 11 wide, 6 px of air between them |
+| Filling | Starts at 12 o'clock and runs clockwise, 360° × `share`. A carrier's full tank is half a ring |
+| Color, low, empty | Same as the arc |
+| Shows | Always on this map, at the same opacity as the button. Otherwise nobody would know that Jump can do more here. **Default** |
+| Touches | None. The button keeps its place, its id `jump` and its touch area, so saved layouts work |
+
+It is clear of Fire, Grenade and Swap in the default layout and in Claw (calculated). With `Stick` there is no ring.
+
+#### 16.3 Move stick (touch, when the stick can fly: `Stick` or `Both`)
+- While the **stick** keeps the jetpack burning, the sprint arrow (44 × 44) becomes a **flame** (`flameSprite`, `accent`) in the same place.
+- Out of fuel: the arrow comes back in `textDim`. On the ground it is the normal sprint arrow again.
+
+#### 16.4 Hints
+| Where | Text | `UIStrings` name |
+|---|---|---|
+| Touch, `Both` | "Hold JUMP, or push\nto the edge to fly" | `flyHintBoth` |
+| Touch, `HoldJump` | "Hold JUMP\nto fly" | `flyHintJump` |
+| Touch, `Stick` | "Tap JUMP, then push\nto the edge to fly" | `flyHintStick` |
+| PC | Toast on the first spawn on this map: "Hold SPACE in the air to fly" | `flyHintDesktop` |
+
+- Same bubble as the other hints (360 × 104). Above Jump, with `Stick` above the move stick and only after the sprint hint is gone.
+- It leaves for good after the first second of flying. Value 4 in `FB_TouchHintsShown`. PC uses the same value.
+- The limit "only in the first 2 matches" does not count for it, because many players will see this map much later.
+
+#### 16.5 New rows for the state table (7.8)
+| State | Move | Fire | Jump | Grenade button | Swap | Context |
+|---|---|---|---|---|---|---|
+| In the air | ✓, the edge flies (`Stick`, `Both`) | ✓ | hold = fly (`HoldJump`, `Both`), drag turns the camera like Fire | section 18 | ✓ | if prompt |
+| Out of fuel | ✓ | ✓ | ✓, does nothing in the air | section 18 | ✓ | if prompt |
+| Cannon | aims | fires the cannon | hidden | hidden | hidden | `EXIT` |
+
+Context labels on this map: `USE CANNON` and `EXIT`.
+
+#### 16.6 Settings and code
+- `UITheme`: `fuelArcSize` 142, `fuelArcDegrees` 100, `flameSprite`, `thinRingSprite`. `MobileControlsSettings`: `jumpFuelRingSize` 164.
+- `thinRingSprite` is new: 256 × 256, outer radius 124, inner radius 106, made by `UIArtGenerator` like `Ring.png`. The old ring is too thick.
+- One new component `JetpackFuelUI`, added by code like `DamageNumberOverlay`. `GameHUD.prefab` is not changed. Arc and ring are `Image` type Filled, Radial 360.
+- Write `fillAmount` only when it changed by 0.5% or more. No garbage per frame, at most 2 more draw calls.
+
+**Checks**
+- [ ] Full, half, low and empty can be told apart on a phone at arm's length, also in a black and white screenshot.
+- [ ] Taking the flag with a full tank: the arc is half as long at once. Losing it on the ground: full again after about 0.3 s.
+- [ ] The arc never touches the crosshair or the hit marker while firing.
+- [ ] Ruined Town and Desert Rally: no arc, no ring, no flame, no hint.
+
+### 17. Optional sign-in (exact spec, 2027-01-02)
+From `SHOP_ECONOMY.md` 8.5 and 9. Sizes are reference px. Needs the server (shop step 7). **Guests can play and earn everything, and nobody asks them to sign in.**
+
+#### 17.1 When it exists
+| Case | Shown |
+|---|---|
+| `EconomySettings.signInEnabled` (new field, starts off) is off, or coins are off | Nothing. The Account tab looks as today |
+| Android with Google | Everything below |
+| Web, PC, iPhone | Only the line "Your coins are saved for this install only." |
+
+#### 17.2 Settings → Account
+The card stays 1180 × 760. Positions are measured from the center of the card.
+```
+┌──────────────────────────────────────────────────────┐
+│ Settings                                         [X] │
+│ [Controls]   [Audio]   [Graphics]   [Account]        │
+│ Player Name                                          │
+│ [ Bandit                        ]   [  SAVE NAME  ]  │
+│ ──────────────────────────────────────────────────── │
+│ Your coins are saved for this install only.          │
+│ [   SAVE MY PROGRESS   ]    (badge) Gift: 150 coins  │
+│                                     + a badge        │
+│                             [   DELETE MY DATA   ]   │
+└──────────────────────────────────────────────────────┘
+```
+| Part | Center x, y | Size | Look |
+|---|---|---|---|
+| "Player Name" | −322, 164 | 440 × 40 | 32 px, `textDim`, left |
+| Name field | −180, 76 | 724 × 120 (today 520 × 92) | `panelLight`, 40 px |
+| `SAVE NAME` | 374, 76 | 336 × 120 (today 360 × 100) | `panelLight`. It is no longer the main button here |
+| Line | 0, −8 | 1084 × 4 | `panelLight` |
+| Status text | 0, −48 | 1084 × 44 | 32 px, left. Signed in: check icon 40 × 40 in front |
+| **`SAVE MY PROGRESS`** | −262, −140 | 560 × 120 | `accent`, text `darkTextOnAccent` |
+| Gift line | 292, −140 | 500 × 120 | Badge icon 88 × 88, then 2 lines of 32 px in `text`. Not a button |
+| `DELETE MY DATA` | 322, −272 | 440 × 120 | `panelLight`, text `danger`. Rules: `SHOP_ECONOMY.md` 9. On the other side, so nobody hits it by mistake |
+
+#### 17.3 States
+| State | Status text | Button | Gift line |
+|---|---|---|---|
+| Guest | "Your coins are saved for this install only." (`textDim`) | `SAVE MY PROGRESS` | shown |
+| Working | "Connecting to Google..." | dimmed 50%, "PLEASE WAIT" | shown |
+| Signed in | ✓ "Your progress is saved with Google." (`success` icon, `text`) | hidden | hidden |
+| Signed in, gift not delivered yet | The same, then "Your gift is on its way." | hidden | hidden |
+| In a match | "You can sign in from the main menu." | dimmed 50% | hidden |
+
+- **Why not in a match:** Google's window puts the game in the background, and Photon drops a player after about 10 s there.
+- We never show the Google name, picture or mail address, and we don't save them.
+- There is no "sign out". It would only lead to lost coins. **Default.**
+
+#### 17.4 What happens after the press
+| Result | Screen |
+|---|---|
+| Worked, gift not taken before | Gift popup (17.5) |
+| Worked, gift already taken with this account | Toast "Progress saved" |
+| Player closes Google's window | Nothing. Back to "Guest", **no message** |
+| No internet | The existing "No internet" popup with `RETRY` and `CANCEL` |
+| Google account already has progress (new phone) | Popup "SAVED PROGRESS FOUND", see below |
+| No Google Play on this phone | Popup "NOT AVAILABLE": "Google Play is missing on this phone. You can keep playing as a guest." `[OK]` |
+| Any other error, or no answer in 20 s [T] | Popup "COULD NOT SIGN IN": "Nothing was lost. You can try again any time." `[RETRY]` `[CLOSE]` |
+| Signed in, but the gift failed | Toast "Progress saved". The game asks the server again at the next start, silently |
+| Internet gone later | Stays "signed in". Coins show the last known number |
+
+**SAVED PROGRESS FOUND** is the normal case on a new phone, not an error:
+- Text: "This Google account already has coins and items. Load them? The {0} coins on this phone will be gone."
+- `[LOAD]` (`accent`) loads the account, updates the menu and shows the toast "Progress loaded". `[KEEP MINE]` changes nothing, you stay a guest.
+- The two are never added together. Otherwise every reinstall would bring free coins. **Default.**
+- Bought items are not affected. They come back from Google Play by themselves.
+
+All popups use `AppDialogs.ShowPopup` (card 940 × 540, buttons 360 × 120). The Android back button = the second button.
+
+#### 17.5 Gift popup
+Card 940 × 540 over `scrimColor`, same pop-in as other popups. Positions from the center of the card.
+
+| Part | Center x, y | Size |
+|---|---|---|
+| Title "THANKS FOR SIGNING IN!" | 0, 178 | 844 × 96, heading font, 72 px, shrinks to 40 |
+| Badge icon | −130, 44 | 160 × 160 |
+| Coin icon and "+150" | 130, 44 | Icon 96 × 96, number 72 px in `accent` |
+| Text "New badge + {0} coins" | 0, −72 | 40 px, `text` |
+| `NICE!` | 0, −174 | 360 × 120, `accent` |
+
+- Opens only **after the server has confirmed** the gift, and only in the main menu. Closing it, tapping `NICE!` and the back button all do the same.
+- The coin pill counts up (`coinCountDuration`). Confetti: the free one.
+- The badge is not put on by itself. It waits in SHOP → MINE. **Default.**
+- Coins: new field `EconomySettings.signInGiftCoins` 150 [T]. Badge: new item, permanent number 22. Without its picture, leave `signInEnabled` off.
+
+#### 17.6 Never nag guests
+| Allowed | Not allowed |
+|---|---|
+| The one button in Settings → Account | A popup, toast or "!" that asks to sign in, anywhere |
+| The sentence "Your coins are saved for this install only." | Scary words such as "You will lose everything!" |
+| | A reminder after a match, in the shop, after a purchase or at the next start |
+| | Closing a feature for guests |
+
+**Google's own behaviour breaks this rule unless we stop it.** The Play Games plugin signs in by itself when the game starts and asks people without a profile to
+[create one](https://developer.android.com/games/pgs/platform-authentication). So:
+- Android manifest: `com.google.android.gms.games.SUPPRESS_GAME_PROFILE_CREATION` = `true`.
+- Start the plugin only **after** the age question.
+- Players who already use Play Games may still see Google's short welcome message. That alone never links an account. Only our button does.
+
+**[CHECK] before building, shop step 7:** the same Google page says Play Games must not be a game's main account system and points to "Sign in with Google" instead.
+`SHOP_ECONOMY.md` 8.5 plans Play Games. This screen fits both, only the code behind the button and Google's rules for the button's look differ.
+
+#### 17.7 Texts (`UIStrings`)
+`saveProgressButton` SAVE MY PROGRESS · `pleaseWait` PLEASE WAIT · `deleteDataButton` DELETE MY DATA · `progressLocal` Your coins are saved for this install only. ·
+`progressConnecting` Connecting to Google... · `progressSaved` Your progress is saved with Google. · `giftOnItsWay` Your gift is on its way. ·
+`signInMenuOnly` You can sign in from the main menu. · `giftLineFormat` Gift: {0} coins\n+ a badge · `progressSavedToast` Progress saved · `progressLoadedToast` Progress loaded ·
+`progressFoundTitle` SAVED PROGRESS FOUND · `progressFoundFormat` (17.4) · `loadButton` LOAD · `keepMineButton` KEEP MINE · `signInFailedTitle` COULD NOT SIGN IN ·
+`signInFailed` Nothing was lost. You can try again any time. · `signInUnavailableTitle` NOT AVAILABLE · `signInUnavailable` (17.4) ·
+`giftTitle` THANKS FOR SIGNING IN! · `giftTextFormat` New badge + {0} coins · `niceButton` NICE!
+
+**Checks**
+- [ ] A guest plays 10 matches, opens the shop and restarts the game: nothing ever asks them to sign in.
+- [ ] Closing Google's window leaves everything as it was, without a message.
+- [ ] Reinstall, sign in, `LOAD`: coins and items are back, the gift does not come twice.
+- [ ] `KEEP MINE`: coins unchanged, still a guest, the button still works.
+- [ ] Flight mode before, during and after signing in: never a stuck "PLEASE WAIT".
+- [ ] No Google window or message before the age question is answered.
+
+### 18. Sniper zoom on touch (exact spec, 2027-01-02)
+Sky Islands has a sniper, but no hand grenades (none on the map, and everyone starts with 0). So the **Grenade button becomes ZOOM** while the sniper is in your hand.
+
+#### 18.1 One button, one meaning at a time
+The first row that fits wins:
+
+| # | Situation | The button is |
+|---|---|---|
+| 1 | Layout editor | GRENADE, as today |
+| 2 | Dead, at the cannon or the mortar | Hidden |
+| 3 | **You carry the flag** | **DROP FLAG** (15.3), whatever you hold |
+| 4 | **Sniper in hand** | **ZOOM** |
+| 5 | The map has hand grenades | GRENADE, as today |
+| 6 | The map has none | Hidden (today it would be a dimmed "0") |
+
+- **No clash with DROP FLAG, because a flag carrier can't zoom. On no platform.** A carrier should run, not camp with a sniper. They can still shoot it. **Default.**
+- **When the meaning changes, the finger must lift first.** Taking the flag with a finger on ZOOM does not start dropping it, and holding DROP until the flag falls does not zoom.
+- A carrier who taps the button by habit loses nothing, because dropping needs a 0.4 s hold.
+- On a later map with both a sniper and hand grenades, ZOOM wins while the sniper is in your hand. Change the weapon to throw.
+- Row 6 needs a new field `MapRules.handGrenades`, off on Sky Islands. No `MapRules` in the scene = on.
+
+#### 18.2 The button
+| Part | Value |
+|---|---|
+| Place, id | Grenade button, id `grenade`. Default (365, 300) from the lower right corner, in Claw under the left index finger. Saved layouts keep working |
+| Size | 124 × 124. The touch area stays at least 120 × 120, also when it is drawn smaller |
+| Off | `panel`, icon `zoomSprite` (magnifier, 55 × 55), label "ZOOM" in `text` |
+| On | `accent`, icon and label in `darkTextOnAccent`, label "2.5x", full opacity |
+| Tap | **Switches** zoom on or off, on touch-down. Not a hold, because the right thumb has to go back to Fire. **Default** |
+| Drag | Turns the camera like the Fire button: same speed, no dead start |
+| On a ladder | Dimmed 25% with the lock icon |
+
+#### 18.3 While zoomed
+| Topic | Rule |
+|---|---|
+| Picture | Field of view 60° → **26°** (2.5×, calculated) in 0.12 s, back in 0.10 s [T] |
+| Camera | Moves forward until it is 0.5 m [T] behind the shoulder point (today 4.5 m), so your own body and hat are not in the way. The existing rule hides the body under 0.95 m. Walls are still checked |
+| No scope mask | No black circle. It would cover the touch buttons and cost frame rate on cheap phones |
+| Label | "2.5x", 32 px, `text`, 96 px under the crosshair |
+| Turning | Look and Fire drag × 1 ÷ 2.5, so a swipe moves the picture as far as before |
+| Moving | Walking only. The edge of the stick does **not** sprint and does not end the zoom |
+| Flying | Allowed. The edge still flies. In the air the shot stays inaccurate (4°), so the crosshair opens |
+| Aim assist | Unchanged: nothing beyond 35 m |
+| After a shot | Stays zoomed |
+| Sprint view (15.1) | Never together with zoom |
+
+**Zoom ends by itself when you** change the weapon, run out of sniper ammo, take the flag, climb a ladder, use the cannon, die, open pause or the layout editor, lock the phone, or the match ends.
+
+**PC:** hold the right mouse button. Same picture, same rules. **Default.**
+
+#### 18.4 Settings, texts, code
+- `WeaponSettings`: `zoomFactor` (1 = no zoom, sniper 2.5), `zoomInSeconds` 0.12, `zoomOutSeconds` 0.10, `zoomCameraDistance` 0.5.
+- `UITheme.zoomSprite`: from game-icons.net (CC BY 3.0), add it to `docs/ASSETS.md`. `UIStrings`: `zoomButton` "ZOOM", `zoomOnFormat` "{0}x".
+- `MobileInputState`: a zoom press next to the others. `ResetAll` also ends the zoom.
+- `MobileControlsUI` decides the meaning (18.1) in **one** place, and DROP FLAG uses the same one. `GrenadeAimStickUI` is off while the button is not GRENADE.
+- Not decided here: how many big guns fit in the dock on Sky Islands. The map has four (SMG, shotgun, sniper, launcher), 15.2 has room for two. Decide before map step 12.
+
+**Checks**
+- [ ] Sniper in hand, tap ZOOM, shoot twice, tap again: works with the right thumb alone.
+- [ ] Take the flag with a finger on ZOOM: zoom ends, the flag is not dropped. Lift, hold 0.4 s: it drops.
+- [ ] Drop the flag with the sniper in hand: the button is ZOOM again after the finger lifts.
+- [ ] Change weapon, die, pause or lock the phone while zoomed: the picture is normal again every time.
+- [ ] Without the sniper the button is gone on Sky Islands. On Ruined Town grenades work as before.
+- [ ] Claw, Lefty and an old saved layout: ZOOM sits where Grenade was.
 
 ## Components (prefabs in Prefabs/UI/)
 PrimaryButton, SecondaryButton, IconButton, Panel, Popup, Toast,

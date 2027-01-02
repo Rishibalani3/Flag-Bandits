@@ -127,6 +127,10 @@ namespace FlagBandits.Player
         private Transform vehicle;
         private float extraCameraDistance;
 
+        private PlayerMovement targetMovement;
+        private float normalFieldOfView;
+        private float sprintView; // 0 = normal, 1 = fully zoomed out
+
         private void Awake()
         {
             cam = GetComponent<Camera>();
@@ -134,6 +138,8 @@ namespace FlagBandits.Player
             {
                 cam = Camera.main;
             }
+            if (cam != null) normalFieldOfView = cam.fieldOfView;
+            if (!TryGetComponent(out SprintDust _)) gameObject.AddComponent<SprintDust>();
 
             ApplySettings();
             ResolveTarget();
@@ -293,6 +299,8 @@ namespace FlagBandits.Player
 
         private void LateUpdate()
         {
+            UpdateSprintView();
+
             if (hasExternalViewOverride)
             {
                 SetTargetHidden(false);
@@ -332,6 +340,20 @@ namespace FlagBandits.Player
                     transform.position += shakeDir * SweepClearLength(transform.position, shakeDir, shakeLength, currentClearance);
                 }
             }
+        }
+
+        // A wider view makes a sprint visible. Turning speed does not depend on it, so aiming feels the same.
+        private void UpdateSprintView()
+        {
+            if (cam == null) return;
+            if (target != null && (targetMovement == null || targetMovement.transform != target)) target.TryGetComponent(out targetMovement);
+
+            bool isOnFoot = vehicle == null && !hasExternalViewOverride;
+            bool isSprinting = isOnFoot && targetMovement != null && targetMovement.IsSprinting;
+            PlayerSettings config = Config;
+            float seconds = isSprinting ? config.sprintFovInSeconds : config.sprintFovOutSeconds;
+            sprintView = Mathf.MoveTowards(sprintView, isSprinting ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, seconds));
+            cam.fieldOfView = normalFieldOfView + config.sprintFovBoost * Mathf.SmoothStep(0f, 1f, sprintView);
         }
 
         /// <summary>

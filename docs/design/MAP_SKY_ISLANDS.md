@@ -2,7 +2,9 @@
 
 > **v2, 2026-12-31:** all 8 questions answered by Rishi (section 16), numbers checked against the
 > current game (160 HP, 32 ticks/s, 8v8 rooms), touch jetpack added (section 17), build order split
-> into small steps (section 14). Nothing is built yet. **Start with step 1: the jetpack prototype.**
+> into small steps (section 14). The jetpack prototype (step 1) exists in its own worktree, not on `main`.
+>
+> **2027-01-02:** Rishi tried the prototype. **Section 18 overrides the flying speed and refill in 2.1, 2.2, 12 and 17.**
 >
 > Post-MVP map. Build it **exactly** as written. If a number
 > looks wrong or two objects overlap badly, write it under PROGRESS.md → "Open
@@ -46,8 +48,8 @@ Falling always kills. Everything above is a way to *almost* fall.
 | Fuel | **1.6 s** of thrust. **Carrier 0.8 s** (locked half-fuel rule) | |
 | Thrust / gravity | 34 up / −20 m/s² | |
 | Max climb speed | 7.5 m/s | |
-| Refuel | only while grounded: after 0.2 s, at 1.6 fuel-seconds per second | A carrier is full after 0.7 s, a normal player after 1.2 s |
-| Speed in the air | unchanged: 6 walk / 9 sprint / 4.5 carrier m/s | Touch players sprint by pushing the move stick to the edge, so their normal air speed is 9. Carriers can't sprint |
+| Refuel (**changed in section 18**) | only while grounded: after 0.2 s, at 1.6 fuel-seconds per second | A carrier is full after 0.7 s, a normal player after 1.2 s |
+| Speed in the air (**changed in section 18**) | unchanged: 6 walk / 9 sprint / 4.5 carrier m/s | Touch players sprint by pushing the move stick to the edge, so their normal air speed is 9. Carriers can't sprint |
 | Jump helpers | existing: 0.10 s late jump after an edge, 0.12 s early jump before landing | A press within 0.10 s of leaving an edge is a normal jump and costs no fuel |
 
 Picking up the flag cuts your fuel to 0.8 s at once if you have more.
@@ -169,7 +171,7 @@ The jetpack stays off for 0.5 s after a respawn, so nobody launches into the roo
 
 | Name | Center | Size | Notes |
 |---|---|---|---|
-| OR_W_Island | (−25.5, 0.5, 0) | (15, 3, 14) | top **y = 2** |
+| OR_W_Island | (−25.5, 1.5, 0) | (15, 1, 14) | top **y = 2**. 1 m thick instead of 3 since 2027-01-02: a carrier flying Porch ↔ Root hit the underside and fell |
 | OR_W_Trunk_1 | (−28.25, 4, 3.25) | (1.5, 4, 1.5) | windmill post, full cover |
 | OR_W_Trunk_2 | (−23.25, 4, −3.25) | (1.5, 4, 1.5) |  |
 | OR_W_Crate | (−20.4, 2.6, 2.5) | (1.2, 1.2, 2) |  |
@@ -301,6 +303,8 @@ Simulated runs, pier edge to pier edge (64 m):
 | Carrier | 7.1 s | 0 to 0.13 s | ❌ falls |
 | Walking | 4.8 s | 1.0 to 1.2 s | ✅ survives, just (0.15 s of fuel left) |
 | Sprinting | 5.0 s | 0.5 to 1.3 s | ✅ survives |
+
+**Measured in the test scene (2027-01-02, with the top flying speed of section 18, 30 runs each):** carrier 7.1 to 7.3 s and falls when one ring is missed (0 of 30 arrive). Walking 4.8 to 4.9 s, sprinting 4.6 to 4.7 s. Both survive a missed ring and then need 1 s longer. During a push the player can look around but not steer.
 
 The first ring is 8 m from the pier, and a carrier gets there with an empty tank. **There's no turning back with the flag.** Bonnie and Clyde pass under ring 3, so a fall there can still be saved.
 
@@ -450,7 +454,7 @@ Core tension: **every route home trades floor for time.** The five running route
 | Asset | Fields (starting values) |
 |---|---|
 | `MapRules_SkyIslands` (read by a `MapRulesSource` in the scene. **No source in the scene = today's rules**) | jetpackEnabled true, killY −24, fallKills true, flagBalloonMinY −6, flagBalloonMaxY 16, knockoutCreditSeconds 5 |
-| `JetpackSettings` | fuelSeconds 1.6, carrierFuelMultiplier 0.5, thrust 34, maxRiseSpeed 7.5, refuelDelay 0.2, refuelPerSecond 1.6, respawnLockSeconds 0.5, waitForJumpTop true, touchFlyMode (section 17), lowFuelFraction 0.25 |
+| `JetpackSettings` | fuelSeconds 1.6, carrierFuelMultiplier 0.5, thrust 34, maxRiseSpeed 7.5, maxFlySpeed 6, refuelDelay 0.1, refuelPerSecond 4, respawnLockSeconds 0.5, waitForJumpTop true, touchFlyMode (section 17), lowFuelFraction 0.25 |
 | `RingSettings` | radius 2.2, boostSpeed 16, carrierBoostMultiplier 0.75, boostSeconds 0.9, reuseSeconds 3 |
 | `UpdraftSettings` | riseSpeed 14, refuels true |
 | `WhaleSettings` | radiusX 34, radiusZ 22, lapSeconds 36, topY −12, backSize (7, 16), callLeadSeconds 3 |
@@ -699,3 +703,64 @@ Only the options Rishi picks go in.
 | 7.8 State rules | New rows: "In the air", "Out of fuel" and "Cannon" (same as Mortar) |
 | 7.12 Hints | With option C, the sprint hint changes from "Push to the edge to sprint" to "Drag up to the button to sprint", on every map. A flying hint that shows only on this map, for example "Tap JUMP, then push the stick to the edge to fly" |
 | 7.7 / 7.8 Sniper zoom | **No touch button exists for zoom.** This map has no hand grenade pickups, so the Grenade button could become ZOOM while you hold the sniper. Rishi to decide before step 13 |
+
+## 18. After Rishi's first try of the jetpack (2027-01-02, PC)
+
+**Good:** the jetpack feels right. **Problem:** without the flag you can fly over two platforms at once. **Wish:** the tank should refill much faster.
+
+**Why:** a sprinting player flies about 32 m, but the gaps are 7 to 8.5 m. On the real map that skips whole islands: Home → Donut is 29 m and K1 → K3 is 26.5 m.
+
+| Value | Was | New start value [T] | Result (calculated) |
+|---|---|---|---|
+| Top flying speed (new field `maxFlySpeed`) | 9 when sprinting | **6 m/s**, from the moment the jetpack burns until you land | Reach about 21 to 23 m, so no island can be skipped |
+| `refuelDelay` | 0.2 s | **0.1 s** | |
+| `refuelPerSecond` | 1.6 | **4** | Full after 0.5 s (normal), 0.3 s (carrier) |
+
+- A carrier's reach stays 11 m, so the hops in 2.3 and the half-fuel rule don't change.
+- A jump **without** the jetpack keeps the sprint speed. Boost rings are faster than the limit on purpose.
+- Where this file says a carrier has to wait 0.7 s before the next hop, it is now 0.3 s.
+- **Measure again in the test scene:** lanes 1 to 9, and "takes off again at once and falls". **Calculate again before step 10:** the Ring Run times for sprinting (7.2).
+
+**Measured in the test scene (2027-01-02, real player and colliders, same results at 30, 60 and 32 steps/s):**
+
+| What | Carrier | Walking | Sprinting |
+|---|---|---|---|
+| Reach, landing at the same height | 10.9–11.0 m | 21.1–21.2 m | **22.4–22.5 m** (was about 32) |
+| Speed while the jetpack has burned | 4.5 m/s | 6 m/s | **6 m/s** |
+| Sprint jump without the jetpack | – | – | 9 m/s, unchanged |
+| Tank full after landing | 0.3 s | 0.5 s | 0.5 s |
+| Highest climb | 7.2–7.3 m | 13.2–13.3 m | same |
+
+| Lane | Carrier | Normal (walking and sprinting) |
+|---|---|---|
+| 1 to 6 (5 and 6 also back) | lands 10/10 | lands 10/10 |
+| 7 (12 m) | falls 10/10. Crosses only when Jump is pressed up to about 0.08 s **after** leaving the edge | lands 10/10 |
+| 8 (6 m climb) | lands | lands |
+| 9 (12 m climb) | falls short | lands |
+
+- **"Takes off again at once and falls":** true on lanes 1 to 6 with up to 0.15 s on the ground (0 of 10). With 0.2 s some hops work, from 0.25 s all of them do.
+- **Trust Fall (lane 10):** a sprinter lands 0.1 to 0.3 m before the far edge instead of overshooting, and stays on when they let go of the stick.
+- **Ceiling (lane 11):** a hit stops the thrust until Jump is pressed again or the player lands. Without that, holding Jump would press them against the ceiling until the tank is empty.
+- **Step 2a is built:** `touchFlyMode` Stick, HoldJump and Both follow 17.3 and pass lanes 1 to 6 (10 of 10 each, with and without the flag). Opening pause also lets go of all touches, but only on maps with a jetpack. Not tried on a phone yet.
+- **`GameHUD.prefab` doesn't show its touch controls without Photon,** so the test scene takes only `MobileControls` out of it. Rebuild the test scene after changing the touch controls.
+
+**Orchard made thinner (Claude, 2027-01-02, Rishi can change it):** with 3 m a flag carrier who holds Jump hits its underside on the way Porch ↔ Root and falls. With 1 m all three flights tried in the editor landed, Porch → Root only just. Recheck it when testing the combined version.
+
+**Steps 4, 5, 6, 7, 10 and 11 are built (2027-01-02).** Tested in the editor with one client and a bot, on the Ruined Town map with these rules switched on. Not tested yet: two real clients, a phone, the real map.
+
+| Step | How it works in the code | Measured |
+|---|---|---|
+| 4 Falling | `MapRules.fallKills`, `killY`, `knockoutCreditSeconds`. `NetworkHealth.ApplyFallDeath` | Hit 1.9 s before: the attacker gets the kill. 6.5 s before: "The Void" |
+| 5 Online | `NetworkPlayer.IsAirborne`, `IsThrusting`, `JetpackFuel`. Flames of all players are one particle system | First thrust 0.48 s after a respawn |
+| 6 Balloon | `NetworkFlag` + `FlagBalloon`. Skips the layer `MovingPlatform` | Hangs at y −6 and y 16, home after 10.0 s, can be grabbed in the air |
+| 7 Updrafts | `Updraft`, `UpdraftSettings` | Donut after 1.1 s, then up to y 12.8. Geyser: 16.8 m above home |
+| 10 Rings | `BoostRing`, `RingSettings`, `RingBoost` | See 7.2 |
+| 11 Cannon | `NetworkAACannon`, `AACannonOperator`, `AACannonView`, `AACannonSpawnPoint` | Direct hit 65, 2 m beside 51, on the ground 0. Drain 0.8 and 0.2 s. 5 shots in 6 s |
+
+- **Cannon, how a shell bursts:** at the closest point to an enemy in the air if that is within 3 m, otherwise at the aim point, at the latest after 38 m. The burst itself can reach someone who stands closer than 8 m.
+- **For the map builder:** `AirFeatureBuilder.CreateRing`, `AirFeatureBuilder.CreateUpdraft` and `AACannonSetup.AddSpawnPoint(mount, 0.6f)`.
+
+**Falling kills (confirmed to Rishi):** the map is separate islands at different heights, with nothing between them. Build step 4 adds it. The test scene only puts you back at the start.
+
+**Slower with a big gun (PROGRESS.md → Backlog):** it also counts in the air. With a shotgun the reach is about 19 m, which is enough for every gap.
+**Carriers may hold big guns (Rishi, 2027-01-02):** at 3.7 to 3.8 m/s their reach drops to about 9 m, and hops of 8 m or more are no longer safe. So on this map a carrier in the air must always move at 4.5 m/s, whatever they hold.

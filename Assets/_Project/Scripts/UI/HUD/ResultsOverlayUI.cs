@@ -183,7 +183,16 @@ namespace FlagBandits.UI
 
             string title;
             Color color;
-            if (winningTeam == Team.None)
+            if (boundMatch != null && (local == null || !local.TryGetComponent(out PlayerStats own) || !own.WasInRound(boundMatch)))
+            {
+                // Joined on this screen: somebody else's result is not theirs. They only wait for the next match.
+                title = strings != null ? strings.nextMatchTitle : "NEXT MATCH";
+                color = theme != null ? theme.panelLight : Color.gray;
+                rematchChosen = true;
+                lastRematchSeconds = -1;
+                if (playAgainButton != null) playAgainButton.SetInteractable(false);
+            }
+            else if (winningTeam == Team.None)
             {
                 title = strings != null ? strings.drawTitle : "DRAW";
                 color = theme != null ? theme.panelLight : Color.gray;

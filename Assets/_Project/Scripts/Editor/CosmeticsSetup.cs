@@ -13,8 +13,9 @@ using Object = UnityEngine.Object;
 namespace FlagBandits.Editor
 {
     /// <summary>
-    /// Creates the test items of build step 3 and prepares the player, bot and player card prefabs for them.
-    /// Safe to run again: it only adds what is missing and never overwrites art or values.
+    /// Creates every item of SHOP_ECONOMY.md section 4.3 with PLACEHOLDER art and prepares the player, bot
+    /// and player card prefabs for them. Safe to run again: it only adds what is missing and never overwrites
+    /// art or values.
     /// </summary>
     public static class CosmeticsSetup
     {
@@ -35,14 +36,27 @@ namespace FlagBandits.Editor
         private const int PaletteColumns = 4;
         private const int SwatchPixels = 16;
 
-        // Steel, dark steel, straw, dark straw, wood. HatShapes refers to them by position.
+        private const int IconPixels = 256;
+
+        // HatShapes refers to these by position. Never move one: saved hat meshes point at them.
+        // None of the coloured ones is near a team colour (blue or red).
         private static readonly Color32[] Palette =
         {
-            new Color32(0x8F, 0x97, 0x9C, 0xFF),
-            new Color32(0x5A, 0x61, 0x66, 0xFF),
-            new Color32(0xE8, 0xC4, 0x5A, 0xFF),
-            new Color32(0xC2, 0x9A, 0x3A, 0xFF),
-            new Color32(0x7A, 0x56, 0x2E, 0xFF)
+            new Color32(0x8F, 0x97, 0x9C, 0xFF), // 0 steel
+            new Color32(0x5A, 0x61, 0x66, 0xFF), // 1 dark steel
+            new Color32(0xE8, 0xC4, 0x5A, 0xFF), // 2 straw
+            new Color32(0xC2, 0x9A, 0x3A, 0xFF), // 3 dark straw
+            new Color32(0x7A, 0x56, 0x2E, 0xFF), // 4 wood
+            new Color32(0xE8, 0xE4, 0xD8, 0xFF), // 5 white
+            new Color32(0x3A, 0x3A, 0x40, 0xFF), // 6 charcoal
+            new Color32(0xF5, 0xC0, 0x30, 0xFF), // 7 gold
+            new Color32(0xC0, 0x8A, 0x18, 0xFF), // 8 dark gold
+            new Color32(0x8E, 0x4F, 0xBF, 0xFF), // 9 purple
+            new Color32(0x4C, 0x9A, 0x4C, 0xFF), // 10 green
+            new Color32(0x8A, 0x5A, 0x2B, 0xFF), // 11 leather
+            new Color32(0xF2, 0x99, 0x2E, 0xFF), // 12 orange
+            new Color32(0x2F, 0x6B, 0x3A, 0xFF), // 13 dark green
+            new Color32(0xFF, 0xD2, 0x3F, 0xFF)  // 14 yellow
         };
 
         [MenuItem("Flag Bandits/Setup Cosmetics")]
@@ -58,7 +72,7 @@ namespace FlagBandits.Editor
             AssetDatabase.Refresh();
 
             CosmeticCatalog catalog = EnsureAsset<CosmeticCatalog>(CatalogPath, null);
-            CreateTestItems(catalog);
+            CreateItems(catalog);
             LinkCatalog(catalog);
 
             PatchCharacter(PlayerPrefabPath);
@@ -66,54 +80,139 @@ namespace FlagBandits.Editor
             PatchPlayerCard();
 
             AssetDatabase.SaveAssets();
-            Debug.Log("[CosmeticsSetup] Test items, catalog, Player, Bot and PlayerCard are ready.");
+            Debug.Log($"[CosmeticsSetup] {catalog.items.Length} items, catalog, Player, Bot and PlayerCard are ready.");
             CosmeticsChecker.CheckCosmetics();
         }
 
         // ------------------------------------------------------------------
-        // Items. The numbers follow the order of the lists in SHOP_ECONOMY.md section 4.3:
-        // 1-12 coin items, 13-17 money items, 18-20 Supporter Pack, 21 Rookie badge.
+        // Items. The numbers follow the order of the lists in SHOP_ECONOMY.md section 4.3 and never change:
+        // 1-12 coin items, 13-17 money items, 18-20 Supporter Pack, 21 Rookie badge. 22 is kept for sign-in.
         // ------------------------------------------------------------------
 
-        private static void CreateTestItems(CosmeticCatalog catalog)
+        private static void CreateItems(CosmeticCatalog catalog)
         {
-            Material hatMaterial = EnsureMaterial("M_Hats", "Universal Render Pipeline/Simple Lit",
-                EnsureTexture(MaterialFolder + "/T_HatPalette.png", PaletteColumns * SwatchPixels, PaintPalette, FilterMode.Point));
-            Material sandstorm = EnsureMaterial("M_Wrap_Sandstorm", "Universal Render Pipeline/Simple Lit",
-                EnsureTexture(MaterialFolder + "/T_Wrap_Sandstorm.png", 64, PaintSandstorm, FilterMode.Bilinear));
+            var items = new ItemBuilder(catalog,
+                EnsureMaterial("M_Hats", "Universal Render Pipeline/Simple Lit", EnsurePalette()));
+            const CosmeticRarity common = CosmeticRarity.Common, rare = CosmeticRarity.Rare, epic = CosmeticRarity.Epic;
+            const CosmeticPriceType coins = CosmeticPriceType.Coins, money = CosmeticPriceType.Money, free = CosmeticPriceType.Free;
 
-            AddItem(catalog, "hat_pot", 1, CosmeticSlot.Hat, "Cooking Pot", CosmeticRarity.Common,
-                item => item.prefab = EnsureHat("Hat_Pot", HatShapes.CookingPot, hatMaterial));
-            AddItem(catalog, "hat_straw", 2, CosmeticSlot.Hat, "Straw Hat", CosmeticRarity.Common,
-                item => item.prefab = EnsureHat("Hat_Straw", HatShapes.StrawHat, hatMaterial));
-            AddItem(catalog, "wrap_sandstorm", 4, CosmeticSlot.Wrap, "Sandstorm", CosmeticRarity.Common,
-                item => item.material = sandstorm);
-            AddItem(catalog, "badge_paw", 5, CosmeticSlot.Badge, "Raccoon Paw", CosmeticRarity.Common,
-                item => item.icon = EnsureIcon("Badge_Paw", PaintPaw));
-            AddItem(catalog, "fx_coins", 9, CosmeticSlot.CaptureEffect, "Coin Shower", CosmeticRarity.Rare,
-                item => item.prefab = EnsureCoinShower(catalog));
+            items.Hat("hat_pot", 1, "Cooking Pot", common, coins, "Dinner is on your head.", "Hat_Pot", HatShapes.CookingPot);
+            items.Hat("hat_straw", 2, "Straw Hat", common, coins, "For long, sunny escapes.", "Hat_Straw", HatShapes.StrawHat);
+            items.Hat("hat_paper_crown", 3, "Paper Crown", common, coins, "Royalty on a budget.", "Hat_PaperCrown", HatShapes.PaperCrown);
+            items.Wrap("wrap_sandstorm", 4, "Sandstorm", common, coins, "Dusty, but it still shoots.", "Sandstorm", CosmeticArt.Sandstorm);
+            items.Badge("badge_paw", 5, "Raccoon Paw", common, coins, "Small paws, big plans.", "Badge_Paw", CosmeticArt.Paw);
+            items.Hat("hat_raccoon", 6, "Raccoon Mask", rare, coins, "Nobody saw your face. Probably.", "Hat_Raccoon", HatShapes.RaccoonMask);
+            items.Hat("hat_miner", 7, "Miner Helmet", rare, coins, "Lights the way out.", "Hat_Miner", HatShapes.MinerHelmet);
+            items.Wrap("wrap_candy", 8, "Candy Stripes", rare, coins, "Sweet, until you pull the trigger.", "Candy", CosmeticArt.CandyStripes);
+            items.Effect("fx_coins", 9, "Coin Shower", rare, coins, "Make it rain.", () => EnsureCoinShower(catalog), CosmeticArt.CoinShowerIcon);
+            items.Hat("hat_fox_gold", 10, "Golden Fox Mask", epic, coins, "Finders keepers.", "Hat_FoxGold", HatShapes.GoldenFoxMask);
+            items.Wrap("wrap_lava", 11, "Lava Crack", epic, coins, "Handle with care.", "Lava", CosmeticArt.LavaCrack);
+            items.Effect("fx_firework", 12, "Firework", epic, coins, "Let everyone know.", () => EnsureFirework(catalog), CosmeticArt.FireworkIcon);
+
+            items.Hat("hat_outlaw", 13, "Outlaw Hat", common, money, "This town has room for one.", "Hat_Outlaw", HatShapes.OutlawHat);
+            items.Hat("hat_tricorn", 14, "Pirate Tricorn", common, money, "Their flag is your treasure.", "Hat_Tricorn", HatShapes.PirateTricorn);
+            items.Hat("hat_dragon", 15, "Dragon Horns", common, money, "Hot head, cool moves.", "Hat_Dragon", HatShapes.DragonHorns);
+            items.Wrap("wrap_neon", 16, "Neon Grid", common, money, "Straight out of the arcade.", "Neon", CosmeticArt.NeonGrid);
+            items.Wrap("wrap_royal", 17, "Royal Gold", common, money, "Fit for a bandit king.", "Royal", CosmeticArt.RoyalGold);
+
+            items.Hat("hat_king", 18, "Bandit King Crown", common, money, "Long live the Bandit King.", "Hat_King", HatShapes.BanditKingCrown);
+            items.Effect("fx_crown", 19, "Crown Burst", common, money, "A coronation every capture.", () => EnsureCrownBurst(catalog), CosmeticArt.CrownBurstIcon);
+            items.Badge("badge_supporter", 20, "Supporter", common, money, "Thank you for backing the game.", "Badge_Supporter", CosmeticArt.Supporter);
+
+            items.Badge("badge_rookie", 21, "Rookie Bandit", common, free, "Everyone starts somewhere.", "Badge_Rookie", CosmeticArt.Rookie);
+
+            catalog.items = catalog.items.Where(item => item != null).OrderBy(item => item.networkId).ToArray();
             EditorUtility.SetDirty(catalog);
         }
 
-        private static void AddItem(CosmeticCatalog catalog, string id, int networkId, CosmeticSlot slot, string displayName, CosmeticRarity rarity, Action<CosmeticItem> addLook)
+        /// <summary>Adds one item per call. A look or a text that is already there is left alone.</summary>
+        private class ItemBuilder
         {
-            CosmeticItem item = EnsureAsset<CosmeticItem>($"{ItemFolder}/{id}.asset", created =>
-            {
-                created.id = id;
-                created.networkId = networkId;
-                created.slot = slot;
-                created.displayName = displayName;
-                created.rarity = rarity;
-                created.priceType = CosmeticPriceType.Coins;
-            });
+            private readonly CosmeticCatalog catalog;
+            private readonly Material hatMaterial;
 
-            // Only fills in a missing look, so real art is never replaced.
-            if (item.prefab == null && item.material == null && item.icon == null)
+            public ItemBuilder(CosmeticCatalog catalog, Material hatMaterial)
             {
-                addLook(item);
+                this.catalog = catalog;
+                this.hatMaterial = hatMaterial;
+            }
+
+            public void Hat(string id, int number, string name, CosmeticRarity rarity, CosmeticPriceType price, string description,
+                string prefabName, Action<HatShapes.Shape> shape)
+            {
+                CosmeticItem item = Add(id, number, CosmeticSlot.Hat, name, rarity, price, description,
+                    i => i.prefab != null, i => i.prefab = EnsureHat(prefabName, shape, hatMaterial));
+                if (item.icon != null) return;
+
+                Texture2D palette = ReadPng(PalettePath);
+                Mesh mesh = item.prefab.GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                item.icon = EnsureIcon("Icon_" + id, IconPixels, CosmeticArt.Mesh(mesh, palette, IconPixels));
+                Object.DestroyImmediate(palette);
                 EditorUtility.SetDirty(item);
             }
-            if (!catalog.items.Contains(item)) catalog.items = catalog.items.Append(item).ToArray();
+
+            public void Wrap(string id, int number, string name, CosmeticRarity rarity, CosmeticPriceType price, string description,
+                string textureName, CosmeticArt.Painter pattern)
+            {
+                CosmeticItem item = Add(id, number, CosmeticSlot.Wrap, name, rarity, price, description,
+                    i => i.material != null, i => i.material = EnsureMaterial("M_Wrap_" + textureName, "Universal Render Pipeline/Simple Lit",
+                        EnsureTexture($"{MaterialFolder}/T_Wrap_{textureName}.png", 64, pattern, FilterMode.Bilinear)));
+                SetIcon(item, CosmeticArt.Gun(pattern));
+            }
+
+            public void Effect(string id, int number, string name, CosmeticRarity rarity, CosmeticPriceType price, string description,
+                Func<GameObject> prefab, CosmeticArt.Painter icon)
+            {
+                CosmeticItem item = Add(id, number, CosmeticSlot.CaptureEffect, name, rarity, price, description,
+                    i => i.prefab != null, i => i.prefab = prefab());
+                SetIcon(item, icon);
+            }
+
+            public void Badge(string id, int number, string name, CosmeticRarity rarity, CosmeticPriceType price, string description,
+                string iconName, CosmeticArt.Painter icon)
+            {
+                Add(id, number, CosmeticSlot.Badge, name, rarity, price, description,
+                    i => i.icon != null, i => i.icon = EnsureIcon(iconName, 128, icon));
+            }
+
+            private static void SetIcon(CosmeticItem item, CosmeticArt.Painter icon)
+            {
+                if (item.icon != null) return;
+                item.icon = EnsureIcon("Icon_" + item.id, IconPixels, icon);
+                EditorUtility.SetDirty(item);
+            }
+
+            private CosmeticItem Add(string id, int number, CosmeticSlot slot, string displayName, CosmeticRarity rarity,
+                CosmeticPriceType price, string description, Func<CosmeticItem, bool> hasLook, Action<CosmeticItem> addLook)
+            {
+                CosmeticItem item = EnsureAsset<CosmeticItem>($"{ItemFolder}/{id}.asset", created =>
+                {
+                    created.id = id;
+                    created.networkId = number;
+                    created.slot = slot;
+                    created.displayName = displayName;
+                    created.rarity = rarity;
+                    created.priceType = price;
+                    // The Supporter Pack (numbers 18 to 20) is one store product.
+                    if (price == CosmeticPriceType.Money) created.playProductId = number >= 18 ? "pack_supporter" : id;
+                });
+
+                if (!hasLook(item))
+                {
+                    addLook(item);
+                    item.placeholderArt = true;
+                    EditorUtility.SetDirty(item);
+                }
+                // The test items of build step 3 had generated art and no text yet.
+                if (string.IsNullOrEmpty(item.description))
+                {
+                    item.description = description;
+                    item.placeholderArt = true;
+                    EditorUtility.SetDirty(item);
+                }
+                if (!catalog.items.Contains(item)) catalog.items = catalog.items.Append(item).ToArray();
+                return item;
+            }
         }
 
         private static void LinkCatalog(CosmeticCatalog catalog)
@@ -132,6 +231,7 @@ namespace FlagBandits.Editor
             GameObject root = PrefabUtility.LoadPrefabContents(path);
             try
             {
+                bool changed = false;
                 Transform mount = root.transform.Find(HatMountName);
                 if (mount == null)
                 {
@@ -140,11 +240,20 @@ namespace FlagBandits.Editor
                     mount.SetParent(root.transform, false);
                     mount.localPosition = body.center + Vector3.up * (body.height * 0.5f);
                     mount.gameObject.layer = root.layer;
+                    changed = true;
                 }
 
-                if (!root.TryGetComponent(out PlayerCosmetics cosmetics)) cosmetics = root.AddComponent<PlayerCosmetics>();
-                UISetup.WireFields(cosmetics, ("hatMount", mount));
-                PrefabUtility.SaveAsPrefabAsset(root, path);
+                if (!root.TryGetComponent(out PlayerCosmetics cosmetics))
+                {
+                    cosmetics = root.AddComponent<PlayerCosmetics>();
+                    changed = true;
+                }
+                if (new SerializedObject(cosmetics).FindProperty("hatMount").objectReferenceValue != mount)
+                {
+                    UISetup.WireFields(cosmetics, ("hatMount", mount));
+                    changed = true;
+                }
+                if (changed) PrefabUtility.SaveAsPrefabAsset(root, path); // untouched prefabs stay as they are
             }
             finally
             {
@@ -175,7 +284,7 @@ namespace FlagBandits.Editor
             }
         }
 
-        private static GameObject EnsureHat(string name, HatShapes.Piece[] outline, Material material)
+        private static GameObject EnsureHat(string name, Action<HatShapes.Shape> addShape, Material material)
         {
             string path = $"{PrefabFolder}/{name}.prefab";
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -185,9 +294,9 @@ namespace FlagBandits.Editor
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
             if (mesh == null)
             {
-                HatShapes.Build(outline, PaletteColumns, out Vector3[] vertices, out Vector3[] normals, out Vector2[] uvs, out int[] triangles);
-                mesh = new Mesh { name = name, vertices = vertices, normals = normals, uv = uvs, triangles = triangles };
-                mesh.RecalculateBounds();
+                var shape = new HatShapes.Shape(PaletteColumns);
+                addShape(shape);
+                mesh = shape.ToMesh(name);
                 AssetDatabase.CreateAsset(mesh, meshPath);
             }
 
@@ -202,31 +311,82 @@ namespace FlagBandits.Editor
 
         private static GameObject EnsureCoinShower(CosmeticCatalog catalog)
         {
-            string path = $"{PrefabFolder}/Fx_CoinShower.prefab";
+            return EnsureBurst("Fx_CoinShower", "M_Fx_Coin", "T_Fx_Coin", CosmeticArt.Coin, catalog, particles =>
+            {
+                ParticleSystem.MainModule main = particles.main;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, catalog.maxEffectSeconds - 0.1f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 7f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.3f);
+                main.startRotation = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
+                main.gravityModifier = 1.1f;
+                ShapeUpward(particles, 28f);
+            });
+        }
+
+        private static GameObject EnsureFirework(CosmeticCatalog catalog)
+        {
+            return EnsureBurst("Fx_Firework", "M_Fx_Spark", "T_Fx_Spark", CosmeticArt.Spark, catalog, particles =>
+            {
+                ParticleSystem.MainModule main = particles.main;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, catalog.maxEffectSeconds - 0.2f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f, 4.5f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.2f, 0.34f);
+                main.startColor = new ParticleSystem.MinMaxGradient(
+                    new Color32(0x9B, 0x4F, 0xD0, 0xFF), new Color32(0x5F, 0xD1, 0x6A, 0xFF));
+                main.gravityModifier = 0.35f;
+
+                ParticleSystem.ShapeModule shape = particles.shape;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.radius = 0.2f;
+            });
+        }
+
+        private static GameObject EnsureCrownBurst(CosmeticCatalog catalog)
+        {
+            return EnsureBurst("Fx_CrownBurst", "M_Fx_Crown", "T_Fx_Crown", CosmeticArt.Crown, catalog, particles =>
+            {
+                ParticleSystem.MainModule main = particles.main;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, catalog.maxEffectSeconds - 0.1f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 5f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.45f);
+                main.gravityModifier = 0.7f;
+                ShapeUpward(particles, 40f);
+            });
+        }
+
+        private static void ShapeUpward(ParticleSystem particles, float spread)
+        {
+            ParticleSystem.ShapeModule shape = particles.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = spread;
+            shape.radius = 0.25f;
+            particles.transform.rotation = Quaternion.Euler(-90f, 0f, 0f); // the cone points up
+        }
+
+        // One burst of cut-out pictures that never loops.
+        private static GameObject EnsureBurst(string name, string materialName, string textureName, CosmeticArt.Painter picture,
+            CosmeticCatalog catalog, Action<ParticleSystem> style)
+        {
+            string path = $"{PrefabFolder}/{name}.prefab";
             var existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (existing != null) return existing;
 
-            Material material = EnsureMaterial("M_Fx_Coin", "Universal Render Pipeline/Particles/Unlit",
-                EnsureTexture(MaterialFolder + "/T_Fx_Coin.png", 64, PaintCoin, FilterMode.Bilinear));
-            // Cut out instead of see-through: cheaper on phones, and coins have hard edges.
+            Material material = EnsureMaterial(materialName, "Universal Render Pipeline/Particles/Unlit",
+                EnsureTexture($"{MaterialFolder}/{textureName}.png", 64, picture, FilterMode.Bilinear));
+            // Cut out instead of see-through: cheaper on phones, and the shapes have hard edges.
             material.SetFloat("_AlphaClip", 1f);
             material.SetFloat("_Cutoff", 0.5f);
             material.EnableKeyword("_ALPHATEST_ON");
             material.renderQueue = (int)RenderQueue.AlphaTest;
             EditorUtility.SetDirty(material);
 
-            return SaveNewPrefab("Fx_CoinShower", path, go =>
+            return SaveNewPrefab(name, path, go =>
             {
                 var particles = go.AddComponent<ParticleSystem>();
                 ParticleSystem.MainModule main = particles.main;
                 main.playOnAwake = false;
                 main.loop = false;
                 main.duration = 0.1f;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, catalog.maxEffectSeconds - 0.1f);
-                main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 7f);
-                main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.3f);
-                main.startRotation = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
-                main.gravityModifier = 1.1f;
                 main.maxParticles = catalog.maxEffectPieces;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
 
@@ -234,11 +394,7 @@ namespace FlagBandits.Editor
                 emission.rateOverTime = 0f;
                 emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)catalog.maxEffectPieces) });
 
-                ParticleSystem.ShapeModule shape = particles.shape;
-                shape.shapeType = ParticleSystemShapeType.Cone;
-                shape.angle = 28f;
-                shape.radius = 0.25f;
-                go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f); // the cone points up
+                style(particles);
 
                 var renderer = go.GetComponent<ParticleSystemRenderer>();
                 renderer.sharedMaterial = material;
@@ -290,7 +446,38 @@ namespace FlagBandits.Editor
             return material;
         }
 
-        private static Texture2D EnsureTexture(string path, int size, Func<int, int, int, Color32> paint, FilterMode filter)
+        private static string PalettePath => MaterialFolder + "/T_HatPalette.png";
+
+        // New colours are painted into the free (white) squares of the existing texture.
+        private static Texture2D EnsurePalette()
+        {
+            if (File.Exists(PalettePath))
+            {
+                Texture2D current = ReadPng(PalettePath);
+                bool missing = false;
+                for (int i = 0; i < Palette.Length; i++)
+                {
+                    Color32 color = current.GetPixel(i % PaletteColumns * SwatchPixels, i / PaletteColumns * SwatchPixels);
+                    missing |= color.r == 0xFF && color.g == 0xFF && color.b == 0xFF;
+                }
+                Object.DestroyImmediate(current);
+                if (missing)
+                {
+                    WritePng(PalettePath, PaletteColumns * SwatchPixels, PaintPalette);
+                    AssetDatabase.ImportAsset(PalettePath, ImportAssetOptions.ForceSynchronousImport);
+                }
+            }
+            return EnsureTexture(PalettePath, PaletteColumns * SwatchPixels, PaintPalette, FilterMode.Point);
+        }
+
+        private static Texture2D ReadPng(string path)
+        {
+            var texture = new Texture2D(2, 2);
+            texture.LoadImage(File.ReadAllBytes(path));
+            return texture;
+        }
+
+        private static Texture2D EnsureTexture(string path, int size, CosmeticArt.Painter paint, FilterMode filter)
         {
             if (!File.Exists(path))
             {
@@ -305,12 +492,12 @@ namespace FlagBandits.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        private static Sprite EnsureIcon(string name, Func<int, int, int, Color32> paint)
+        private static Sprite EnsureIcon(string name, int size, CosmeticArt.Painter paint)
         {
             string path = $"{IconFolder}/{name}.png";
             if (!File.Exists(path))
             {
-                WritePng(path, 128, paint);
+                WritePng(path, size, paint);
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;
@@ -321,7 +508,7 @@ namespace FlagBandits.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        private static void WritePng(string path, int size, Func<int, int, int, Color32> paint)
+        private static void WritePng(string path, int size, CosmeticArt.Painter paint)
         {
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             for (int y = 0; y < size; y++)
@@ -337,41 +524,6 @@ namespace FlagBandits.Editor
         {
             int index = x / SwatchPixels + y / SwatchPixels * PaletteColumns;
             return index < Palette.Length ? Palette[index] : new Color32(0xFF, 0xFF, 0xFF, 0xFF);
-        }
-
-        // Wavy dunes. The waves fit the texture size, so the pattern repeats without a seam.
-        private static Color32 PaintSandstorm(int x, int y, int size)
-        {
-            float turn = 2f * Mathf.PI / size;
-            float wave = Mathf.Sin((y * 4f + Mathf.Sin(x * turn) * 10f) * turn);
-            return wave > 0.35f ? new Color32(0xB8, 0x86, 0x3E, 0xFF) : new Color32(0xE2, 0xB8, 0x6C, 0xFF);
-        }
-
-        private static Color32 PaintCoin(int x, int y, int size)
-        {
-            float distance = Distance(x, y, size * 0.5f, size * 0.5f) / (size * 0.5f);
-            byte alpha = (byte)(distance < 0.94f ? 255 : 0);
-            bool rim = distance > 0.72f;
-            return rim ? new Color32(0xC9, 0x8A, 0x12, alpha) : new Color32(0xFF, 0xC9, 0x3C, alpha);
-        }
-
-        // One big pad and four toes.
-        private static Color32 PaintPaw(int x, int y, int size)
-        {
-            float u = x / (float)size;
-            float v = y / (float)size;
-            float edge = Mathf.Max(
-                0.27f - Distance(u, v * 1.15f, 0.5f, 0.38f),
-                Mathf.Max(
-                    Mathf.Max(0.105f - Distance(u, v, 0.17f, 0.56f), 0.115f - Distance(u, v, 0.38f, 0.78f)),
-                    Mathf.Max(0.115f - Distance(u, v, 0.62f, 0.78f), 0.105f - Distance(u, v, 0.83f, 0.56f))));
-            byte alpha = (byte)Mathf.RoundToInt(Mathf.Clamp01(edge * size + 0.5f) * 255f);
-            return new Color32(0xFF, 0xC9, 0x3C, alpha);
-        }
-
-        private static float Distance(float x, float y, float centerX, float centerY)
-        {
-            return new Vector2(x - centerX, y - centerY).magnitude;
         }
     }
 }

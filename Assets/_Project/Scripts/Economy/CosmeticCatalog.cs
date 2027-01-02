@@ -17,6 +17,10 @@ namespace FlagBandits.Economy
         public int rarePrice = 900;
         public int epicPrice = 2500;
 
+        [Header("Own hat")]
+        [Tooltip("Your own hat is hidden while the camera is closer than this (m), such as against a wall, so it does not fill the view")]
+        public float hideOwnHatWithin = 2.5f;
+
         [Header("Capture effects")]
         [Tooltip("Metres above the flag stand")]
         public float effectHeight = 1.5f;
@@ -30,6 +34,18 @@ namespace FlagBandits.Economy
         public float minTeamHueDistance = 25f;
         public float maxEffectSeconds = 1.6f;
         public int maxEffectPieces = 40;
+
+        /// <summary>Coins an item costs, or 0 when it is not sold for coins.</summary>
+        public int GetPrice(CosmeticItem item)
+        {
+            if (item == null || item.priceType != CosmeticPriceType.Coins) return 0;
+            switch (item.rarity)
+            {
+                case CosmeticRarity.Rare: return rarePrice;
+                case CosmeticRarity.Epic: return epicPrice;
+                default: return commonPrice;
+            }
+        }
 
         public CosmeticItem Find(CosmeticSlot slot, int networkId)
         {

@@ -31,11 +31,13 @@ namespace FlagBandits.UI
             Application.isMobilePlatform || ForceShowForTesting || TouchInputDetected;
 
         public static Vector2 MoveVector => moveVector;
-        /// <summary>The move stick is pushed far enough to sprint.</summary>
+        /// <summary>The move stick says sprint: at its edge, or with the sprint button.</summary>
         public static bool SprintHeld { get; private set; }
         public static bool IsFirePressed => isFirePressed;
         public static bool IsGrenadeHeld => isGrenadeHeld;
         public static bool IsGrenadeAiming => isGrenadeAiming;
+        /// <summary>A flag carrier holds the DROP button (the Grenade button).</summary>
+        public static bool DropFlagHeld { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -101,6 +103,10 @@ namespace FlagBandits.UI
             return true;
         }
 
+        /// <summary>The Jump button is down. Only the jetpack uses it.</summary>
+        public static bool JumpHeld { get; private set; }
+        public static void SetJumpHeld(bool held) => JumpHeld = held;
+
         public static void TriggerReloadPressed()
         {
             reloadJustPressed = true;
@@ -148,6 +154,11 @@ namespace FlagBandits.UI
             grenadeJustReleased = false;
         }
 
+        public static void SetDropFlagHeld(bool held)
+        {
+            DropFlagHeld = held;
+        }
+
         public static bool ConsumeGrenadeReleased()
         {
             if (!grenadeJustReleased) return false;
@@ -163,11 +174,13 @@ namespace FlagBandits.UI
             isFirePressed = false;
             fireJustPressed = false;
             jumpJustPressed = false;
+            JumpHeld = false;
             reloadJustPressed = false;
             contextJustPressed = false;
             isGrenadeHeld = false;
             isGrenadeAiming = false;
             grenadeJustReleased = false;
+            DropFlagHeld = false;
         }
 
         public static bool HasActiveTouchDevice()
