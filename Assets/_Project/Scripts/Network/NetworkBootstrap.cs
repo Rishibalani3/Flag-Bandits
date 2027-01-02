@@ -76,7 +76,8 @@ namespace FlagBandits.Network
                     RoomManager.Instance.MarkInMatch();
                 }
                 await WaitForRoomAnswer();
-                if (this == null || runner == null || !runner.IsRunning) return;
+                // The player can leave during the wait. The old runner then still runs for a moment.
+                if (this == null || runner == null || !runner.IsRunning || RoomManager.ActiveRunner != runner) return;
             }
             else
             {
