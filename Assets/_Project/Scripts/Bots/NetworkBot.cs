@@ -49,6 +49,7 @@ namespace FlagBandits.Bots
         private bool hasGoal;
         private BotGoal goal;
         private float lostTime;
+        private bool wasDead; // remembered, because other clients can't read the health any more when the bot goes
 
         /// <summary>Attack or defend. Only up to date on the Master Client.</summary>
         public BotRole Role { get; private set; }
@@ -80,13 +81,13 @@ namespace FlagBandits.Bots
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
             motor.Deactivate();
-            if (hasState && IsLeavingMatch(runner)) BotLeavePuff.Play(transform.position);
+            if (!wasDead && IsMatchRunning(runner)) BotLeavePuff.Play(transform.position);
         }
 
-        // False when the whole room closes, and for a dead bot, which nobody can see.
-        private bool IsLeavingMatch(NetworkRunner runner)
+        // False when the whole room closes, so leaving it does not show ten puffs.
+        private static bool IsMatchRunning(NetworkRunner runner)
         {
-            if (runner == null || !runner.IsRunning || runner.IsShutdown || health.IsDead) return false;
+            if (runner == null || !runner.IsRunning || runner.IsShutdown) return false;
             var match = NetworkMatchManager.Instance;
             return match != null && match.Object != null && match.Object.IsValid && match.State == MatchState.Playing;
         }
@@ -203,6 +204,7 @@ namespace FlagBandits.Bots
         public override void Render()
         {
             if (!HasStateAuthority) motor.Deactivate();
+            wasDead = health.IsDead;
         }
 
         private void Think()
