@@ -44,6 +44,9 @@ namespace FlagBandits.Bots
 
         public bool HasTarget => target != null;
 
+        /// <summary>In a fight: it has a target or was just hurt.</summary>
+        public bool IsBusy => HasTarget || Time.time < alertUntil;
+
         /// <summary>Flat direction the bot should face while fighting.</summary>
         public Vector3 AimDirection => aimPoint - transform.position;
 

@@ -17,6 +17,7 @@ MonoBehaviour:
   balanceInterval: 0.3
   humanLoadGraceSeconds: 10
   hostTakeoverDelay: 1
+  leaveMaxWaitSeconds: 8
   moveSpeed: 6.5
   carrierSpeedMultiplier: 0.75
   climbSpeed: 3.5
