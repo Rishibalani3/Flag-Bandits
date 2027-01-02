@@ -470,7 +470,7 @@ Each item has a permanent `networkId` (1 to 255; 0 = default). An unknown number
 | Topic | Rule |
 |---|---|
 | Guests | Play everything and earn everything. The game never blocks or nags them |
-| Signing in | `[SAVE MY PROGRESS]` in Settings → Account links the anonymous player to Google Play Games. Coins and items then survive a new phone |
+| Signing in | `[SAVE MY PROGRESS]` in Settings → Account links the anonymous player to a Google account. Default, Rishi can change it: **Sign in with Google**, not Google Play Games. Google's page says Play Games is [not meant as the main system for game progress](https://developer.android.com/games/pgs/overview), and [Sign in with Google](https://developer.android.com/identity/sign-in/credential-manager-siwg) also works on the web. **[CHECK]** that Unity's service can link an anonymous player to it. Coins and items then survive a new phone |
 | Gift, once per account | An exclusive badge plus 150 coins [T]. The badge is a new item and needs the next free permanent number (22) |
 | Welcome gift | Stays for everyone (150 coins + Rookie badge), signed in or not |
 | Unique names | Unity's service adds a number to each name, for example `Bandit#1234`. Show the number only where two players could be mixed up, such as the profile and a later friends list |

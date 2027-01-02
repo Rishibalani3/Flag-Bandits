@@ -42,7 +42,7 @@
 ## Open Questions
 
 - Joining a running match: 8 defaults to confirm in `docs/design/JOIN_RUNNING_MATCH.md` section 12. Build it after the parallel run, because it changes files of two tracks.
-- Sign-in: "Sign in with Google" or Google Play Games? To settle before shop step 7. Google's page is said to advise against Play Games as the main account system [CHECK].
+- Sign-in: default is "Sign in with Google" instead of Google Play Games (checked on Google's pages, see `SHOP_ECONOMY.md` 8.5). Rishi to confirm before shop step 7.
 - Sky Islands has four big guns, the weapon dock (`UI_DESIGN.md` 15.2) has room for two. Decide before map step 12.
 - Art and sound: 6 decisions in `docs/design/ART_AND_SOUND_PLAN.md` section 5.
 - Income target: how much a month, and by when, makes the game worth continuing? Decide before the soft launch. Rough middle case: $292 a month at 10,000 installs a month.
