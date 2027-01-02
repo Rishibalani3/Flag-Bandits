@@ -3,6 +3,10 @@
   Builds the Android APK by itself when GitHub's main gets new code. Changes that only touch documents are skipped.
   Meant to be run every 10 minutes by a Windows scheduled task. How to set that up: docs/launch/AUTO_BUILD_GUIDE.md
 
+  GitHub also builds APKs (docs/design/GITHUB_BUILD_GUIDE.md), but only for a version tag or when started by hand.
+  This script is still useful if you want an APK of every change on main without a tag, or a copy on a phone that is
+  plugged into this PC. If tagged versions are enough, you don't need it.
+
 .EXAMPLE
   .\tools\watch-main.ps1 -DryRun   Only say what it would do: no build, no Unity slot, nothing saved
   .\tools\watch-main.ps1           Check once, and build if there is new code

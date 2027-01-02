@@ -186,7 +186,7 @@ establish loopback connection" when the script was started from inside the Claud
 Workflow: [`.github/workflows/android-release.yml`](../../.github/workflows/android-release.yml), assisted by [`tools/CIPhotonSetup.cs`](../../tools/CIPhotonSetup.cs) (copied into `Assets/Editor/CI/` only during the CI job and cleaned up in an `if: always()` step).
 
 **Triggers:**
-- Push a version tag matching `v*` (for example `git tag v0.1.0` then `git push orign v0.1.0`) — builds `FlagBandits-<tag>.apk`, uploads a 14-day workflow artifact, and creates a GitHub Release with the `.apk` attached (tags containing `-`, such as `v0.1.0-rc1`, are marked prerelease).
+- Push a version tag matching `v*` (for example `git tag v0.1.0` then `git push origin v0.1.0`) — builds `FlagBandits-<tag>.apk`, uploads a 14-day workflow artifact, and creates a GitHub Release with the `.apk` attached (tags containing `-`, such as `v0.1.0-rc1`, are marked prerelease).
 - Manual `workflow_dispatch` (**Actions → Android Release APK → Run workflow**) with optional `release_tag` — builds and uploads the `.apk` as a workflow artifact without publishing a release.
 
 **Key CI configuration (`game-ci/unity-builder@v4`, Unity `6000.3.29f1`):**
