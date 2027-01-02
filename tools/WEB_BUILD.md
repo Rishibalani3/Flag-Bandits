@@ -34,24 +34,30 @@ A host where you cannot set headers, such as GitHub Pages, needs
   or the timer never fires. Wait with a `Task.Yield()` loop or a coroutine.
 - Copy text with `FlagBandits.UI.SystemClipboard.Copy`.
 - `Application.Quit` does nothing: hide Quit buttons.
+- Call `PlayerPrefs.Save()` after writing: a closed tab gives no quit event.
 
 ## Audit of 2027-01-02 (from reading code, not yet tested in a browser)
+
+Line numbers are those of `main` at `0d213df`.
 
 ### Fixed
 
 | Problem | Where |
 | --- | --- |
-| `Task.Delay` would freeze the tab when joining before other players had arrived | `NetworkBootstrap.cs:336` |
-| Copy buttons did not reach the browser clipboard | `RoomManager.cs:397`, `PrivateRoomController.cs:430` |
-| 60 FPS cap driven by a timer instead of the browser's own pace | `SettingsStore.cs:134` |
+| `Task.Delay` would freeze the tab when joining before other players had arrived | `NetworkBootstrap.cs:413` |
+| Copy buttons did not reach the browser clipboard | `RoomManager.cs:428`, `PrivateRoomController.cs:430` |
+| 60 FPS cap driven by a timer instead of the browser's own pace | `SettingsStore.cs:154` |
 
 ### Already handled
 
-- No Quit popup or age-question close button on web: `MenuController.cs:471`,
+- No Quit popup or age-question close button on web: `MenuController.cs:482`,
   `AgeGateUI.cs:48`.
-- Files are only read or written by editor scripts. `NetworkRoomState.cs:538`
-  only cuts up a string.
-- Weapon test keys F6–F8 are editor-only: `WeaponLoadout.cs:116`.
+- The real-money shop is hidden on web: `EconomySettings.cs:86`.
+- Game code only reads or writes files in editor scripts.
+  `NetworkRoomState.cs:619` only cuts up a string.
+- Saved values are written with `PlayerPrefs.Save()` straight away.
+- No game key uses Ctrl or Alt, so none of them is a browser shortcut.
+- Weapon test keys F6–F8 are editor-only: `WeaponLoadout.cs:148`.
 
 ### To check or improve, worst first
 
@@ -60,10 +66,10 @@ A host where you cannot set headers, such as GitHub Pages, needs
    tier): when its page is hidden, pass the role on with
    `NetworkRunner.SetMasterClient`, and test that the match carries on.
 2. **Esc with a locked mouse.** The browser probably keeps the first Esc for
-   itself, so the pause menu needs a second press (`ThirdPersonCamera.cs:223`,
-   `GameHudUI.cs:143`). Proposal: open the menu when the mouse lock is lost.
+   itself, so the pause menu needs a second press (`ThirdPersonCamera.cs:229`,
+   `GameHudUI.cs:144`). Proposal: open the menu when the mouse lock is lost.
 3. **Touch laptops** switch to phone controls after one touch and stay there
-   (`MobileInputState.cs:31`, `MobileControlsUI.cs:320`).
+   (`MobileInputState.cs:31`, `MobileControlsUI.cs:326`).
 4. **Web page**: Unity's default template, a fixed 960×600 box with a Unity
    footer on desktop, and no landscape lock on phones. Proposal: own template
    that fills the window.
@@ -72,12 +78,12 @@ A host where you cannot set headers, such as GitHub Pages, needs
 6. **Memory**: starts at 32 MB and may grow to 2048 MB. Check a low-end phone.
 7. **Photon** must connect through secure WebSockets.
 8. **Shaders** found by name at run time must be in the build:
-   `NetworkGrenade.cs:382`, `PlayerShooter.cs:62`, `WeaponLoadout.cs:420`,
-   `WeaponVisuals.cs:125`, `NetworkMortar.cs:822`, `NetworkPickup.cs:360`,
-   `NetworkShooter.cs:45`.
+   `NetworkGrenade.cs:385`, `PlayerShooter.cs:62`, `WeaponLoadout.cs:385`,
+   `WeaponVisuals.cs:125`, `NetworkMortar.cs:852`, `NetworkPickup.cs:343`,
+   `NetworkShooter.cs:45`, `BotLeavePuff.cs:60`.
 9. **Fonts** are filled in at run time: check for missing letters.
-10. **Saved data** (age answer, name, settings) lives in browser storage and is
-    gone if the player clears site data.
+10. **Saved data** (age answer, name, coins, settings) lives in browser storage
+    and is gone if the player clears site data.
 11. **Size**: `com.unity.visualscripting` and `com.unity.timeline` are installed;
     check in the build log whether they add to the download.
 
