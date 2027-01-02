@@ -13,6 +13,9 @@ namespace FlagBandits.Network
         [Tooltip("Photon fixed region so all local dev instances share the same cluster.")]
         public string fixedRegion = "asia";
 
+        [Tooltip("Encrypts everything between the phone and Photon. Needs Photon's DatagramEncryption plugin in the project. Browsers are always encrypted.")]
+        public bool encryptTraffic = false;
+
         [Tooltip("Session property value used to match Quick Play rooms.")]
         public string quickPlayModeTag = "quick";
 

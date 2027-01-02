@@ -511,6 +511,7 @@ namespace FlagBandits.Network
                 {
                     customSettings.FixedRegion = settings.fixedRegion;
                 }
+                if (settings != null && settings.encryptTraffic) EncryptTraffic(customSettings);
             }
 
             var args = new StartGameArgs
@@ -670,6 +671,17 @@ namespace FlagBandits.Network
         {
             LastError = string.Empty;
             LastFailure = RoomFailure.None;
+        }
+
+        // The values come from Photon's page for Fusion 2 "Connection Encryption". A browser uses a secure connection anyway.
+        private static void EncryptTraffic(FusionAppSettings appSettings)
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            appSettings.Protocol = global::Photon.Client.ConnectionProtocol.Udp;
+            appSettings.Port = 443;
+            appSettings.AuthMode = global::Photon.Realtime.AuthModeOption.AuthOnceWss;
+            appSettings.encryptionMode = global::Photon.Realtime.EncryptionMode.DatagramEncryptionGCM;
+#endif
         }
     }
 }
