@@ -36,10 +36,15 @@
 - [ ] **Automatic guns fire slower at a low frame rate:** the mounted gun does 11 shots/s at 60 FPS and about 10 at 30 FPS (calculated) instead of 12.
 - [ ] **Bots don't dodge buggies.**
 - [ ] **Bot difficulty needs a recheck:** players became faster on 2026-12-31, bots still run at 6.5 m/s.
+- [ ] **Joining a running Quick Play match is not controlled** (found by reading the code, not tested): rooms never close, so PLAY can put you into a match with seconds left. Two people joining at once can land in the same team. A team's only bot is removed even while it carries the flag. Fix: `docs/design/JOIN_RUNNING_MATCH.md`.
 - [ ] **Photon disconnects:** the cause of the earlier drops (`DisconnectByServerReasonUnknown`) is unknown. If they come back, check the Photon dashboard.
 
 ## Open Questions
 
+- Joining a running match: 8 defaults to confirm in `docs/design/JOIN_RUNNING_MATCH.md` section 12. Build it after the parallel run, because it changes files of two tracks.
+- Sign-in: "Sign in with Google" or Google Play Games? To settle before shop step 7. Google's page is said to advise against Play Games as the main account system [CHECK].
+- Sky Islands has four big guns, the weapon dock (`UI_DESIGN.md` 15.2) has room for two. Decide before map step 12.
+- Art and sound: 6 decisions in `docs/design/ART_AND_SOUND_PLAN.md` section 5.
 - Income target: how much a month, and by when, makes the game worth continuing? Decide before the soft launch. Rough middle case: $292 a month at 10,000 installs a month.
 
 ## Backlog — Combat Balance, Game Feel & Engagement
