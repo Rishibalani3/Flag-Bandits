@@ -29,6 +29,8 @@ namespace FlagBandits.Editor
         private const string DevSessionName = "dev-desert"; // Own room, so it never meets a Ruined Town dev session.
         private const string MaterialsDir = "Assets/_Project/Materials/Blockout";
         private const string PrefabsDir = "Assets/_Project/Prefabs";
+        private const string MeshesDir = "Assets/_Project/Meshes/DesertRally";
+        private const float LaneZ = 15f; // merged meshes are cut here, so the lanes you can't see are skipped
         private const string PlayerSettingsPath = "Assets/_Project/Settings/PlayerSettings.asset";
         private const string RoomSettingsPath = "Assets/_Project/Settings/RoomSettings.asset";
         private const string TrainSettingsPath = "Assets/_Project/Settings/TrainSettings.asset";
@@ -341,6 +343,7 @@ namespace FlagBandits.Editor
             CreateBayPair("BAY_3", new Vector3(-65f, 0f, -2.8f), 90f, true, groups[GroupId.VehicleBays]);
 
             CreateBoostPadPair("BP_Boost", BoostPadCenter, BoostPadSize, groups[GroupId.BoostPads], materials[MatId.Interact]);
+            MergeVisuals(root.transform);
 
             // Links come after the bake, so their ends can snap onto the finished NavMesh.
             foreach (LinkSpec link in Links)
@@ -399,6 +402,67 @@ namespace FlagBandits.Editor
 
             if (InvisiblePieces.Contains(piece.Name)) go.GetComponent<MeshRenderer>().enabled = false;
             GameObjectUtility.SetStaticEditorFlags(go, MapStaticFlags);
+        }
+
+        /// <summary>
+        /// Draws the map with a few big meshes instead of one draw call per block. The blocks stay for their
+        /// colliders, only their own look is switched off.
+        /// </summary>
+        private static void MergeVisuals(Transform root)
+        {
+            var meshes = new Dictionary<string, PaletteMesh>();
+            var ownMaterials = new Dictionary<string, Material>();
+            foreach (ProBuilderMesh block in root.GetComponentsInChildren<ProBuilderMesh>())
+            {
+                var renderer = block.GetComponent<MeshRenderer>();
+                if (!renderer.enabled) continue;
+                renderer.enabled = false;
+                GameObjectUtility.SetStaticEditorFlags(block.gameObject, 0);
+
+                Material material = renderer.sharedMaterial;
+                bool hasPaletteColor = PaletteMesh.HasColor(material);
+                string part = hasPaletteColor ? GetMapPart(block.transform.position, renderer.bounds.size) : material.name;
+                if (!meshes.TryGetValue(part, out PaletteMesh mesh)) meshes[part] = mesh = new PaletteMesh();
+
+                Mesh shape = block.GetComponent<MeshFilter>().sharedMesh;
+                if (hasPaletteColor)
+                {
+                    mesh.Add(shape, block.transform.localToWorldMatrix, material);
+                }
+                else
+                {
+                    mesh.AddUncolored(shape, block.transform.localToWorldMatrix);
+                    ownMaterials[part] = material;
+                }
+            }
+
+            var visuals = new GameObject("Visuals");
+            visuals.transform.SetParent(root, false);
+            Material palette = PaletteMesh.LoadMaterial();
+            foreach (KeyValuePair<string, PaletteMesh> entry in meshes)
+            {
+                Material material = ownMaterials.TryGetValue(entry.Key, out Material own) ? own : palette;
+                Renderer renderer = CreateMeshObject(entry.Key, entry.Value, visuals.transform, material);
+                GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+            }
+        }
+
+        private static string GetMapPart(Vector3 center, Vector3 size)
+        {
+            bool spansMap = size.x > HalfTrack && size.z > HalfTrack || size.z > 2f * HalfTrack - 1f;
+            if (spansMap) return "WholeMap";
+            string lane = center.z > LaneZ ? "North" : center.z < -LaneZ ? "South" : "Center";
+            return lane + (center.x <= 0f ? "West" : "East");
+        }
+
+        private static Renderer CreateMeshObject(string name, PaletteMesh mesh, Transform parent, Material material)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh.Save($"{MeshesDir}/{name}.asset");
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            return renderer;
         }
 
         private static Vector3 GetHighDirection(Shape shape, bool east)
@@ -624,14 +688,15 @@ namespace FlagBandits.Editor
             // The front of the train is at the body's origin and the wagons follow behind it.
             float spacing = settings.length / WagonCount;
             float boxHeight = settings.height - WheelHeight;
+            var mesh = new PaletteMesh();
             for (int i = 0; i < WagonCount; i++)
             {
                 var center = new Vector3(0f, WheelHeight + boxHeight * 0.5f, -spacing * (i + 0.5f));
-                var size = new Vector3(settings.width, boxHeight, spacing - WagonGap);
-                CreateProp(i == 0 ? "Engine" : $"Wagon_{i}", center, size, body.transform, materials[i == 0 ? MatId.Interact : MatId.Cover]);
+                mesh.AddBox(center, new Vector3(settings.width, boxHeight, spacing - WagonGap), materials[i == 0 ? MatId.Interact : MatId.Cover]);
             }
-            CreateProp("Undercarriage", new Vector3(0f, WheelHeight * 0.5f, -settings.length * 0.5f),
-                new Vector3(settings.width * 0.7f, WheelHeight, settings.length - WagonGap), body.transform, materials[MatId.Ground]);
+            mesh.AddBox(new Vector3(0f, WheelHeight * 0.5f, -settings.length * 0.5f),
+                new Vector3(settings.width * 0.7f, WheelHeight, settings.length - WagonGap), materials[MatId.Ground]);
+            CreateMeshObject("Wagons", mesh, body.transform, PaletteMesh.LoadMaterial());
 
             AudioSource rumble = CreateSound("Rumble", body.transform, new Vector3(0f, 2f, -spacing), true, 8f, 60f);
             AudioSource horn = CreateSound("Horn", train.transform, new Vector3(0f, 2f, 0f), false, 40f, 160f);
@@ -645,29 +710,25 @@ namespace FlagBandits.Editor
             signal.transform.SetParent(parent, false);
             signal.transform.position = new Vector3(0f, 0f, z);
 
-            var lamps = new Renderer[2];
-            for (int side = 0; side < 2; side++)
+            var lamps = new PaletteMesh();
+            foreach (float x in new[] { -SignalPostX, SignalPostX })
             {
-                float x = side == 0 ? -SignalPostX : SignalPostX;
-                CreateProp("Post", new Vector3(x, SignalHeight * 0.5f, 0f), new Vector3(0.2f, SignalHeight, 0.2f), signal.transform, materials[MatId.Wall]);
-                lamps[side] = CreateProp("Lamp", new Vector3(x, SignalHeight, 0f), new Vector3(0.6f, 0.6f, 0.6f), signal.transform, materials[MatId.Signal]);
+                CreateSignalPost(new Vector3(x, SignalHeight * 0.5f, z), signal.transform, materials[MatId.Wall]);
+                lamps.AddBox(new Vector3(x, SignalHeight, 0f), new Vector3(0.6f, 0.6f, 0.6f), materials[MatId.Signal]);
             }
+            Renderer lampRenderer = CreateMeshObject("Lamps", lamps, signal.transform, PaletteMesh.LoadMaterial());
             AudioSource bell = CreateSound("Bell", signal.transform, Vector3.up * SignalHeight, true, 6f, 45f);
-            signal.AddComponent<TrainSignal>().Configure(lamps, bell);
+            signal.AddComponent<TrainSignal>().Configure(new[] { lampRenderer }, bell);
         }
 
-        /// <summary>A moving or blinking box: no collider and not static.</summary>
-        private static Renderer CreateProp(string name, Vector3 localCenter, Vector3 size, Transform parent, Material material)
+        private static void CreateSignalPost(Vector3 center, Transform parent, Material material)
         {
-            GameObject prop = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            prop.name = name;
-            RemoveColliders(prop);
-            prop.transform.SetParent(parent, false);
-            prop.transform.localPosition = localCenter;
-            prop.transform.localScale = size;
-            var renderer = prop.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            return renderer;
+            ProBuilderMesh mesh = ShapeGenerator.GenerateCube(PivotLocation.Center, new Vector3(0.2f, SignalHeight, 0.2f));
+            mesh.name = "Post";
+            mesh.transform.SetParent(parent, false);
+            mesh.transform.position = center;
+            ApplyMaterial(mesh, material);
+            RemoveColliders(mesh.gameObject);
         }
 
         private static AudioSource CreateSound(string name, Transform parent, Vector3 localPosition, bool loop, float fullVolumeDistance, float silentDistance)
