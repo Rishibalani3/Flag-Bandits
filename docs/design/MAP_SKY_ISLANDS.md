@@ -171,7 +171,7 @@ The jetpack stays off for 0.5 s after a respawn, so nobody launches into the roo
 
 | Name | Center | Size | Notes |
 |---|---|---|---|
-| OR_W_Island | (−25.5, 0.5, 0) | (15, 3, 14) | top **y = 2** |
+| OR_W_Island | (−25.5, 1.5, 0) | (15, 1, 14) | top **y = 2**. 1 m thick instead of 3 since 2027-01-02: a carrier flying Porch ↔ Root hit the underside and fell |
 | OR_W_Trunk_1 | (−28.25, 4, 3.25) | (1.5, 4, 1.5) | windmill post, full cover |
 | OR_W_Trunk_2 | (−23.25, 4, −3.25) | (1.5, 4, 1.5) |  |
 | OR_W_Crate | (−20.4, 2.6, 2.5) | (1.2, 1.2, 2) |  |
@@ -741,6 +741,8 @@ Only the options Rishi picks go in.
 - **Ceiling (lane 11):** a hit stops the thrust until Jump is pressed again or the player lands. Without that, holding Jump would press them against the ceiling until the tank is empty.
 - **Step 2a is built:** `touchFlyMode` Stick, HoldJump and Both follow 17.3 and pass lanes 1 to 6 (10 of 10 each, with and without the flag). Opening pause also lets go of all touches, but only on maps with a jetpack. Not tried on a phone yet.
 - **`GameHUD.prefab` doesn't show its touch controls without Photon,** so the test scene takes only `MobileControls` out of it. Rebuild the test scene after changing the touch controls.
+
+**Orchard made thinner (Claude, 2027-01-02, Rishi can change it):** with 3 m a flag carrier who holds Jump hits its underside on the way Porch ↔ Root and falls. With 1 m all three flights tried in the editor landed, Porch → Root only just. Recheck it when testing the combined version.
 
 **Falling kills (confirmed to Rishi):** the map is separate islands at different heights, with nothing between them. Build step 4 adds it. The test scene only puts you back at the start.
 

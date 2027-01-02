@@ -238,6 +238,7 @@ namespace FlagBandits.Player
                 return;
             }
 
+            RideWhale(deltaTime);
             CheckGrounded();
             Vector3 moveDirection = HandleMovement(deltaTime);
             HandleJumpAndGravity(deltaTime);
@@ -255,6 +256,14 @@ namespace FlagBandits.Player
             {
                 FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
             }
+        }
+
+        // The back of a sky whale takes you along (MAP_SKY_ISLANDS.md 7.3).
+        private void RideWhale(float deltaTime)
+        {
+            if (jetpack == null || !MapClock.TryGetTickTime(out float time)) return;
+            Vector3 feet = transform.position + controller.center + Vector3.down * (controller.height * 0.5f);
+            if (SkyWhale.TryCarry(feet, time - deltaTime, time, out Vector3 step) && isGrounded) controller.Move(step);
         }
 
         private void CheckFallReset()

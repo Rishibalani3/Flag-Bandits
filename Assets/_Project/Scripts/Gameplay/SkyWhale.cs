@@ -1,13 +1,18 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FlagBandits.Gameplay
 {
     /// <summary>
     /// One sky whale of Sky Islands (MAP_SKY_ISLANDS.md section 7.3). Its place is worked out from the map clock, so
-    /// it is the same on every client and nothing is sent. Its back is solid, but it does not carry players yet.
+    /// it is the same on every client and nothing is sent. PlayerMovement asks it how far its back carries a rider.
     /// </summary>
     public class SkyWhale : MonoBehaviour
     {
+        private const float StandingTolerance = 0.3f; // feet above or below the back that still count as standing on it
+
+        private static readonly List<SkyWhale> whales = new List<SkyWhale>();
+
         [SerializeField] private WhaleSettings settings;
         [Tooltip("How far ahead on the oval this whale starts, in laps")]
         [SerializeField] private float lapOffset;
@@ -27,7 +32,11 @@ namespace FlagBandits.Gameplay
             call.clip = WhaleSounds.Call;
         }
 
-        private void Update()
+        private void OnEnable() => whales.Add(this);
+        private void OnDisable() => whales.Remove(this);
+
+        // After the network ticks of this frame, which place the whales for the riders
+        private void LateUpdate()
         {
             // Before the round starts the whales wait at their start places.
             if (!MapClock.TryGetRenderTime(out float time))
@@ -55,6 +64,38 @@ namespace FlagBandits.Gameplay
         {
             GetPose(time, out Vector3 position, out Quaternion rotation);
             transform.SetPositionAndRotation(position, rotation);
+        }
+
+        /// <summary>
+        /// Puts every whale where it is at "toTime". Returns true if these feet stood on one at "fromTime",
+        /// with the way it carried them since then.
+        /// </summary>
+        public static bool TryCarry(Vector3 feet, float fromTime, float toTime, out Vector3 delta)
+        {
+            delta = Vector3.zero;
+            if (whales.Count == 0) return false;
+
+            bool isRiding = false;
+            foreach (SkyWhale whale in whales)
+            {
+                if (!isRiding && whale.IsOnBack(feet, fromTime))
+                {
+                    delta = whale.GetRiderDelta(feet, fromTime, toTime);
+                    isRiding = true;
+                }
+                whale.PlaceAt(toTime);
+            }
+            Physics.SyncTransforms();
+            return isRiding;
+        }
+
+        private bool IsOnBack(Vector3 feet, float time)
+        {
+            GetPose(time, out Vector3 position, out Quaternion rotation);
+            Vector3 onBack = Quaternion.Inverse(rotation) * (feet - position);
+            return Mathf.Abs(onBack.x) <= settings.backSize.x * 0.5f
+                && Mathf.Abs(onBack.z) <= settings.backSize.y * 0.5f
+                && Mathf.Abs(onBack.y - settings.backThickness * 0.5f) <= StandingTolerance;
         }
 
         /// <summary>How far a point riding on the back moves between two times, including the turn of the whale.</summary>

@@ -85,7 +85,7 @@ namespace FlagBandits.Editor
             new Piece("PO_W_S", -38f, -6.75f, -8f, 4f, 1.5f, 6f, GroupId.Walkable, MatId.Roof),
 
             // ---- Section 5.1: Orchard ----
-            new Piece("OR_W_Island", -25.5f, 0.5f, 0f, 15f, 3f, 14f, GroupId.Walkable, MatId.Roof),
+            new Piece("OR_W_Island", -25.5f, 1.5f, 0f, 15f, 1f, 14f, GroupId.Walkable, MatId.Roof),
             new Piece("OR_W_Trunk_1", -28.25f, 4f, 3.25f, 1.5f, 4f, 1.5f, GroupId.Blockers, MatId.Wood),
             new Piece("OR_W_Trunk_2", -23.25f, 4f, -3.25f, 1.5f, 4f, 1.5f, GroupId.Blockers, MatId.Wood),
             new Piece("OR_W_Crate", -20.4f, 2.6f, 2.5f, 1.2f, 1.2f, 2f, GroupId.Cover, MatId.Cover),
@@ -150,13 +150,10 @@ namespace FlagBandits.Editor
             ("RING_5", new Vector3(24f, 5.5f, -24f)),
         };
 
-        /// <summary>
-        /// TODO after the jetpack branch is merged: AirFeatureBuilder comes from there. Call it here:
-        /// foreach (var u in Updrafts) AirFeatureBuilder.CreateUpdraft(u.Name, u.Bottom, u.Radius, u.Height, parent);
-        /// foreach (var r in Rings) AirFeatureBuilder.CreateRing(r.Name, r.Center, RingAxis, parent);
-        /// </summary>
         private static void CreateAirFeatures(Transform parent)
         {
+            foreach (var updraft in Updrafts) AirFeatureBuilder.CreateUpdraft(updraft.Name, updraft.Bottom, updraft.Radius, updraft.Height, parent);
+            foreach (var ring in Rings) AirFeatureBuilder.CreateRing(ring.Name, ring.Center, RingAxis, parent);
         }
 
         // Later steps add their part of the map in their own file.
