@@ -14,11 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Player.JetpackSettings
   fuelSeconds: 1.6
   carrierFuelMultiplier: 0.5
-  refuelDelay: 0.2
-  refuelPerSecond: 1.6
+  refuelDelay: 0.1
+  refuelPerSecond: 4
   lowFuelFraction: 0.25
   thrust: 34
   maxRiseSpeed: 7.5
+  maxFlySpeed: 6
   waitForJumpTop: 1
   respawnLockSeconds: 0.5
   touchFlyMode: 2

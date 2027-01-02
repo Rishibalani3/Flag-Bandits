@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
+using TMPro;
+using FlagBandits.UI;
 
 namespace FlagBandits.Player
 {
-    /// <summary>Debug keys and text for the jetpack test scene. Never put this in a real map.</summary>
+    /// <summary>Debug keys, switches and text for the jetpack test scene. Never put this in a real map.</summary>
     public class JetpackTestHud : MonoBehaviour
     {
         [Serializable]
@@ -18,16 +22,21 @@ namespace FlagBandits.Player
 
         private const float MinFlightSeconds = 0.2f; // shorter ones are just the player settling on the ground
         private const float ResetJump = 3f;          // no flight rises this much in one frame, the fall reset does
-        private const float PanelWidth = 470f;
-        private const float PanelHeight = 250f;
-        private const int FontSize = 16;
+        private const float SpeedSmoothing = 0.5f;   // how fast the shown speed follows a change
+        private static readonly Vector2 ButtonSize = new Vector2(190f, 120f);
+        private static readonly Vector2 PanelSize = new Vector2(960f, 330f);
+        private const float ButtonGap = 10f;
+        private const float PanelPadding = 20f;
 
         [SerializeField] private PlayerMovement player;
         [SerializeField] private Lane[] lanes;
         [SerializeField] private int[] frameRates = { 60, 30, -1 };
+        [Tooltip("Text and switches are built inside this")]
+        [SerializeField] private RectTransform uiRoot;
+        [SerializeField] private UITheme theme;
 
         private PlayerJetpack jetpack;
-        private GUIStyle style;
+        private TMP_Text info;
         private int laneIndex;
         private int frameRateIndex;
         private bool isCarrier;
@@ -38,12 +47,14 @@ namespace FlagBandits.Player
         private float flightSeconds;
         private float highest;
         private float distanceAtTakeOffHeight;
+        private float shownSpeed;
         private string lastFlight = "none yet";
 
         private void Start()
         {
             QualitySettings.vSyncCount = 0; // otherwise targetFrameRate is ignored
             Application.targetFrameRate = frameRates[frameRateIndex];
+            BuildUi();
             GoToLane(0);
         }
 
@@ -52,24 +63,64 @@ namespace FlagBandits.Player
             Application.targetFrameRate = -1;
         }
 
+        private void BuildUi()
+        {
+            Vector2 topLeft = new Vector2(0f, 1f);
+            RectTransform panel = MobileUiFactory.CreateRect("Info", uiRoot, topLeft, topLeft, topLeft, new Vector2(0f, -ButtonSize.y - ButtonGap), PanelSize);
+            MobileUiFactory.AddImage(panel, theme.roundedPanelSprite, MobileUiFactory.WithAlpha(theme.panel, 0.6f), sliced: true, raycastTarget: false);
+            info = MobileUiFactory.AddText(MobileUiFactory.CreateStretched("Text", panel, PanelPadding), theme, theme.minFontSize, theme.text, TextAlignmentOptions.TopLeft, "");
+
+            var switches = new List<(string label, Action action)>
+            {
+                ("FPS", NextFrameRate),
+                ("FLY MODE", NextFlyMode),
+                ("FLAG", ToggleFlag),
+                ("RESTART", RestartLane),
+                ("LANE +", NextLane),
+                ("LANE -", PreviousLane)
+            };
+            for (int i = 0; i < switches.Count; i++)
+            {
+                Vector2 position = new Vector2(-i * (ButtonSize.x + ButtonGap), 0f);
+                RectTransform rect = MobileUiFactory.CreateRect(switches[i].label, uiRoot, Vector2.one, Vector2.one, Vector2.one, position, ButtonSize);
+                MobileUiFactory.AddPillButton(rect, theme, switches[i].label, theme.panelLight, theme.text, switches[i].action);
+            }
+        }
+
         private void Update()
         {
             Keyboard keyboard = Keyboard.current;
             if (keyboard == null) return;
 
-            if (keyboard.fKey.wasPressedThisFrame)
-            {
-                isCarrier = !isCarrier;
-                player.SetCarryingFlag(isCarrier);
-            }
-            if (keyboard.pageDownKey.wasPressedThisFrame) GoToLane(laneIndex + 1);
-            if (keyboard.pageUpKey.wasPressedThisFrame) GoToLane(laneIndex - 1);
-            if (keyboard.rKey.wasPressedThisFrame) GoToLane(laneIndex);
-            if (keyboard.tKey.wasPressedThisFrame)
-            {
-                frameRateIndex = (frameRateIndex + 1) % frameRates.Length;
-                Application.targetFrameRate = frameRates[frameRateIndex];
-            }
+            if (keyboard.fKey.wasPressedThisFrame) ToggleFlag();
+            if (keyboard.pageDownKey.wasPressedThisFrame) NextLane();
+            if (keyboard.pageUpKey.wasPressedThisFrame) PreviousLane();
+            if (keyboard.rKey.wasPressedThisFrame) RestartLane();
+            if (keyboard.tKey.wasPressedThisFrame) NextFrameRate();
+            if (keyboard.mKey.wasPressedThisFrame) NextFlyMode();
+        }
+
+        private void NextLane() => GoToLane(laneIndex + 1);
+        private void PreviousLane() => GoToLane(laneIndex - 1);
+        private void RestartLane() => GoToLane(laneIndex);
+
+        private void ToggleFlag()
+        {
+            isCarrier = !isCarrier;
+            player.SetCarryingFlag(isCarrier);
+        }
+
+        private void NextFrameRate()
+        {
+            frameRateIndex = (frameRateIndex + 1) % frameRates.Length;
+            Application.targetFrameRate = frameRates[frameRateIndex];
+        }
+
+        private void NextFlyMode()
+        {
+            if (jetpack == null) return;
+            int modes = Enum.GetValues(typeof(TouchFlyMode)).Length;
+            jetpack.TouchFlyMode = (TouchFlyMode)(((int)jetpack.TouchFlyMode + 1) % modes);
         }
 
         /// <summary>Moves the player to a lane. Falling puts them back at the same lane's start.</summary>
@@ -86,7 +137,9 @@ namespace FlagBandits.Player
         {
             if (jetpack == null) player.TryGetComponent(out jetpack);
             MeasureFlight();
+            MeasureSpeed();
             lastPosition = player.transform.position;
+            UpdateText();
         }
 
         private void MeasureFlight()
@@ -123,26 +176,30 @@ namespace FlagBandits.Player
             }
         }
 
-        private void OnGUI()
+        private void MeasureSpeed()
         {
-            if (style == null) style = new GUIStyle(GUI.skin.label) { fontSize = FontSize, richText = true };
+            if (Time.deltaTime <= 0f) return;
+            Vector3 moved = player.transform.position - lastPosition;
+            float speed = new Vector2(moved.x, moved.z).magnitude / Time.deltaTime;
+            shownSpeed = Mathf.Lerp(shownSpeed, speed, SpeedSmoothing);
+        }
 
+        private void UpdateText()
+        {
             Lane lane = lanes[laneIndex];
             float height = isFlying ? player.transform.position.y - takeOff.y : 0f;
             string fuel = jetpack != null
-                ? $"{jetpack.Fuel:0.00} / {jetpack.MaxFuel:0.0} s{(jetpack.IsThrusting ? "  <b>BURNING</b>" : "")}"
+                ? $"{jetpack.Fuel:0.00} / {jetpack.MaxFuel:0.0} s{(jetpack.IsThrusting ? "  BURNING" : "")}"
                 : "no jetpack";
             string frameRate = frameRates[frameRateIndex] > 0 ? frameRates[frameRateIndex].ToString() : "no limit";
 
-            GUILayout.BeginArea(new Rect(10f, 10f, PanelWidth, PanelHeight), GUI.skin.box);
-            GUILayout.Label($"<b>Lane {laneIndex + 1}: {lane.name}</b>", style);
-            GUILayout.Label($"Expected {(isCarrier ? "WITH FLAG" : "no flag")}: {(isCarrier ? lane.carrierResult : lane.normalResult)}", style);
-            GUILayout.Label($"Fuel: {fuel}", style);
-            GUILayout.Label($"Height: {height:0.0} m   Highest: {highest:0.0} m", style);
-            GUILayout.Label($"Last flight: {lastFlight}", style);
-            GUILayout.Label($"FPS limit: {frameRate}   Now: {1f / Time.smoothDeltaTime:0}", style);
-            GUILayout.Label("F flag   PageDown / PageUp lane   R restart lane   T FPS limit", style);
-            GUILayout.EndArea();
+            info.text = $"Lane {laneIndex + 1}: {lane.name}\n"
+                + $"Expected {(isCarrier ? "WITH FLAG" : "no flag")}: {(isCarrier ? lane.carrierResult : lane.normalResult)}\n"
+                + $"Fuel {fuel}   Speed {shownSpeed:0.0} m/s\n"
+                + $"Height {height:0.0} m   Highest {highest:0.0} m\n"
+                + $"{lastFlight}\n"
+                + $"Touch flying: {(jetpack != null ? jetpack.TouchFlyMode.ToString() : "-")}   FPS {1f / Time.smoothDeltaTime:0} (limit {frameRate})\n"
+                + (MobileInputState.ShouldShowTouchControls ? "" : "Keys: F flag, PgDn/PgUp lane, R restart, M fly mode, T FPS");
         }
     }
 }

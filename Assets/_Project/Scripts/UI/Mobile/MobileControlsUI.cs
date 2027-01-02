@@ -58,6 +58,7 @@ namespace FlagBandits.UI
             if (reloadButton != null) reloadButton.SetLabel("SWAP");
             fireAim = AddDragAim<FireAimJoystickUI>(fireButton);
             grenadeAim = AddDragAim<GrenadeAimStickUI>(grenadeButton);
+            AddDragAim<JumpDragUI>(jumpButton);
             for (int i = 0; i < MobileControlCatalog.All.Count; i++)
             {
                 string id = MobileControlCatalog.All[i].Id;
@@ -91,7 +92,7 @@ namespace FlagBandits.UI
             if (!hasFocus) ReleaseAllTouches();
         }
 
-        private void ReleaseAllTouches()
+        public void ReleaseAllTouches()
         {
             if (layoutEditPreview || controlsRoot == null || !controlsRoot.activeSelf) return;
             controlsRoot.SetActive(false);

@@ -33,6 +33,8 @@ namespace FlagBandits.Player
         private bool isJumpHeld;
         private bool isWaitingForJumpTop;
         private bool isThrustCutByCeiling;
+        private bool hasPressedJumpSinceGround;
+        private readonly TouchFlyInput touchFly = new TouchFlyInput();
 
         private LadderZone activeLadder;
         private float ladderDetachCooldown;
@@ -213,7 +215,7 @@ namespace FlagBandits.Player
 
             if (activeLadder != null)
             {
-                if (jetpack != null) jetpack.StopThrust();
+                if (jetpack != null) jetpack.EndFlight();
                 FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), "Climbing ladder", 5);
                 HandleLadderClimb(deltaTime);
                 return;
@@ -382,6 +384,8 @@ namespace FlagBandits.Player
                 targetSpeed *= settings.flagCarrierSpeedMultiplier;
             }
 
+            if (jetpack != null) targetSpeed = jetpack.LimitSpeed(targetSpeed);
+
             controller.Move(moveDirection * (targetSpeed * deltaTime));
             return moveDirection;
         }
@@ -433,6 +437,7 @@ namespace FlagBandits.Player
                 DetachFromLadder(0.35f);
                 verticalVelocity.y = Mathf.Sqrt(2f * settings.jumpHeight * -settings.gravity);
                 isWaitingForJumpTop = true;
+                hasPressedJumpSinceGround = true;
                 return;
             }
 
@@ -540,6 +545,8 @@ namespace FlagBandits.Player
                 // A new press starts the jetpack at once. If that press is a jump, it waits again below.
                 isWaitingForJumpTop = false;
                 isThrustCutByCeiling = false;
+                hasPressedJumpSinceGround = jumpRequested;
+                if (isGrounded && jetpack != null) jetpack.EndFlight();
             }
 
             if (jumpRequested)
@@ -564,6 +571,7 @@ namespace FlagBandits.Player
                 coyoteTimer = 0f;
                 isGrounded = false;
                 isWaitingForJumpTop = true;
+                hasPressedJumpSinceGround = true;
             }
 
             verticalVelocity.y += settings.gravity * deltaTime;
@@ -582,7 +590,8 @@ namespace FlagBandits.Player
         {
             if (verticalVelocity.y <= 0f || !jetpack.WaitsForJumpTop) isWaitingForJumpTop = false;
 
-            bool wantsThrust = isJumpHeld && !isWaitingForJumpTop && !isThrustCutByCeiling && !AreHandsBusy;
+            bool isFlyHeld = touchFly.IsHeld(jetpack.TouchFlyMode, hasPressedJumpSinceGround) || isJumpHeld;
+            bool wantsThrust = isFlyHeld && !isWaitingForJumpTop && !isThrustCutByCeiling && !AreHandsBusy;
             verticalVelocity.y = jetpack.Tick(verticalVelocity.y, wantsThrust, isGrounded, deltaTime);
         }
 

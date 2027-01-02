@@ -12,16 +12,29 @@ namespace FlagBandits.Player
         private bool isCarryingFlag;
         private float groundedSeconds;
 
+        /// <summary>The jetpack of the player on this device, or null on maps without one.</summary>
+        public static PlayerJetpack Local { get; private set; }
+
         /// <summary>Seconds of thrust left.</summary>
         public float Fuel { get; private set; }
         public float MaxFuel => settings.fuelSeconds * (isCarryingFlag ? settings.carrierFuelMultiplier : 1f);
         public bool IsThrusting { get; private set; }
         public bool WaitsForJumpTop => settings.waitForJumpTop;
+        /// <summary>The jetpack has burned since the player last stood on the ground.</summary>
+        public bool IsFlying { get; private set; }
+        public TouchFlyMode TouchFlyMode { get; set; }
 
         public void Setup(JetpackSettings jetpackSettings)
         {
             settings = jetpackSettings;
+            TouchFlyMode = settings.touchFlyMode;
+            Local = this;
             Refill();
+        }
+
+        private void OnDestroy()
+        {
+            if (Local == this) Local = null;
         }
 
         public void SetCarryingFlag(bool carrying)
@@ -43,12 +56,24 @@ namespace FlagBandits.Player
         public void Refill()
         {
             Fuel = MaxFuel;
-            StopThrust();
+            EndFlight();
         }
 
         public void StopThrust()
         {
             IsThrusting = false;
+        }
+
+        /// <summary>The player stands on the ground or a ladder again.</summary>
+        public void EndFlight()
+        {
+            IsFlying = false;
+            StopThrust();
+        }
+
+        public float LimitSpeed(float speed)
+        {
+            return IsFlying ? Mathf.Min(speed, settings.maxFlySpeed) : speed;
         }
 
         /// <summary>Burns or refuels for one step. Takes the vertical speed after gravity and returns the new one.</summary>
@@ -63,6 +88,7 @@ namespace FlagBandits.Player
 
             IsThrusting = wantsThrust && !isGrounded && Fuel > 0f;
             if (!IsThrusting) return verticalSpeed;
+            IsFlying = true;
 
             // The last bit of fuel only pushes for as long as it lasts, so the frame rate doesn't change the reach.
             float burnTime = Mathf.Min(deltaTime, Fuel);

@@ -1,12 +1,16 @@
 #if UNITY_EDITOR
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using FlagBandits.Combat;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
 using FlagBandits.Player;
+using FlagBandits.UI;
 using PlayerSettings = FlagBandits.Player.PlayerSettings;
 
 namespace FlagBandits.Editor
@@ -23,6 +27,8 @@ namespace FlagBandits.Editor
         private const string PlayerSettingsPath = "Assets/_Project/Settings/PlayerSettings.asset";
         private const string JetpackSettingsPath = "Assets/_Project/Settings/JetpackSettings.asset";
         private const string MapRulesPath = "Assets/_Project/Settings/MapRules_JetpackTest.asset";
+        private const string HudPrefabPath = "Assets/_Project/Prefabs/UI/GameHUD.prefab";
+        private const string ThemePath = "Assets/_Project/Settings/UITheme.asset";
         private const string MaterialsDir = "Assets/_Project/Materials/Blockout";
 
         private const float LaneSpacing = 14f;
@@ -83,9 +89,11 @@ namespace FlagBandits.Editor
             // Loaded after the new scene, because opening one unloads assets that nothing uses yet.
             var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
             var playerSettings = AssetDatabase.LoadAssetAtPath<PlayerSettings>(PlayerSettingsPath);
-            if (playerPrefab == null || playerSettings == null)
+            var hudPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath);
+            var theme = AssetDatabase.LoadAssetAtPath<UITheme>(ThemePath);
+            if (playerPrefab == null || playerSettings == null || hudPrefab == null || theme == null)
             {
-                Debug.LogError("[JetpackTestSceneBuilder] Player prefab or PlayerSettings asset not found.");
+                Debug.LogError("[JetpackTestSceneBuilder] Player prefab, PlayerSettings, GameHUD prefab or UITheme not found.");
                 return;
             }
 
@@ -118,7 +126,9 @@ namespace FlagBandits.Editor
             SetupOfflinePlayer(player);
 
             SetupCamera(player.transform, playerSettings);
-            CreateSceneLogic(rules, player.GetComponent<PlayerMovement>(), hudLanes);
+            RectTransform uiRoot = CreateCanvas(theme);
+            CreateTouchControls(hudPrefab, uiRoot);
+            CreateSceneLogic(rules, player.GetComponent<PlayerMovement>(), hudLanes, uiRoot, theme);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             Debug.Log($"[JetpackTestSceneBuilder] Built {ScenePath}.");
@@ -181,7 +191,44 @@ namespace FlagBandits.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void CreateSceneLogic(MapRules rules, PlayerMovement player, JetpackTestHud.Lane[] lanes)
+        private static RectTransform CreateCanvas(UITheme theme)
+        {
+            var canvasObject = new GameObject("TestCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            theme.ApplyCanvasScaler(canvasObject.GetComponent<CanvasScaler>());
+
+            var eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            eventSystem.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
+
+            RectTransform safeArea = MobileUiFactory.CreateStretched("SafeArea", canvasObject.transform);
+            safeArea.gameObject.AddComponent<SafeAreaFitter>().Configure(theme, true);
+            return safeArea;
+        }
+
+        /// <summary>Takes the real touch controls out of GameHUD.prefab. The rest of the HUD needs Photon.</summary>
+        private static void CreateTouchControls(GameObject hudPrefab, RectTransform parent)
+        {
+            var hud = (GameObject)PrefabUtility.InstantiatePrefab(hudPrefab);
+            PrefabUtility.UnpackPrefabInstance(hud, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            var controls = hud.GetComponentInChildren<MobileControlsUI>(true);
+            controls.transform.SetParent(parent, false);
+            Object.DestroyImmediate(hud);
+
+            // Its Update hides the controls without an online player. JetpackTestTouch shows them instead.
+            controls.enabled = false;
+            var source = new SerializedObject(controls);
+            foreach (string unused in new[] { "reloadButton", "grenadeButton", "contextButton" })
+            {
+                ((Component)source.FindProperty(unused).objectReferenceValue).gameObject.SetActive(false);
+            }
+
+            var touch = new SerializedObject(controls.gameObject.AddComponent<JetpackTestTouch>());
+            touch.FindProperty("controlsRoot").objectReferenceValue = source.FindProperty("controlsRoot").objectReferenceValue;
+            touch.FindProperty("jumpButton").objectReferenceValue = source.FindProperty("jumpButton").objectReferenceValue;
+            touch.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void CreateSceneLogic(MapRules rules, PlayerMovement player, JetpackTestHud.Lane[] lanes, RectTransform uiRoot, UITheme theme)
         {
             var source = new SerializedObject(new GameObject("MapRules").AddComponent<MapRulesSource>());
             source.FindProperty("rules").objectReferenceValue = rules;
@@ -189,6 +236,8 @@ namespace FlagBandits.Editor
 
             var hud = new SerializedObject(new GameObject("JetpackTestHud").AddComponent<JetpackTestHud>());
             hud.FindProperty("player").objectReferenceValue = player;
+            hud.FindProperty("uiRoot").objectReferenceValue = uiRoot;
+            hud.FindProperty("theme").objectReferenceValue = theme;
             SerializedProperty list = hud.FindProperty("lanes");
             list.arraySize = lanes.Length;
             for (int i = 0; i < lanes.Length; i++)

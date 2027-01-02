@@ -536,6 +536,8 @@ namespace FlagBandits.UI
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
                 CrosshairUI.SetVisible(false);
+                // A held finger must not keep the jetpack burning behind the menu.
+                if (PlayerJetpack.Local != null && MobileControlsUI.Instance != null) MobileControlsUI.Instance.ReleaseAllTouches();
                 EnsureEditControlsButtonInPause();
                 if (editControlsPauseButton != null)
                 {
