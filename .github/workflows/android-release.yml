@@ -1,0 +1,200 @@
+name: Android Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional tag/version label for manual build (e.g. v0.1.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    name: Build & Release Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository (with Git LFS)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
+
+      - name: Validate secrets and resolve release metadata
+        id: meta
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          PHOTON_APP_SETTINGS_B64: ${{ secrets.PHOTON_APP_SETTINGS_B64 }}
+          PHOTON_FUSION_APP_ID: ${{ secrets.PHOTON_FUSION_APP_ID }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+
+          # Fail fast if required secrets are missing before spending runner time.
+          if [[ -z "$UNITY_LICENSE" ]]; then
+            echo "::error::Missing UNITY_LICENSE secret (free Unity Personal .ulf activation file) in GitHub Repository Secrets."
+            exit 1
+          fi
+          if [[ -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo "::error::Missing UNITY_EMAIL or UNITY_PASSWORD in GitHub Repository Secrets."
+            exit 1
+          fi
+          if [[ -z "$PHOTON_APP_SETTINGS_B64" && -z "$PHOTON_FUSION_APP_ID" ]]; then
+            echo "::error::Missing Photon Fusion config. Set PHOTON_APP_SETTINGS_B64 (base64 of PhotonAppSettings.asset) or PHOTON_FUSION_APP_ID in GitHub Repository Secrets."
+            exit 1
+          fi
+
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          VERSION_CODE="$(git rev-list --count HEAD)"
+          if [[ "$VERSION_CODE" -lt 1 ]]; then
+            VERSION_CODE=1
+          fi
+
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          elif [[ -n "${RELEASE_TAG_INPUT}" ]]; then
+            TAG_NAME="${RELEASE_TAG_INPUT}"
+          else
+            BASE_VER="$(grep 'bundleVersion:' ProjectSettings/ProjectSettings.asset | head -n1 | cut -d':' -f2 | tr -d '[:space:]')"
+            TAG_NAME="v${BASE_VER:-0.1.0}-dev.${SHORT_SHA}"
+          fi
+
+          CLEAN_VERSION="${TAG_NAME#v}"
+
+          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${CLEAN_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=FlagBandits-${TAG_NAME}.apk" >> "$GITHUB_OUTPUT"
+
+          echo "Tag:          ${TAG_NAME}"
+          echo "Version:      ${CLEAN_VERSION}"
+          echo "VersionCode:  ${VERSION_CODE}"
+          echo "Output APK:   FlagBandits-${TAG_NAME}.apk"
+
+      - name: Free disk space on runner
+        shell: bash
+        run: |
+          echo "Disk space before cleanup:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc "/usr/local/share/boost" "${ANDROID_SDK_ROOT:-}" || true
+          sudo apt-get clean || true
+          docker system prune -af --volumes || true
+          echo "Disk space after cleanup:"
+          df -h /
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-android-
+
+      - name: Inject gitignored Photon Fusion config & CI guard
+        shell: bash
+        env:
+          PHOTON_APP_SETTINGS_B64: ${{ secrets.PHOTON_APP_SETTINGS_B64 }}
+          PHOTON_APP_SETTINGS_META_B64: ${{ secrets.PHOTON_APP_SETTINGS_META_B64 }}
+          PHOTON_FUSION_APP_ID: ${{ secrets.PHOTON_FUSION_APP_ID }}
+          PHOTON_REGION: ${{ secrets.PHOTON_REGION }}
+        run: |
+          set -euo pipefail
+          PHOTON_DIR="Assets/Photon/Fusion/Resources"
+          mkdir -p "$PHOTON_DIR" Assets/Editor/CI
+          cp tools/CIPhotonSetup.cs Assets/Editor/CI/CIPhotonSetup.cs
+
+          if [[ -n "$PHOTON_APP_SETTINGS_B64" ]]; then
+            echo "Restoring PhotonAppSettings.asset from PHOTON_APP_SETTINGS_B64..."
+            printf '%s' "$PHOTON_APP_SETTINGS_B64" | tr -d '\r\n' | base64 -d > "$PHOTON_DIR/PhotonAppSettings.asset"
+            if [[ -n "$PHOTON_APP_SETTINGS_META_B64" ]]; then
+              printf '%s' "$PHOTON_APP_SETTINGS_META_B64" | tr -d '\r\n' | base64 -d > "$PHOTON_DIR/PhotonAppSettings.asset.meta"
+            fi
+          else
+            REGION="${PHOTON_REGION:-in}"
+            echo "Passing PHOTON_FUSION_APP_ID to CIPhotonSetup (region=${REGION})..."
+            printf '%s\n%s\n' "$PHOTON_FUSION_APP_ID" "$REGION" > Assets/Editor/CI/photon-config.txt
+          fi
+
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          unityVersion: auto
+          containerRegistryImageVersion: 4
+          projectPath: .
+          buildName: FlagBandits
+          buildsPath: build
+          androidExportType: androidPackage
+          androidTargetSdkVersion: AndroidApiLevel35
+          androidSymbolType: none
+          versioning: Custom
+          version: ${{ steps.meta.outputs.version }}
+          androidVersionCode: ${{ steps.meta.outputs.version_code }}
+
+      - name: Clean up temporary secret files
+        if: always()
+        shell: bash
+        run: |
+          rm -rf Assets/Editor/CI
+          rm -f Assets/Photon/Fusion/Resources/PhotonAppSettings.asset Assets/Photon/Fusion/Resources/PhotonAppSettings.asset.meta
+
+      - name: Verify and package APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          BUILT_APK="$(find build/Android -maxdepth 2 -name '*.apk' | head -n1)"
+          if [[ -z "$BUILT_APK" || ! -s "$BUILT_APK" ]]; then
+            echo "::error::APK build output was not found or is empty under build/Android/."
+            ls -la build/Android/ || true
+            exit 1
+          fi
+
+          # Match tools/build-android.ps1 Test-Apk verification
+          ZIP_LIST="$(unzip -l "$BUILT_APK")"
+          for required in "AndroidManifest.xml" "lib/arm64-v8a/libil2cpp.so"; do
+            if ! grep -qF "$required" <<< "$ZIP_LIST"; then
+              echo "::error::APK verification failed: missing $required inside $BUILT_APK"
+              exit 1
+            fi
+          done
+
+          OUT_APK="dist/${{ steps.meta.outputs.apk_name }}"
+          cp "$BUILT_APK" "$OUT_APK"
+          ls -lh "$OUT_APK"
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlagBandits-${{ steps.meta.outputs.tag }}-apk
+          path: dist/${{ steps.meta.outputs.apk_name }}
+          retention-days: 14
+
+      - name: Create GitHub Release and attach APK
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          files: dist/${{ steps.meta.outputs.apk_name }}
+          name: Flag Bandits ${{ steps.meta.outputs.tag }}
+          prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
+          generate_release_notes: true
