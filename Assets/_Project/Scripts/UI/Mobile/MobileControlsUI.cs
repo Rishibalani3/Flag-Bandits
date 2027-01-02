@@ -34,6 +34,7 @@ namespace FlagBandits.UI
 
         private FireAimJoystickUI fireAim;
         private GrenadeAimStickUI grenadeAim;
+        private DropFlagButtonUI dropFlag;
         private TouchHintsUI hints;
         private bool hintsCreated;
         private int shownGrenadeCount = -1;
@@ -59,6 +60,8 @@ namespace FlagBandits.UI
             AddDragAim<JumpDragUI>(jumpButton);
             fireAim = AddDragAim<FireAimJoystickUI>(fireButton);
             grenadeAim = AddDragAim<GrenadeAimStickUI>(grenadeButton);
+            dropFlag = AddDragAim<DropFlagButtonUI>(grenadeButton);
+            if (dropFlag != null) dropFlag.enabled = false;
             for (int i = 0; i < MobileControlCatalog.All.Count; i++)
             {
                 string id = MobileControlCatalog.All[i].Id;
@@ -160,6 +163,8 @@ namespace FlagBandits.UI
             // Disabling these also drops a held trigger or grenade.
             if (fireAim != null) fireAim.enabled = !active;
             if (grenadeAim != null) grenadeAim.enabled = !active;
+            if (dropFlag != null) dropFlag.enabled = false;
+            shownGrenadeCount = -1;
             if (hints != null) hints.gameObject.SetActive(!active);
 
             if (active)
@@ -380,12 +385,11 @@ namespace FlagBandits.UI
             if (grenadeButton != null)
             {
                 grenadeButton.gameObject.SetActive(!operatingMortar);
-                bool canThrow = loadout != null
-                    && loadout.GrenadeCount > 0
-                    && !loadout.IsCarryingFlag
-                    && !climbingLadder;
-                grenadeButton.SetInteractable(canThrow);
-                if (loadout != null && loadout.GrenadeCount != shownGrenadeCount)
+                bool canDropFlag = loadout != null && loadout.IsCarryingFlag;
+                UpdateDropFlagMode(canDropFlag, localPlayer);
+                bool canThrow = loadout != null && loadout.GrenadeCount > 0 && !climbingLadder;
+                grenadeButton.SetInteractable(canDropFlag || canThrow);
+                if (!canDropFlag && loadout != null && loadout.GrenadeCount != shownGrenadeCount)
                 {
                     shownGrenadeCount = loadout.GrenadeCount;
                     grenadeButton.SetLabel(shownGrenadeCount.ToString());
@@ -395,6 +399,18 @@ namespace FlagBandits.UI
             if (hints != null && hints.gameObject.activeSelf == operatingMortar) hints.gameObject.SetActive(!operatingMortar);
 
             UpdateContextButton(operatingMortar);
+        }
+
+        // Switching lets go of a held button, so a grenade throw never turns into a flag drop or the other way round.
+        private void UpdateDropFlagMode(bool canDropFlag, NetworkPlayer localPlayer)
+        {
+            if (dropFlag.enabled != canDropFlag)
+            {
+                grenadeAim.enabled = !canDropFlag;
+                dropFlag.enabled = canDropFlag;
+                shownGrenadeCount = -1;
+            }
+            if (canDropFlag && localPlayer.TryGetComponent(out FlagDropInput drop)) dropFlag.SetProgress(drop.Progress);
         }
 
         private void UpdateContextButton(bool operatingMortar)

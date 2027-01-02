@@ -168,5 +168,9 @@ namespace FlagBandits.UI
         public float fuelArcDegrees = 100f;
         public Sprite thinRingSprite;
         public Sprite flameSprite;
+
+        // Track "weapons": running man on the touch sprint button
+        [Header("Sprint Button")]
+        public Sprite sprintSprite;
     }
 }

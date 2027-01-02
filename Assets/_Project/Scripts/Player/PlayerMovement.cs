@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using FlagBandits.Combat;
 using FlagBandits.Gameplay;
 using FlagBandits.UI;
 
@@ -15,8 +16,12 @@ namespace FlagBandits.Player
         [Header("References")]
         [SerializeField] private Transform cameraTransform;
 
+        // Covers frames without a network tick
+        private const float SprintMemorySeconds = 0.1f;
+
         private CharacterController controller;
         private PlayerInput playerInput;
+        private WeaponLoadout weaponLoadout;
         private InputAction moveAction;
         private InputAction jumpAction;
         private InputAction sprintAction;
@@ -29,6 +34,8 @@ namespace FlagBandits.Player
         private float jumpBufferTimer;
         private float coyoteTimer;
         private Vector2 lastInput;
+        private bool touchSprint;
+        private float lastSprintTime = float.NegativeInfinity;
 
         private PlayerJetpack jetpack; // null on maps without one
         private bool isJumpHeld;
@@ -51,6 +58,8 @@ namespace FlagBandits.Player
 
         public bool IsGrounded => isGrounded;
         public bool IsMoving { get; private set; }
+        /// <summary>Sprint is on and the body really moves that fast, so not against a wall.</summary>
+        public bool IsSprinting => Time.time - lastSprintTime < SprintMemorySeconds;
         public bool IsClimbingLadder => activeLadder != null;
         public bool IsOperatingMortar => isOperatingMortar;
         /// <summary>Set by VehicleRider while this player sits at a buggy's wheel.</summary>
@@ -78,6 +87,7 @@ namespace FlagBandits.Player
         {
             controller = GetComponent<CharacterController>();
             playerInput = GetComponent<PlayerInput>();
+            weaponLoadout = GetComponent<WeaponLoadout>();
             ladderMask = LayerMask.GetMask("Ladder");
 
             if (cameraTransform == null && Camera.main != null)
@@ -391,7 +401,7 @@ namespace FlagBandits.Player
 
             bool isSprinting = ((sprintAction != null && sprintAction.IsPressed())
                 || (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed))
-                || FlagBandits.UI.MobileInputState.SprintHeld)
+                || IsTouchSprintOn())
                 && !isCarryingFlag;
             float targetSpeed = isSprinting ? settings.sprintSpeed : settings.walkSpeed;
 
@@ -399,11 +409,27 @@ namespace FlagBandits.Player
             {
                 targetSpeed *= settings.flagCarrierSpeedMultiplier;
             }
+            if (weaponLoadout != null) targetSpeed *= weaponLoadout.MoveSpeedFactor;
 
             if (jetpack != null) targetSpeed = GetJetpackMapSpeed(targetSpeed); // after every other speed change
 
+            Vector3 start = transform.position;
             controller.Move(moveDirection * (targetSpeed * deltaTime));
+            if (isSprinting)
+            {
+                Vector3 step = transform.position - start;
+                step.y = 0f;
+                if (step.magnitude > settings.sprintMinSpeed * deltaTime) lastSprintTime = Time.time;
+            }
             return moveDirection;
+        }
+
+        // With the sprint button a jump keeps the speed it started with, until you land (MAP_SKY_ISLANDS.md 17.4).
+        private bool IsTouchSprintOn()
+        {
+            bool keepsTakeOffSpeed = !isGrounded && SettingsStore.SprintMode == TouchSprintMode.SprintButton;
+            if (!keepsTakeOffSpeed) touchSprint = MobileInputState.SprintHeld;
+            return touchSprint;
         }
 
         private void TryAttachToLadder(Vector3 moveDirection)

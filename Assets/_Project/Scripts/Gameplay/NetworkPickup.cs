@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using Fusion;
 using FlagBandits.Combat;
 using FlagBandits.Network;
@@ -44,7 +43,6 @@ namespace FlagBandits.Gameplay
         private float nextRequestTime;
         private bool isLocalPromptActive;
         private string localPromptText;
-        private string localTouchLabel;
         private GameObject padRing;
 
         private float RespawnSeconds => settings != null && settings.respawnSeconds > 0f ? settings.respawnSeconds : 20f;
@@ -157,7 +155,7 @@ namespace FlagBandits.Gameplay
 
             if (IsDropped)
             {
-                if (RespawnTimer.Expired(Runner)) Runner.Despawn(Object);
+                if (RespawnTimer.Expired(Runner) || WeaponDrops.IsTooMany(this, settings.maxDroppedWeapons)) Runner.Despawn(Object);
                 return;
             }
 
@@ -177,7 +175,7 @@ namespace FlagBandits.Gameplay
 
             UpdateVisualState();
             CheckLocalPlayerProximity();
-            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 10, localTouchLabel); // only swapping needs a touch button
+            FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), isLocalPromptActive ? localPromptText : null, 10);
         }
 
         public float GetRemainingRespawnTime()
@@ -205,7 +203,6 @@ namespace FlagBandits.Gameplay
         {
             isLocalPromptActive = false;
             localPromptText = null;
-            localTouchLabel = null;
 
             if (Runner == null || !Runner.IsRunning) return;
             if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.State == MatchState.Ended) return;
@@ -229,14 +226,6 @@ namespace FlagBandits.Gameplay
 
             if (IsAvailable)
             {
-                if (IsDropped && loadout.HoldsOtherWeapon(Kind))
-                {
-                    isLocalPromptActive = true;
-                    localPromptText = $"[E] SWAP FOR {GetDisplayLabel(Kind)} ({DroppedAmmo})";
-                    localTouchLabel = "Swap gun";
-                    if (!IsInteractPressed()) return;
-                }
-
                 if (loadout.CanAcceptPickup(Kind))
                 {
                     if (Time.time >= nextRequestTime)
@@ -257,12 +246,6 @@ namespace FlagBandits.Gameplay
                 isLocalPromptActive = true;
                 localPromptText = $"{GetDisplayLabel(Kind)} — RESPAWNING IN {Mathf.CeilToInt(remaining)}s";
             }
-        }
-
-        private static bool IsInteractPressed()
-        {
-            return (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
-                || FlagBandits.UI.MobileInputState.ConsumeContextPressed();
         }
 
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]

@@ -112,7 +112,18 @@ MonoBehaviour:
   - December
   loadingTips:
   - "Flag carriers are slow \u2014 escort them!"
-  - You can only use your pistol while carrying the enemy flag.
+  - A rifle or shotgun in hand slows a flag carrier down even more.
   - Dropped flags return to base after 10 seconds.
   - Lock side-lane doors to stall escaping flag carriers!
   - Watch the 15m minimum range ring when aiming the Clock Tower mortar.
+  carrierSlowTag: SLOW
+  carrierNoBigGuns: 'CARRYING FLAG: NO BIG GUNS'
+  dropFlagButton: DROP
+  dropFlagPrompt: Hold G to drop the flag
+  flagDroppedToast: FLAG DROPPED
+  sprintButtonHint: 'Drag up to the button
+
+    to sprint'
+  sprintSettingLabel: Sprint
+  sprintSettingEdge: Stick edge
+  sprintSettingButton: Sprint button

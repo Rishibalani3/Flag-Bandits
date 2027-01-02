@@ -37,7 +37,7 @@ namespace FlagBandits.Combat
         public float explosionRadius = 4.5f;
 
         [Tooltip("Damage at explosion center")]
-        public float maxDamage = 85f;
+        public float maxDamage = 100f;
 
         [Tooltip("Minimum damage at outer edge of explosionRadius")]
         public float minDamage = 20f;

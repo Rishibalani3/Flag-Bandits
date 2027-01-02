@@ -43,6 +43,8 @@ namespace FlagBandits.Bots
         private float nextStrafeSwitchTime;
 
         public bool HasTarget => target != null;
+        /// <summary>How fast the gun in hand lets the bot run. 1 = full speed.</summary>
+        public float MoveSpeedFactor => weapon != null ? weapon.moveSpeedFactor : 1f;
 
         /// <summary>Flat direction the bot should face while fighting.</summary>
         public Vector3 AimDirection => aimPoint - transform.position;

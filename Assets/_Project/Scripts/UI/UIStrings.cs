@@ -116,7 +116,7 @@ namespace FlagBandits.UI
         public string[] loadingTips = new[]
         {
             "Flag carriers are slow — escort them!",
-            "You can only use your pistol while carrying the enemy flag.",
+            "A rifle or shotgun in hand slows a flag carrier down even more.",
             "Dropped flags return to base after 10 seconds.",
             "Lock side-lane doors to stall escaping flag carriers!",
             "Watch the 15m minimum range ring when aiming the Clock Tower mortar."
@@ -156,5 +156,17 @@ namespace FlagBandits.UI
         public string flyHintJump = "Hold JUMP\nto fly";
         public string flyHintStick = "Tap JUMP, then push\nto the edge to fly";
         public string flyHintDesktop = "Hold SPACE in the air to fly";
+
+        // Track "weapons": flag carrier, dropping the flag, sprint button
+        [Header("Carrier & Sprint")]
+        public string carrierSlowTag = "SLOW";
+        public string carrierNoBigGuns = "CARRYING FLAG: NO BIG GUNS";
+        public string dropFlagButton = "DROP";
+        public string dropFlagPrompt = "Hold G to drop the flag";
+        public string flagDroppedToast = "FLAG DROPPED";
+        public string sprintButtonHint = "Drag up to the button\nto sprint";
+        public string sprintSettingLabel = "Sprint";
+        public string sprintSettingEdge = "Stick edge";
+        public string sprintSettingButton = "Sprint button";
     }
 }

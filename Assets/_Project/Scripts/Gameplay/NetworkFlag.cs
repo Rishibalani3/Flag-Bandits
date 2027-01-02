@@ -4,6 +4,7 @@ using System.Linq;
 using UnityEngine;
 using Fusion;
 using FlagBandits.Network;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Gameplay
 {
@@ -39,6 +40,9 @@ namespace FlagBandits.Gameplay
         [Networked] public NetworkId CarrierId { get; set; }
         [Networked] public Vector3 WorldAnchorPosition { get; set; }
         [Networked] public TickTimer ReturnTimer { get; set; }
+        // Who put the flag down on purpose, and until when they can't take it again. Networked for a new Master Client.
+        [Networked] private NetworkId DropperId { get; set; }
+        [Networked] private TickTimer DropperTimer { get; set; }
 
         public event Action<NetworkFlag, FlagState, FlagState> OnFlagStateChanged;
 
@@ -64,6 +68,7 @@ namespace FlagBandits.Gameplay
         private float MaxHeightDiff => settings != null ? settings.maxInteractionHeightDiff : 2.5f;
         private float DroppedReturnDelay => settings != null ? settings.flagDroppedReturnDelay : 10f;
         private float DropCooldown => settings != null ? settings.flagPickupCooldownAfterDrop : 0.5f;
+        private float DropperCooldown => settings != null ? settings.flagDropperPickupCooldown : 1.5f;
         private float PostRespawnDelay => settings != null && settings.postRespawnPickupDelay > 0f ? settings.postRespawnPickupDelay : 0.5f;
         private bool TouchOwnToReturn => settings == null || settings.touchOwnDroppedFlagToReturn;
         private bool RequireOwnFlagAtBaseToScore => settings == null || settings.requireOwnFlagAtBaseToScore;
@@ -229,6 +234,24 @@ namespace FlagBandits.Gameplay
             Debug.Log($"[NetworkFlag] {Team} flag returned to base.");
         }
 
+        /// <summary>
+        /// The carrier wants to put the flag down. Only their own client may ask, and the Master Client decides.
+        /// </summary>
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        public void RPC_RequestDrop(RpcInfo info = default)
+        {
+            if (State != FlagState.Carried) return;
+            if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.State == MatchState.Ended) return;
+            if (!NetworkPlayer.TryGetPlayer(CarrierId, out NetworkPlayer carrier) || carrier.IsBot || carrier.IsDead) return;
+
+            PlayerRef asker = info.IsInvokeLocal ? Runner.LocalPlayer : info.Source;
+            if (carrier.Object.StateAuthority != asker) return;
+
+            DropperId = CarrierId;
+            DropperTimer = TickTimer.CreateFromSeconds(Runner, DropperCooldown);
+            DropAt(carrier.transform.position);
+        }
+
         private void TickAtBase()
         {
             transform.SetPositionAndRotation(basePosition, baseRotation);
@@ -325,7 +348,8 @@ namespace FlagBandits.Gameplay
         private bool TryResolveGroundDropPosition(Vector3 originPos, out Vector3 groundPos)
         {
             Vector3 probeStart = originPos + Vector3.up * 1.0f;
-            var hits = Physics.RaycastAll(probeStart, Vector3.down, 25f, ~0, QueryTriggerInteraction.Ignore);
+            // Not on a ladder's rungs, and not on a buggy that drives off.
+            var hits = Physics.RaycastAll(probeStart, Vector3.down, 25f, ~LayerMask.GetMask("Ladder"), QueryTriggerInteraction.Ignore);
             float closestDist = float.MaxValue;
             Vector3 bestPoint = originPos;
             bool foundHit = false;
@@ -335,6 +359,7 @@ namespace FlagBandits.Gameplay
                 if (hits[i].collider == null) continue;
                 if ((MovingGroundLayers & (1 << hits[i].collider.gameObject.layer)) != 0) continue;
                 if (hits[i].collider.GetComponentInParent<NetworkPlayer>() != null) continue;
+                if (hits[i].collider.GetComponentInParent<NetworkBuggy>() != null) continue;
                 if (hits[i].distance < closestDist)
                 {
                     closestDist = hits[i].distance;
@@ -395,6 +420,7 @@ namespace FlagBandits.Gameplay
 
         private bool IsPlayerBlockedFromFlagPickup(NetworkId playerId)
         {
+            if (playerId == DropperId && !DropperTimer.ExpiredOrNotRunning(Runner)) return true;
             return respawnPickupGrace.TryGetValue(playerId, out var timer) && !timer.ExpiredOrNotRunning(Runner);
         }
 

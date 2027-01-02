@@ -81,3 +81,4 @@ MonoBehaviour:
   shotgunSprite: {fileID: 21300000, guid: c2ee43c0586139c488c018839bc2ec66, type: 3}
   meleeSprite: {fileID: 21300000, guid: 37c20b402b2d6914c8ea5740f827289c, type: 3}
   grenadeSprite: {fileID: 21300000, guid: 377cb40452ef5794583d2684a37906d2, type: 3}
+  sprintSprite: {fileID: 21300000, guid: 8f87029f179682b43b273ffdba28152b, type: 3}

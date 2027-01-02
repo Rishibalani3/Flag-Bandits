@@ -111,6 +111,7 @@ namespace FlagBandits.Editor
                 root.name = "Bot";
 
                 // Local-human components. The ones that require PlayerInput must go first.
+                Object.DestroyImmediate(root.GetComponent<FlagDropInput>());
                 Object.DestroyImmediate(root.GetComponent<WeaponLoadout>());
                 Object.DestroyImmediate(root.GetComponent<PlayerShooter>());
                 Object.DestroyImmediate(root.GetComponent<PlayerMovement>());

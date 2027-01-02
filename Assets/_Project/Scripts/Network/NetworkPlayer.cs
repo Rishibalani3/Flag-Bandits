@@ -39,7 +39,8 @@ namespace FlagBandits.Network
 
         public CosmeticLoadout Cosmetics => CosmeticLoadout.FromCode(CosmeticsCode);
 
-        public bool IsDead => networkHealth != null && (bool)networkHealth.IsDead;
+        /// <summary>Always false in an offline test scene, where the health is never spawned.</summary>
+        public bool IsDead => networkHealth != null && networkHealth.Object != null && networkHealth.Object.IsValid && networkHealth.IsDead;
         public bool IsCarryingFlag { get; private set; }
         public bool IsBot { get; private set; }
         public float RespawnRemainingSeconds => respawnPending ? Mathf.Max(0f, respawnTimer) : 0f;
@@ -143,6 +144,7 @@ namespace FlagBandits.Network
 
         private const float RespawnTeleportLeadTime = 0.25f;
         private const float PingUpdateInterval = 1f;
+        private const float DroppedGunOffset = 0.4f; // inside the body, so two guns lie apart but never in a wall
         private float nextPingUpdateTime;
 
         private void Awake()
@@ -542,11 +544,18 @@ namespace FlagBandits.Network
             if (playerShooter != null) playerShooter.enabled = false;
             if (weaponLoadout != null)
             {
-                if (weaponLoadout.TryGetDroppable(out PickupType kind, out int ammo)) RPC_DropWeapon(kind, ammo, deathPos);
+                DropGun(PickupType.Rifle, deathPos - transform.right * DroppedGunOffset);
+                DropGun(PickupType.Shotgun, deathPos + transform.right * DroppedGunOffset);
                 weaponLoadout.SetCarryingFlag(false);
                 weaponLoadout.enabled = false;
             }
             if (playerInput != null) playerInput.enabled = false;
+        }
+
+        private void DropGun(PickupType kind, Vector3 position)
+        {
+            int ammo = weaponLoadout.GetDropAmmo(kind);
+            if (ammo > 0) RPC_DropWeapon(kind, ammo, position);
         }
 
         // Goes to everyone, because only the Master Client may spawn pickups and it can be any of them.

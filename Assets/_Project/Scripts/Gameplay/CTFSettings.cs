@@ -28,6 +28,12 @@ namespace FlagBandits.Gameplay
         [Tooltip("Brief grace cooldown after dropping/returning before anyone can pick up the flag")]
         public float flagPickupCooldownAfterDrop = 0.5f;
 
+        [Tooltip("The player who put the flag down on purpose can't take it again for this long")]
+        public float flagDropperPickupCooldown = 1.5f;
+
+        [Tooltip("Seconds the carrier holds the drop button (G, or Grenade on touch) until the flag drops")]
+        public float flagDropHoldSeconds = 0.4f;
+
         [Tooltip("Grace delay after a player respawns before they can pick up any flag (prevents latency/teleport grabs)")]
         public float postRespawnPickupDelay = 0.5f;
 
@@ -37,6 +43,13 @@ namespace FlagBandits.Gameplay
 
         [Tooltip("If true, your own flag must be AtBase to capture the enemy flag (Step 3.3)")]
         public bool requireOwnFlagAtBaseToScore = true;
+
+        [Header("Flag Carrier")]
+        [Tooltip("Off = carriers may only use the pistol and the knife")]
+        public bool carrierCanUseBigGuns = true;
+
+        [Tooltip("Walk speed of a carrier holding a rifle or shotgun, on top of the gun's own factor")]
+        [Range(0.5f, 1f)] public float carrierBigGunSpeedFactor = 0.9f;
 
         [Header("Flag Visuals")]
         [Tooltip("Local offset relative to carrier transform while Carried")]

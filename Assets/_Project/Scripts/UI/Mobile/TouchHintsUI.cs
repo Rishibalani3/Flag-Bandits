@@ -19,6 +19,8 @@ namespace FlagBandits.UI
         private static readonly Vector2 BubbleSize = new Vector2(360f, 104f);
 
         private RectTransform area;
+        private UIStrings strings;
+        private IReadOnlyDictionary<string, RectTransform> placedControls;
         private RectTransform fireBubble;
         private RectTransform sprintBubble;
         private int done;
@@ -42,12 +44,28 @@ namespace FlagBandits.UI
         {
             UITheme theme = MobileUiFactory.ResolveTheme();
             UIThemeLocator locator = UIThemeLocator.Load();
-            UIStrings strings = locator != null && locator.strings != null
+            strings = locator != null && locator.strings != null
                 ? locator.strings
                 : ScriptableObject.CreateInstance<UIStrings>();
 
             if ((done & FireDone) == 0) fireBubble = BuildBubble("FireHint", root, theme, strings.fireHint);
-            if ((done & SprintDone) == 0) sprintBubble = BuildBubble("SprintHint", root, theme, strings.sprintHint);
+            if ((done & SprintDone) == 0) sprintBubble = BuildBubble("SprintHint", root, theme, GetSprintHint());
+            SettingsStore.OnSettingsChanged += HandleSettingsChanged;
+        }
+
+        private void OnDestroy()
+        {
+            SettingsStore.OnSettingsChanged -= HandleSettingsChanged;
+        }
+
+        private static bool UsesSprintButton => SettingsStore.SprintMode == TouchSprintMode.SprintButton;
+
+        private string GetSprintHint() => UsesSprintButton ? strings.sprintButtonHint : strings.sprintHint;
+
+        private void HandleSettingsChanged()
+        {
+            if (sprintBubble != null) sprintBubble.GetComponentInChildren<TMP_Text>(true).text = GetSprintHint();
+            if (placedControls != null) Reposition(placedControls);
         }
 
         private static RectTransform BuildBubble(string objectName, RectTransform root, UITheme theme, string message)
@@ -77,6 +95,7 @@ namespace FlagBandits.UI
         /// <summary>Puts each bubble above its control, clear of every other control in the current layout.</summary>
         public void Reposition(IReadOnlyDictionary<string, RectTransform> controls)
         {
+            placedControls = controls;
             Place(fireBubble, MobileControlCatalog.Fire, controls);
             Place(sprintBubble, MobileControlCatalog.Joystick, controls);
         }
@@ -114,7 +133,13 @@ namespace FlagBandits.UI
             MobileControlSpec spec = MobileControlCatalog.Find(id);
             MobileControlPlacement placement = MobileControlLayoutStore.GetOrDefault(spec);
             Vector2 size = target.rect.size * placement.scale;
-            return new Rect(MobileLayoutMath.GetCenter(placement, target, area, spec) - size * 0.5f, size);
+            var rect = new Rect(MobileLayoutMath.GetCenter(placement, target, area, spec) - size * 0.5f, size);
+            if (id == MobileControlCatalog.Joystick && UsesSprintButton)
+            {
+                MobileControlsSettings tuning = MobileControlsSettings.Active;
+                rect.yMax = rect.center.y + (tuning.sprintButtonOffset + tuning.sprintButtonSize * 0.5f) * placement.scale;
+            }
+            return rect;
         }
     }
 }

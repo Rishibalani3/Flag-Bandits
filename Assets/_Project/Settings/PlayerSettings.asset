@@ -38,6 +38,18 @@ MonoBehaviour:
   cameraNearClip: 0.1
   cameraHideBodyDistance: 0.95
   cameraHideBodyHysteresis: 0.15
+  sprintMinSpeed: 7
+  sprintFovBoost: 8
+  sprintFovInSeconds: 0.2
+  sprintFovOutSeconds: 0.25
+  sprintDustInterval: 0.3
+  sprintDustRange: 25
+  sprintDustMaxPieces: 24
+  sprintDustPiecesPerPuff: 3
+  sprintDustSize: 0.28
+  sprintDustSeconds: 0.45
+  sprintDustColor: {r: 0.86, g: 0.78, b: 0.64, a: 1}
+  sprintDustMaterial: {fileID: 2100000, guid: 514f5a24dea0b8b498ae4c680832770f, type: 2}
   mobileControls: {fileID: 11400000, guid: da830508f9ac7724ea041807ed1b72c2, type: 2}
   jetpack: {fileID: 11400000, guid: d5fa7d81dd7815c4a8125e054d326f9d, type: 2}
   fallResetY: -10

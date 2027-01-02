@@ -18,9 +18,13 @@ MonoBehaviour:
   maxInteractionHeightDiff: 2.5
   flagDroppedReturnDelay: 10
   flagPickupCooldownAfterDrop: 0.5
+  flagDropperPickupCooldown: 1.5
+  flagDropHoldSeconds: 0.4
   postRespawnPickupDelay: 0.5
   touchOwnDroppedFlagToReturn: 1
   requireOwnFlagAtBaseToScore: 1
+  carrierCanUseBigGuns: 1
+  carrierBigGunSpeedFactor: 0.9
   flagCarryOffset: {x: 0, y: 1.35, z: -0.45}
   carryTiltAngle: -20
   droppedBobAmplitude: 0.12

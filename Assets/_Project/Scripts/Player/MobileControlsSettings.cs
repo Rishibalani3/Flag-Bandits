@@ -21,6 +21,19 @@ namespace FlagBandits.Player
         [Tooltip("Opacity of the resting stick compared to the other controls")]
         [Range(0f, 1f)] public float moveStickRestShare = 0.4f;
 
+        [Header("Sprint Button (Settings > Controls > Sprint)")]
+        [Tooltip("Size (reference px) of the button above the stick")]
+        [Min(60f)] public float sprintButtonSize = 120f;
+
+        [Tooltip("Distance (reference px) from the middle of the stick to the middle of the button")]
+        [Min(0f)] public float sprintButtonOffset = 200f;
+
+        [Tooltip("The sprint starts when the thumb is at least this far (reference px) from the middle of the stick")]
+        [Min(0f)] public float sprintButtonStartDistance = 140f;
+
+        [Tooltip("And at most this many degrees away from straight up")]
+        [Range(0f, 90f)] public float sprintButtonMaxAngle = 35f;
+
         [Header("Grenade Button")]
         [Tooltip("Letting go sooner than this (seconds) is a quick throw. Holding longer shows the arc")]
         [Min(0f)] public float grenadeTapTime = 0.18f;

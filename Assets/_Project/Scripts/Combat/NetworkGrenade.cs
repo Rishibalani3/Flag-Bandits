@@ -239,7 +239,7 @@ namespace FlagBandits.Combat
         private void ApplySplashDamage(Vector3 center)
         {
             float radius = settings != null ? settings.explosionRadius : 4.5f;
-            float maxDmg = settings != null ? settings.maxDamage : 85f;
+            float maxDmg = settings != null ? settings.maxDamage : 100f;
             float minDmg = settings != null ? settings.minDamage : 20f;
             float selfMult = settings != null ? settings.selfDamageMultiplier : 0.5f;
             float impulse = settings != null ? settings.explosionImpulse : 450f;
