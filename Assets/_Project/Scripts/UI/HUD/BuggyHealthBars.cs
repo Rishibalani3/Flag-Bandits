@@ -42,6 +42,7 @@ namespace FlagBandits.UI
         private class Sighting
         {
             public float LastHealth;
+            public float TrailFrom; // health before the hit that made the bar appear
             public float ShowUntil;
             public bool IsInSight;
         }
@@ -115,11 +116,12 @@ namespace FlagBandits.UI
                     sightings[buggy] = sighting = new Sighting { LastHealth = buggy.Health };
                 }
 
-                if (buggy.Health < sighting.LastHealth - DamageThreshold || buggy == aimedAt)
+                bool wasHit = buggy.Health < sighting.LastHealth - DamageThreshold;
+                if (wasHit || buggy == aimedAt)
                 {
+                    if (Time.time >= sighting.ShowUntil) sighting.TrailFrom = sighting.LastHealth;
                     // Aiming at it only shows the bar while the crosshair is there.
-                    float seconds = buggy.Health < sighting.LastHealth - DamageThreshold ? ShowSeconds : SightInterval;
-                    sighting.ShowUntil = Mathf.Max(sighting.ShowUntil, Time.time + seconds);
+                    sighting.ShowUntil = Mathf.Max(sighting.ShowUntil, Time.time + (wasHit ? ShowSeconds : 2f * SightInterval));
                 }
                 sighting.LastHealth = buggy.Health;
                 if (looksNow) sighting.IsInSight = Time.time < sighting.ShowUntil && IsInSight(buggy);
@@ -184,8 +186,9 @@ namespace FlagBandits.UI
                 bar.Buggy = buggy;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, null, out Vector2 position);
                 bar.Bar.Show(position + Vector2.up * WorldBarLift);
-                Team crew = buggy.GetCrewTeam();
-                bar.Bar.SetValue(buggy.Health / buggy.Settings.maxHealth, crew == Team.None ? theme.textDim : theme.GetTeamColor(crew), isNew);
+                Color color = theme.GetTeamColor(buggy.GetCrewTeam()); // dim when nobody sits in it
+                if (isNew) bar.Bar.SetValue(sighting.TrailFrom / buggy.Settings.maxHealth, color, true);
+                bar.Bar.SetValue(buggy.Health / buggy.Settings.maxHealth, color, false);
             }
             for (int i = used; i < worldBars.Count; i++)
             {
