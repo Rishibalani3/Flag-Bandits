@@ -153,6 +153,7 @@ namespace FlagBandits.UI
         // Track "weapons": flag carrier, dropping the flag, sprint button
         [Header("Carrier & Sprint")]
         public string carrierSlowTag = "SLOW";
+        public string carrierNoBigGuns = "CARRYING FLAG: NO BIG GUNS";
         public string dropFlagButton = "DROP";
         public string dropFlagPrompt = "Hold G to drop the flag";
         public string flagDroppedToast = "FLAG DROPPED";

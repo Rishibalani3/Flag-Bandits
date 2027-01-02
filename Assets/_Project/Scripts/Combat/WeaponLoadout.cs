@@ -212,7 +212,7 @@ namespace FlagBandits.Combat
             if (!Owns(slot)) return false;
             if (IsLockedByFlag(slot))
             {
-                WarnLockedByFlag("CARRYING FLAG: NO BIG GUNS");
+                WarnLockedByFlag();
                 return false;
             }
 
@@ -235,11 +235,13 @@ namespace FlagBandits.Combat
             }
         }
 
-        private void WarnLockedByFlag(string message)
+        private void WarnLockedByFlag()
         {
+            var locator = FlagBandits.UI.UIThemeLocator.Load();
+            if (locator == null || locator.strings == null) return;
             flagLockWarningTimer = 1.25f;
-            flagLockWarning = message;
-            FlagBandits.UI.HudEvents.ShowToast(message);
+            flagLockWarning = locator.strings.carrierNoBigGuns;
+            FlagBandits.UI.HudEvents.ShowToast(flagLockWarning);
         }
 
         public bool HasAmmoForCurrentWeapon()

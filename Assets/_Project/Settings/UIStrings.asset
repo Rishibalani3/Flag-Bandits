@@ -117,6 +117,7 @@ MonoBehaviour:
   - Lock side-lane doors to stall escaping flag carriers!
   - Watch the 15m minimum range ring when aiming the Clock Tower mortar.
   carrierSlowTag: SLOW
+  carrierNoBigGuns: 'CARRYING FLAG: NO BIG GUNS'
   dropFlagButton: DROP
   dropFlagPrompt: Hold G to drop the flag
   flagDroppedToast: FLAG DROPPED
