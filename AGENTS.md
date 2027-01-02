@@ -32,6 +32,8 @@
 - `CLAUDE.md` only contains `@AGENTS.md`. Never add content to it.
 - Only ONE session at a time. If PROGRESS.md shows
   "Active session: YES", warn Rishi before continuing.
+- Exception: a **parallel run** that Rishi started. Then follow
+  `docs/PARALLEL_RUN.md` instead.
 
 ---
 
@@ -179,13 +181,14 @@ and a central super-weapon.
 
 - 2 teams, 2 bases, 1 flag each. Bring the enemy flag to your base
   for 1 capture.
-- Flag carrier is slowed and can only use the basic gun.
+- Flag carrier is slowed (4.5 m/s, less with a rifle or shotgun in
+  hand), can't sprint or throw grenades, and can drop the flag.
 - A dropped flag stays ~10s, then returns to base.
 - Respawn near a living teammate OR at your base flag.
 
 ### Teams & Matches
 
-- Minimum 2 players TOTAL in Private Rooms (bots count); uneven teams allowed (2v1). Host picks the team size, up to 8v8.
+- Minimum 2 players TOTAL in Private Rooms (bots count); uneven teams allowed (2v1). Host picks the team size: up to 5v5 on Ruined Town, up to 8v8 on the other maps.
 - Quick Play is always 5v5 at most.
 - Every player sees their own team as Blue and the enemy as Red (visual only, via `TeamView`).
 - Friendly fire is off for all weapons.
@@ -198,7 +201,9 @@ and a central super-weapon.
 1. Basic gun at spawn
 2. Better weapons as map pickups
 3. One center super-weapon per map
-4. A dead player's rifle or shotgun drops with its remaining ammo (15 s)
+4. Rifle and shotgun can be carried together. Holding one slows you down,
+   pistol and knife never do.
+5. A dead player's rifle and shotgun drop with their remaining ammo (15 s)
 
 ### Maps
 
@@ -215,7 +220,8 @@ and a central super-weapon.
 
 - Teleport pads, mystery boxes, rare sniper/RPG
 - Crown and Bomb modes
-- Monetization (no pay-to-win): skins, battle pass, opt-in rewarded ads
+- Monetization (no pay-to-win): skins, battle pass, opt-in rewarded ads.
+  Coins and chests can never be bought with real money (permanent rule)
 - Release: MVP → closed beta (20–50) → soft launch → full launch
 - Production: low-end Android testing, server-side anti-cheat,
   store forms, Photon cost scaling

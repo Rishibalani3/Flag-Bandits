@@ -1,6 +1,6 @@
 # Map 2 — Desert Rally (spec v1.1, approved by Rishi 2026-12-31, by Claude)
 
-> Post-MVP map. Section 16 is answered, section 17 lists what v1.1 changed. Build it **exactly**. If a number
+> Post-MVP map. Section 16 is answered, section 17 lists what v1.1 changed, section 18 what Rishi asked for after playing step 4. Build it **exactly**. If a number
 > looks wrong or two objects overlap badly, write it under PROGRESS.md → "Open
 > Questions" and ask Rishi. Don't improvise.
 
@@ -355,8 +355,8 @@ Either team can use either crane. A lifted buggy's roof is at y 9.4 and the magn
 ### 9.1 Buggy rules
 - 2 seats: **driver + gunner**. Any team can take an **empty** buggy, including from the enemy's bays.
 - HP **400**. Destroyed = **everyone inside dies and the flag drops** at the wreck. Whoever destroyed it gets the kills (normal `CTFSettings` points). The buggy comes back at its bay after 20 s. An empty buggy left away from its bay returns after 25 s.
-- **Flag carrier:** can drive or ride, and the buggy slows to 13.5 m/s. In the gunner seat the carrier uses the basic pistol, not the MG (locked carrier rule).
-- The gunner can be hit. The driver is protected by the cage, so shots at them damage the buggy.
+- **Flag carrier:** can drive or ride, and the buggy slows to 13.5 m/s. In the gunner seat the carrier uses their own weapons, not the MG (locked carrier rule).
+- The gunner can be hit. The driver is protected by the cage, so shots at them damage the buggy. **Changes with section 18: the driver can be hit too.**
 - Exit: 1.8 m to the side, with a capsule check. If both sides are blocked, exit on top.
 - The gunner fires the mounted MG instead of their own guns. The driver can't shoot.
 - Grenades from players on foot also get the ×0.5 multiplier. Bots don't shoot at buggies yet (stage B).
@@ -498,7 +498,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 ## 14. Build instructions
 
 1. **Editor script:** `Assets/_Project/Scripts/Editor/DesertRallyBlockoutBuilder.cs`, menu `Flag Bandits/Build Desert Rally Blockout`. Same approach as `RuinedTownBlockoutBuilder`: data table, mirrored in code, re-runnable.
-2. **Scene:** `Assets/_Project/Scenes/Map_DesertRally.unity`. **Only when Rishi says so:** add it to Build Settings, `RoomSettings.availableMapScenes` and `availableMapLabels` ("Desert Rally"). Until then, open the scene and press Play.
+2. **Scene:** `Assets/_Project/Scenes/Map_DesertRally.unity`. **Together with step 5 (Rishi, 2027-01-02):** add it to Build Settings, `RoomSettings.availableMapScenes` and `availableMapLabels` ("Desert Rally"). Until then, open the scene and press Play.
 3. **Hierarchy:** the Ruined Town groups (`Walkable`, `Blockers`, `Cover`, `Ladders`, `Pickups`, `Bases`, `Mortar`, `NavLinks`) plus `VehicleBlockers`, `VehicleBays`, `Hazards` (Train, Worm holes, Magnets) and `BoostPads`.
 4. **Colliders:** BoxCollider on every box. MeshCollider only on wedges. The train and worm have **no** physics colliders, their hits are calculated.
 5. **Static:** everything except `Hazards`, `Pickups` and vehicles.
@@ -570,7 +570,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | 8 | Burning oil? | **Yes, planned now** (section 9.5). The damage numbers there are my starting values |
 | 9 | Raise worm, rocket and mine damage with player health? | **Yes**, ×1.6. The mounted MG stays at 10, like the other guns |
 | 10 | Buggies in 8v8? | **One more per team** (3 each). Smaller rooms keep 2 each |
-| 11 | Menus and phone builds? | The map stays out of all of them until Rishi says so |
+| 11 | Menus and phone builds? | **Private Rooms as soon as step 5 works** (Rishi, 2027-01-02). Quick Play stays on Ruined Town |
 
 ## 17. What v1.1 changed (spec vs the game on 2026-12-31)
 
@@ -593,3 +593,19 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 - The spare spawn spot on the highway side (z = +6.9, slot 5) can be seen and shot from the highway and its ramp, about 50 m away. It is used by the 6th player of a team or by its 4th bot. The 5 placed spawns and the other 3 spare spots are hidden from there.
 - `BotSettings.rallyDistance` is 42 m, tuned for Ruined Town. Here it makes bot groups wait at x = ±34, inside mortar range and next to the magnet. Look at it in step 5.
 - `NetworkMortar` reads one `MortarSettings` from its prefab. Step 5 needs a way to pick the asset per map.
+
+## 18. After Rishi's playtest of step 4 (2027-01-02, PC)
+
+**Approved:** boost pads and roadkill. **Not built yet:** the mortar. The block on the Skull is a placeholder until step 5.
+
+| Request | Today | Change |
+|---|---|---|
+| Buggy health must be visible | Only the crew sees it, as a percentage in the "Get out" prompt | A bar above the buggy for others and a bigger one for the crew. Exact spec: `UI_DESIGN.md` 15.4 |
+| Shots at the crew hit the crew | The gunner can be hit. The driver's collider is off, so those shots hit the buggy | The aim decides: a shot that reaches the driver's or gunner's body damages that player, a shot that reaches the car damages the buggy. **The driver takes half damage, the gunner full damage** (Rishi, new field `driverDamageMultiplier` 0.5). Small arms against the buggy stay at ×0.5 |
+
+**Check when building the second one:**
+- At half damage a driver takes 320 pistol damage, a buggy 800. Shooting the driver is still the fastest way to stop a buggy, so playtest it.
+- The driver's body must stick out enough to aim at, above the 1.5 m high buggy box.
+- When the driver dies, the buggy rolls out and the flag drops if they carried it. The gunner stays alive.
+- Decide what explosions do to the crew. They must not hit the buggy and the crew twice by accident.
+- Players in a buggy get no speed change from the gun in hand.
