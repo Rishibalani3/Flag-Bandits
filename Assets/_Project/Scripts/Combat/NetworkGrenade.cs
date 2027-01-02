@@ -201,6 +201,7 @@ namespace FlagBandits.Combat
 
             HideGrenadeBody();
             ApplySplashDamage(pos);
+            FlagBandits.Vehicles.GadgetHazard.LightOil(pos);
             TriggerExplosionVisuals(pos);
 
             if (Object != null && Object.IsValid && Runner != null && Runner.IsRunning)

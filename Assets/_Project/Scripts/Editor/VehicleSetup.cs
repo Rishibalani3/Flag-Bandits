@@ -71,6 +71,7 @@ namespace FlagBandits.Editor
                 root.AddComponent<NetworkBuggy>().Configure(settings, visual, CreateBoostFlame(visual.transform));
                 AddMountedGun(root, visual.transform, settings, gunSettings);
                 root.AddComponent<Roadkill>();
+                root.AddComponent<BuggyGadgets>().Configure(GadgetSetup.LoadSettings(), GadgetSetup.CreateRocketModel(visual.transform));
 
                 // The driver takes it over, and it stays when the driver leaves the game.
                 NetworkObjectFlags flags = networkObject.Flags | NetworkObjectFlags.AllowStateAuthorityOverride;

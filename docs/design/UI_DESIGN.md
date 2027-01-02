@@ -606,6 +606,7 @@ Sizes are reference px at 1920×1080. [T] values live in a settings asset. Color
 - If `carrierCanUseBigGuns` is off, rifle and shotgun get the lock icon as today.
 - **Drop flag, touch:** the Grenade button becomes DROP FLAG while you carry (flag icon, label "DROP", ring in `accent`). **Hold 0.4 s** [T]: a ring fills, then the flag drops. Letting go earlier does nothing. Same place and id as the Grenade button, so saved layouts keep working.
 - **Drop flag, desktop:** hold **G** for 0.4 s. Prompt text while carrying: "Hold G to drop the flag", for the first 3 s and again after damage for 2 s.
+- **In a buggy with mines or oil:** a short press uses the gadget, holding 0.4 s drops the flag (Claude, 2027-01-02, Rishi can change it).
 - Toast after dropping: "FLAG DROPPED". The top banner goes away.
 
 #### 15.4 Buggy health

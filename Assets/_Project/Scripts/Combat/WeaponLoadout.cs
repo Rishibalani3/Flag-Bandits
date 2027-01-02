@@ -345,6 +345,7 @@ namespace FlagBandits.Combat
             bool mobileReleased = FlagBandits.UI.MobileInputState.ConsumeGrenadeReleased();
             if (!keyPressed && !mobileReleased) return;
             if (isCarryingFlag) return; // FlagDropInput uses the same button then
+            if (FlagBandits.Vehicles.BuggyGadgets.TryUse(GetComponent<FlagBandits.Network.NetworkPlayer>())) return;
 
             if (playerMovement != null && playerMovement.AreHandsBusy) return;
             if (grenadeCount <= 0 || Time.time < nextGrenadeTime) return;

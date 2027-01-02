@@ -406,6 +406,10 @@ Measured in step 4 with a real jump: at 18 m/s it works when the buggy is 0.27 t
 
 Gadget pads: radius 2 m, respawn 20 s, one gadget slot per buggy (a new one replaces the old). Foot pads use the existing `PickupSettings`.
 
+**How it works (built in step 7):** the G key or the grenade button uses the gadget, for the driver (mines, oil) or the gunner (rockets). While that seat has one, the button throws no grenade. A flag carrier in the gunner's seat fires no rockets, a driver with the flag may drop mines and oil. The prompt "[G] Mines x2" is a placeholder until `UI_DESIGN.md` has a gadget display.
+
+**Values the spec left open (starting values by Claude, `GadgetSettings`):** rockets fly 2.5 s (100 m) with 0.6 s between two. At the edge of the splash 25% of the damage is left, for players and buggies. A mine's blast is as wide as its trigger (2.5 m). On oil, people on foot change direction with only 8 m/s², which makes a sprinting player slide on for about 4 m. Bots don't slide. Blasts never hurt the crew of a buggy (section 18).
+
 ### 9.5 Burning oil (approved 2026-12-31, part of step 7)
 - Any bullet, rocket or grenade that lands inside an oil slick (3 m radius) sets it on fire. Either team can light any slick.
 - It burns for **4 s**, then the slick is gone. While it burns it no longer spins buggies out.
@@ -524,7 +528,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | 4 ✅ | Boost pads, highway jump, mounted MG, roadkill (built 2027-01-01) | STRONG |
 | 5 ✅ | Mortar asset, bots stage B, crew hits, health bars, menu entry (built 2027-01-02) | STRONG |
 | 6 ✅ | Worm (built 2027-01-02) | FAST |
-| 7 | Rockets, mines, oil | FAST |
+| 7 ✅ | Rockets, mines, oil, burning oil (built 2027-01-02) | FAST |
 | 8 | Magnet | STRONG |
 
 ### Code changes in existing files
@@ -597,7 +601,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | Spawn shed roof at 3 m, doorways 2 × 2.4 m | Roof at 4.5 m, doorways 3.5 × 4.5 m (Rishi, after the first playtest). The camera was squeezed against the low roof and the door tops | 5 |
 | Mortar copy | `MortarSettings` now has `directHitHealthLeft` 1. The Desert Rally copy keeps it: a direct hit leaves a full-health player on 1 HP | 7.2 |
 
-**Not built yet, each comes with its own step:** gadget pads (7), magnet (8).
+**Not built yet, comes with its own step:** magnet (8).
 
 **Still open, not needed for step 1:**
 - Bots can't reach a flag dropped in the middle of the track (about x −1.7..1.7), because they only cross on links (worked out from the NavMesh, not tested). It returns by itself after 10 s. Now more likely, because the train kills carriers there. Rishi to decide after playing.

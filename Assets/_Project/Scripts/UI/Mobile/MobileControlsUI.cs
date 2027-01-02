@@ -388,6 +388,7 @@ namespace FlagBandits.UI
                 bool canDropFlag = loadout != null && loadout.IsCarryingFlag;
                 UpdateDropFlagMode(canDropFlag, localPlayer);
                 bool canThrow = loadout != null && loadout.GrenadeCount > 0 && !climbingLadder;
+                canThrow |= FlagBandits.Vehicles.BuggyGadgets.TryGetUsable(localPlayer, out _);
                 grenadeButton.SetInteractable(canDropFlag || canThrow);
                 if (!canDropFlag && loadout != null && loadout.GrenadeCount != shownGrenadeCount)
                 {

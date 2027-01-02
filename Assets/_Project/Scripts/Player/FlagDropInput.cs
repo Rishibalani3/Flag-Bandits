@@ -3,6 +3,7 @@ using UnityEngine.InputSystem;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
 using FlagBandits.UI;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Player
 {
@@ -89,6 +90,8 @@ namespace FlagBandits.Player
             bool isPressed = MobileInputState.DropFlagHeld || (Keyboard.current != null && Keyboard.current.gKey.isPressed);
             if (!isPressed)
             {
+                // In a buggy a short press still uses its mines or oil.
+                if (heldSeconds > 0f && Progress < 1f) BuggyGadgets.TryUse(player);
                 needsRelease = false;
                 heldSeconds = 0f;
                 Progress = 0f;

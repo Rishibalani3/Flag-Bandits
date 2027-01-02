@@ -23,6 +23,7 @@ namespace FlagBandits.Network
         [SerializeField] private NetworkObject doorPrefab;
         [SerializeField] private NetworkObject mortarPrefab;
         [SerializeField] private NetworkObject buggyPrefab;
+        [SerializeField] private NetworkObject gadgetsPrefab;
         [SerializeField] private NetworkObject botPrefab;
         [SerializeField] private BotSettings botSettings;
         [SerializeField] private Transform[] spawnPoints;
@@ -180,6 +181,7 @@ namespace FlagBandits.Network
                 await EnsureDoorsSpawned();
                 await EnsureMortarSpawned();
                 await EnsureBuggiesSpawned();
+                await EnsureGadgetsSpawned();
             }
             finally
             {
@@ -388,6 +390,13 @@ namespace FlagBandits.Network
                     obj.GetComponent<NetworkBuggy>().InitializeFromMaster(position, rotation.eulerAngles.y);
                 });
             }
+        }
+
+        // One object keeps the pads, mines and oil of the whole map.
+        private async Task EnsureGadgetsSpawned()
+        {
+            if (gadgetsPrefab == null || MapGadgets.Instance != null || FindAnyObjectByType<GadgetPad>() == null) return;
+            await runner.SpawnAsync(gadgetsPrefab, Vector3.zero, Quaternion.identity, null);
         }
 
         // Without a lobby, or when the host gave no answer in time.

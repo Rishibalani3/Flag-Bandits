@@ -18,6 +18,7 @@ namespace FlagBandits.Vehicles
         private const float HeadOnImpact = 0.7f;
         private const float AirLevelingSpeed = 1.5f;
         private const float MinRampRise = 0.5f; // m/s upwards
+        private const float FullTurn = 360f;
 
         private readonly VehicleSettings settings;
         private readonly Transform body;
@@ -30,6 +31,9 @@ namespace FlagBandits.Vehicles
         private float pitch;
         private float roll;
         private Vector3 airVelocity;
+        private float spinSeconds;
+        private float spinTimeLeft;
+        private float spinHeading; // where it slides while the body turns
 
         public float Speed { get; private set; }
         public bool IsGrounded { get; private set; } = true;
@@ -53,6 +57,15 @@ namespace FlagBandits.Vehicles
             Speed = 0f;
             airVelocity = Vector3.zero;
             IsGrounded = true;
+            spinTimeLeft = 0f;
+        }
+
+        /// <summary>One full turn in this time while sliding straight on. Nobody can steer or brake meanwhile.</summary>
+        public void SpinOut(float seconds)
+        {
+            if (!IsGrounded || spinTimeLeft > 0f) return;
+            spinSeconds = spinTimeLeft = seconds;
+            spinHeading = yaw;
         }
 
         /// <summary>
@@ -88,6 +101,13 @@ namespace FlagBandits.Vehicles
             Physics.SyncTransforms();
             Vector3 position = body.position;
 
+            if (spinTimeLeft > 0f)
+            {
+                spinTimeLeft = Mathf.Max(0f, spinTimeLeft - deltaTime);
+                yaw = spinHeading + FullTurn * (1f - spinTimeLeft / spinSeconds);
+                throttle = steer = 0f;
+            }
+
             if (IsGrounded)
             {
                 UpdateSpeed(throttle, topSpeed, deltaTime);
@@ -101,7 +121,8 @@ namespace FlagBandits.Vehicles
                 roll = Mathf.Lerp(roll, 0f, AirLevelingSpeed * deltaTime);
             }
 
-            Vector3 velocity = IsGrounded ? GetRotation() * Vector3.forward * Speed : airVelocity;
+            Quaternion heading = spinTimeLeft > 0f ? Quaternion.Euler(pitch, spinHeading, roll) : GetRotation();
+            Vector3 velocity = IsGrounded ? heading * Vector3.forward * Speed : airVelocity;
             position = Move(position, velocity * deltaTime);
             position = PushOutOfWalls(position);
             position = FollowGround(position, velocity, deltaTime);
