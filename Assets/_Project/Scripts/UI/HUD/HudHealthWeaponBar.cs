@@ -37,6 +37,10 @@ namespace FlagBandits.UI
 
         private const float LowAmmoShare = 0.25f;
 
+        // Ammo text per weapon slot, rebuilt only when the number changes
+        private readonly int[] shownAmmo = new int[WeaponLoadout.SlotCount];
+        private readonly string[] ammoTexts = new string[WeaponLoadout.SlotCount];
+
         private Team lastTeam = (Team)(-1);
         private float lastObservedHealth = -1f;
         private float trailPct = 1f;
@@ -263,10 +267,15 @@ namespace FlagBandits.UI
 
             WeaponSettings gun = loadout.GetWeapon(slot);
             int shots = loadout.GetAmmo(slot);
+            if (ammoTexts[slot] == null || shownAmmo[slot] != shots)
+            {
+                shownAmmo[slot] = shots;
+                ammoTexts[slot] = isOwned ? $"{shots}/{gun.maxAmmo}" : "EMPTY";
+            }
             card.SetState(
                 keyLabel,
                 theme.GetWeaponSprite(gun.weaponType),
-                isOwned ? $"{shots}/{gun.maxAmmo}" : "EMPTY",
+                ammoTexts[slot],
                 isActive: loadout.ActiveSlot == slot,
                 isAvailable: isOwned,
                 isLockedByFlag: loadout.IsLockedByFlag(slot),
