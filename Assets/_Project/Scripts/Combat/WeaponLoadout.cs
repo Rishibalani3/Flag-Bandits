@@ -52,7 +52,6 @@ namespace FlagBandits.Combat
         private PlayerMovement playerMovement;
         private NetworkPlayer networkPlayer;
         private NetworkShooter networkShooter;
-        private NetworkHealth networkHealth;
         private WeaponVisuals weaponVisuals;
 
         public WeaponSettings CurrentWeapon
@@ -120,7 +119,6 @@ namespace FlagBandits.Combat
             playerMovement = GetComponent<PlayerMovement>();
             networkPlayer = GetComponent<NetworkPlayer>();
             networkShooter = GetComponent<NetworkShooter>();
-            networkHealth = GetComponent<NetworkHealth>();
             weaponVisuals = GetComponent<WeaponVisuals>();
 
             LoadFallbackSettings();
@@ -130,7 +128,7 @@ namespace FlagBandits.Combat
 
         private void Update()
         {
-            if (networkHealth != null && networkHealth.IsDead) return;
+            if (networkPlayer != null && networkPlayer.IsDead) return;
 
             HandleSwitchingInput();
             HandleGrenadeInput();
@@ -344,12 +342,7 @@ namespace FlagBandits.Combat
             bool keyPressed = Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame;
             bool mobileReleased = FlagBandits.UI.MobileInputState.ConsumeGrenadeReleased();
             if (!keyPressed && !mobileReleased) return;
-
-            if (isCarryingFlag)
-            {
-                WarnLockedByFlag("CARRYING FLAG: NO GRENADES");
-                return;
-            }
+            if (isCarryingFlag) return; // FlagDropInput uses the same button then
 
             if (playerMovement != null && playerMovement.AreHandsBusy) return;
             if (grenadeCount <= 0 || Time.time < nextGrenadeTime) return;
@@ -565,7 +558,7 @@ namespace FlagBandits.Combat
         {
             if (FlagBandits.UI.HudEvents.IsGameHudActive || !showWeaponHud) return;
             if (networkShooter != null && networkShooter.Object != null && networkShooter.Object.IsValid && !networkShooter.HasStateAuthority) return;
-            if (networkHealth != null && networkHealth.IsDead) return;
+            if (networkPlayer != null && networkPlayer.IsDead) return;
 
             float slotW = 175f;
             float slotH = 32f;

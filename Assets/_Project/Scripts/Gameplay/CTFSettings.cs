@@ -28,6 +28,12 @@ namespace FlagBandits.Gameplay
         [Tooltip("Brief grace cooldown after dropping/returning before anyone can pick up the flag")]
         public float flagPickupCooldownAfterDrop = 0.5f;
 
+        [Tooltip("The player who put the flag down on purpose can't take it again for this long")]
+        public float flagDropperPickupCooldown = 1.5f;
+
+        [Tooltip("Seconds the carrier holds the drop button (G, or Grenade on touch) until the flag drops")]
+        public float flagDropHoldSeconds = 0.4f;
+
         [Tooltip("Grace delay after a player respawns before they can pick up any flag (prevents latency/teleport grabs)")]
         public float postRespawnPickupDelay = 0.5f;
 

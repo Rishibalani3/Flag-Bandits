@@ -33,7 +33,8 @@ namespace FlagBandits.Network
 
         public CosmeticLoadout Cosmetics => CosmeticLoadout.FromCode(CosmeticsCode);
 
-        public bool IsDead => networkHealth != null && (bool)networkHealth.IsDead;
+        /// <summary>Always false in an offline test scene, where the health is never spawned.</summary>
+        public bool IsDead => networkHealth != null && networkHealth.Object != null && networkHealth.Object.IsValid && networkHealth.IsDead;
         public bool IsCarryingFlag { get; private set; }
         public bool IsBot { get; private set; }
         public float RespawnRemainingSeconds => respawnPending ? Mathf.Max(0f, respawnTimer) : 0f;

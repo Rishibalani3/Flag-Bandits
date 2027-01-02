@@ -36,6 +36,8 @@ namespace FlagBandits.UI
         public static bool IsFirePressed => isFirePressed;
         public static bool IsGrenadeHeld => isGrenadeHeld;
         public static bool IsGrenadeAiming => isGrenadeAiming;
+        /// <summary>A flag carrier holds the DROP button (the Grenade button).</summary>
+        public static bool DropFlagHeld { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -148,6 +150,11 @@ namespace FlagBandits.UI
             grenadeJustReleased = false;
         }
 
+        public static void SetDropFlagHeld(bool held)
+        {
+            DropFlagHeld = held;
+        }
+
         public static bool ConsumeGrenadeReleased()
         {
             if (!grenadeJustReleased) return false;
@@ -168,6 +175,7 @@ namespace FlagBandits.UI
             isGrenadeHeld = false;
             isGrenadeAiming = false;
             grenadeJustReleased = false;
+            DropFlagHeld = false;
         }
 
         public static bool HasActiveTouchDevice()

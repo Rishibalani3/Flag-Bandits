@@ -4,6 +4,7 @@ using System.Linq;
 using UnityEngine;
 using Fusion;
 using FlagBandits.Network;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Gameplay
 {
@@ -53,7 +54,7 @@ namespace FlagBandits.Gameplay
         private TickTimer pickupCooldownTimer;
         private FlagState cachedState;
         private readonly Dictionary<NetworkId, bool> lastObservedDead = new Dictionary<NetworkId, bool>();
-        private readonly Dictionary<NetworkId, TickTimer> respawnPickupGrace = new Dictionary<NetworkId, TickTimer>();
+        private readonly Dictionary<NetworkId, TickTimer> pickupBlocks = new Dictionary<NetworkId, TickTimer>();
         private readonly Dictionary<Team, Vector3> teamPedestalPositions = new Dictionary<Team, Vector3>();
 
         private float PickupRadius => settings != null ? settings.flagPickupRadius : 1.8f;
@@ -62,6 +63,7 @@ namespace FlagBandits.Gameplay
         private float MaxHeightDiff => settings != null ? settings.maxInteractionHeightDiff : 2.5f;
         private float DroppedReturnDelay => settings != null ? settings.flagDroppedReturnDelay : 10f;
         private float DropCooldown => settings != null ? settings.flagPickupCooldownAfterDrop : 0.5f;
+        private float DropperCooldown => settings != null ? settings.flagDropperPickupCooldown : 1.5f;
         private float PostRespawnDelay => settings != null && settings.postRespawnPickupDelay > 0f ? settings.postRespawnPickupDelay : 0.5f;
         private bool TouchOwnToReturn => settings == null || settings.touchOwnDroppedFlagToReturn;
         private bool RequireOwnFlagAtBaseToScore => settings == null || settings.requireOwnFlagAtBaseToScore;
@@ -221,6 +223,23 @@ namespace FlagBandits.Gameplay
             Debug.Log($"[NetworkFlag] {Team} flag returned to base.");
         }
 
+        /// <summary>
+        /// The carrier wants to put the flag down. Only their own client may ask, and the Master Client decides.
+        /// </summary>
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        public void RPC_RequestDrop(RpcInfo info = default)
+        {
+            if (State != FlagState.Carried) return;
+            if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.State == MatchState.Ended) return;
+            if (!NetworkPlayer.TryGetPlayer(CarrierId, out NetworkPlayer carrier) || carrier.IsBot || carrier.IsDead) return;
+
+            PlayerRef asker = info.IsInvokeLocal ? Runner.LocalPlayer : info.Source;
+            if (carrier.Object.StateAuthority != asker) return;
+
+            pickupBlocks[CarrierId] = TickTimer.CreateFromSeconds(Runner, DropperCooldown);
+            DropAt(carrier.transform.position);
+        }
+
         private void TickAtBase()
         {
             transform.SetPositionAndRotation(basePosition, baseRotation);
@@ -317,7 +336,8 @@ namespace FlagBandits.Gameplay
         private bool TryResolveGroundDropPosition(Vector3 originPos, out Vector3 groundPos)
         {
             Vector3 probeStart = originPos + Vector3.up * 1.0f;
-            var hits = Physics.RaycastAll(probeStart, Vector3.down, 25f, ~0, QueryTriggerInteraction.Ignore);
+            // Not on a ladder's rungs, and not on a buggy that drives off.
+            var hits = Physics.RaycastAll(probeStart, Vector3.down, 25f, ~LayerMask.GetMask("Ladder"), QueryTriggerInteraction.Ignore);
             float closestDist = float.MaxValue;
             Vector3 bestPoint = originPos;
             bool foundHit = false;
@@ -326,6 +346,7 @@ namespace FlagBandits.Gameplay
             {
                 if (hits[i].collider == null) continue;
                 if (hits[i].collider.GetComponentInParent<NetworkPlayer>() != null) continue;
+                if (hits[i].collider.GetComponentInParent<NetworkBuggy>() != null) continue;
                 if (hits[i].distance < closestDist)
                 {
                     closestDist = hits[i].distance;
@@ -363,7 +384,7 @@ namespace FlagBandits.Gameplay
 
                 if (lastObservedDead.TryGetValue(playerId, out bool wasDead) && wasDead && !isDeadNow)
                 {
-                    respawnPickupGrace[playerId] = TickTimer.CreateFromSeconds(Runner, PostRespawnDelay);
+                    pickupBlocks[playerId] = TickTimer.CreateFromSeconds(Runner, PostRespawnDelay);
                 }
 
                 lastObservedDead[playerId] = isDeadNow;
@@ -372,7 +393,7 @@ namespace FlagBandits.Gameplay
 
         private bool IsPlayerBlockedFromFlagPickup(NetworkId playerId)
         {
-            return respawnPickupGrace.TryGetValue(playerId, out var timer) && !timer.ExpiredOrNotRunning(Runner);
+            return pickupBlocks.TryGetValue(playerId, out var timer) && !timer.ExpiredOrNotRunning(Runner);
         }
 
         private bool TryFindNearestPlayer(Vector3 anchorPos, float radius, bool wantTeammate, out NetworkPlayer nearest)
