@@ -103,7 +103,8 @@ namespace FlagBandits.Bots
             }
 
             // 4. A human teammate waits in a buggy: be their gunner.
-            if (passenger.TryGetSeatGoal(GetFlagPosition(enemyFlag), false, settings, out Vector3 gunnerSeat))
+            Vector3 destination = enemyFlag.State == FlagState.Carried ? ownFlag.BasePosition : GetFlagPosition(enemyFlag);
+            if (passenger.TryGetSeatGoal(destination, false, settings, out Vector3 gunnerSeat))
             {
                 SetUrgent(ref goal, gunnerSeat);
                 return true;
@@ -151,7 +152,14 @@ namespace FlagBandits.Bots
             float rallyDistance = Mathf.Max(settings.rallyDistance, Vector3.Distance(ownBase, enemyFlag) - settings.rallyFromHome);
             if (!isRallying)
             {
-                if (Vector3.Distance(self.transform.position, enemyFlag) > rallyDistance) return false;
+                float distance = Vector3.Distance(self.transform.position, enemyFlag);
+                if (distance > rallyDistance) return false;
+                // Already far ahead on a long map, for example after a buggy ride: don't stop in the open.
+                if (rallyDistance > settings.rallyDistance && distance < rallyDistance - settings.rallySlack)
+                {
+                    hasRallied = true;
+                    return false;
+                }
                 isRallying = true;
                 rallyPoint = self.transform.position;
                 rallyEndTime = Time.time + settings.rallyMaxSeconds;
