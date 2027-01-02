@@ -132,6 +132,33 @@ namespace FlagBandits.Editor
         private static readonly Vector3 SniperPad = new Vector3(-19f, 14.05f, 24.5f);
         private static readonly Vector3 LauncherPad = new Vector3(0f, -8.95f, -5.5f); // single, in the Cellar
 
+        // Sections 7.1 and 7.2: positions only. Radius of a ring and rise speed of an updraft are settings values.
+        private static readonly (string Name, Vector3 Bottom, float Radius, float Height)[] Updrafts =
+        {
+            ("UP_C_Donut", new Vector3(0f, -9f, 0f), 2.5f, 17f),      // y -9 to 8
+            ("UP_W_Geyser", new Vector3(-50f, -6f, 13.5f), 2.5f, 18f), // y -6 to 12
+            ("UP_E_Geyser", new Vector3(50f, -6f, 13.5f), 2.5f, 18f),
+        };
+
+        private static readonly Vector3 RingAxis = Vector3.right; // Rings face along X and work both ways.
+        private static readonly (string Name, Vector3 Center)[] Rings =
+        {
+            ("RING_1", new Vector3(-24f, 5.5f, -24f)),
+            ("RING_2", new Vector3(-12f, 5.5f, -24f)),
+            ("RING_3", new Vector3(0f, 5.5f, -24f)),
+            ("RING_4", new Vector3(12f, 5.5f, -24f)),
+            ("RING_5", new Vector3(24f, 5.5f, -24f)),
+        };
+
+        /// <summary>
+        /// TODO after the jetpack branch is merged: AirFeatureBuilder comes from there. Call it here:
+        /// foreach (var u in Updrafts) AirFeatureBuilder.CreateUpdraft(u.Name, u.Bottom, u.Radius, u.Height, parent);
+        /// foreach (var r in Rings) AirFeatureBuilder.CreateRing(r.Name, r.Center, RingAxis, parent);
+        /// </summary>
+        private static void CreateAirFeatures(Transform parent)
+        {
+        }
+
         // Later steps add their part of the map in their own file.
         static partial void AddCrackerBridge(Transform parent, Dictionary<MatId, Material> materials);
         static partial void AddWhales(Transform parent);
@@ -175,6 +202,7 @@ namespace FlagBandits.Editor
 
             AddCrackerBridge(groups[GroupId.CrackerBridge], materials);
             AddWhales(groups[GroupId.Whales]);
+            CreateAirFeatures(groups[GroupId.AirFeatures]);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);

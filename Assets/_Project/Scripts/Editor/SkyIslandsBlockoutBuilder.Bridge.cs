@@ -40,7 +40,10 @@ namespace FlagBandits.Editor
         // Not static: a stone shakes, falls and comes back.
         private static CrumbleStone CreateStone(string name, Vector3 position, Transform parent, Material material)
         {
-            var stone = new GameObject(name);
+            // The same layer as the whales: a dropped flag ignores it and hangs on a balloon instead (section 7.5).
+            int layer = EnsureLayer(PlatformLayer);
+
+            var stone = new GameObject(name) { layer = layer };
             stone.transform.SetParent(parent, false);
             stone.transform.position = position;
             var solid = stone.AddComponent<BoxCollider>();
@@ -49,6 +52,7 @@ namespace FlagBandits.Editor
             ProBuilderMesh mesh = ShapeGenerator.GenerateCube(PivotLocation.Center, StoneSize);
             GameObject visual = mesh.gameObject;
             visual.name = "Visual";
+            visual.layer = layer;
             visual.transform.SetParent(stone.transform, false);
             ApplyMaterial(mesh, material);
             RemoveColliders(visual);
