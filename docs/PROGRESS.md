@@ -1,6 +1,6 @@
 # PROGRESS — Flag Bandits
 
-## Active session: YES — parallel run since 2027-01-02, rules and tracks in `docs/PARALLEL_RUN.md`. Lead: Claude Code, Opus 5.6
+## Active session: YES — parallel run of 2027-01-02, all tracks finished except the web build. Lead: Claude Code, Opus 5.6. Rishi is testing `docs/TEST_LIST.md`
 
 ## Current Status
 
@@ -16,7 +16,7 @@
 
 - Rishi tests `docs/TEST_LIST.md` on PC and phone. Then fix what he finds, and only then merge `phase10/test-all` into `main` and push.
 - After that: Sky Islands bots (step 8) and weapons (12 to 14), Desert Rally magnet (step 8, optional), art and sound (`ART_AND_SOUND_PLAN.md`), cloud saving (shop step 7, needs a Unity Cloud project). Tool: Claude Code → Opus, High.
-- Every phone needs the same APK. Newest: `C:\UnityBuilds\APKs\FlagBandits_2027-01-02_1505_9b3ff9d.apk`.
+- Every phone needs the same APK. Newest, with everything of the parallel run: `C:\UnityBuilds\APKs\FlagBandits_2027-01-02_1923_2cd106b.apk`.
 - Task: Phase 10 — add what Rishi finds in phone tests to "Phone test findings" below. **Log only, don't fix, until Rishi says so** (2026-12-31). All phones need the same APK. Optional leftovers of `UI_DESIGN.md` §7: Fixed move stick, base follows thumb, axis snap, aim assist setting, lock icons.
 - Tool: Claude Code → Opus, High for lag or netcode issues; Antigravity → Flash, Medium for UI touch-ups.
 

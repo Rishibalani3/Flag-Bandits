@@ -4,6 +4,12 @@ Everything is in the local branch `phase10/test-all`. `main` and GitHub are unch
 Write down what feels wrong in a few words, for example "3: sprint button too small".
 
 **Before you start:** every phone needs the **same new APK**. Old APKs can't play with it.
+The APK: `C:\UnityBuilds\APKs\FlagBandits_2027-01-02_1923_2cd106b.apk`. Connect the phone by USB and run this, then tap the file in the phone's
+Downloads folder:
+
+```powershell
+adb push C:\UnityBuilds\APKs\FlagBandits_2027-01-02_1923_2cd106b.apk /sdcard/Download/
+```
 
 ## A. PC, in Unity (about 20 minutes)
 
