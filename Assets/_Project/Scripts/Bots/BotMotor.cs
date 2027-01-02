@@ -20,6 +20,7 @@ namespace FlagBandits.Bots
         private const int LadderClimbLeg = 1;
 
         private NavMeshAgent agent;
+        private BotCombat combat;
         private BotSettings settings;
         private float bodyHeight = 1f; // transform origin height above the feet
         private int ladderArea = -1;
@@ -43,6 +44,9 @@ namespace FlagBandits.Bots
         private Vector3 ladderFeet;
         private Vector3 ladderFacing;
 
+        // Slower with a rifle or shotgun in hand, like players. Climbing is not.
+        private float RunSpeed => settings.moveSpeed * combat.MoveSpeedFactor;
+
         public bool IsActive { get; private set; }
         public bool IsTraversingLink => traversingLink;
         public bool IsMoving => traversingLink || (IsActive && agent.velocity.sqrMagnitude > 0.25f);
@@ -51,6 +55,7 @@ namespace FlagBandits.Bots
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            combat = GetComponent<BotCombat>();
             agent.enabled = false;
 
             var body = GetComponent<CharacterController>();
@@ -122,7 +127,7 @@ namespace FlagBandits.Bots
             if (!IsActive) return;
 
             float multiplier = isCarryingFlag ? settings.carrierSpeedMultiplier : 1f;
-            agent.speed = settings.moveSpeed * multiplier * GetComponent<BotCombat>().MoveSpeedFactor;
+            agent.speed = RunSpeed * multiplier;
 
             if (!traversingLink && agent.isOnOffMeshLink)
             {
@@ -247,7 +252,7 @@ namespace FlagBandits.Bots
                 return false;
             }
 
-            float speed = ladderLeg == LadderClimbLeg ? settings.climbSpeed : settings.moveSpeed;
+            float speed = ladderLeg == LadderClimbLeg ? settings.climbSpeed : RunSpeed;
             ladderFeet = Vector3.MoveTowards(ladderFeet, ladderRoute[ladderLeg], speed * speedMultiplier * deltaTime);
             PlaceFeetAt(ladderFeet);
 
@@ -258,7 +263,7 @@ namespace FlagBandits.Bots
         private bool TickDrop(Vector3 flat, float rise, float deltaTime, float speedMultiplier)
         {
             float fallTime = Mathf.Sqrt(2f * Mathf.Abs(rise) / Mathf.Max(0.1f, settings.dropGravity));
-            float runTime = flat.magnitude / Mathf.Max(0.1f, settings.moveSpeed * speedMultiplier);
+            float runTime = flat.magnitude / Mathf.Max(0.1f, RunSpeed * speedMultiplier);
             float duration = Mathf.Max(0.1f, fallTime, runTime);
 
             linkProgress += deltaTime;
