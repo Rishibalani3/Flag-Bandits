@@ -162,7 +162,7 @@ namespace FlagBandits.UI
         public string cannonUseLabel = "USE CANNON";
         public string cannonInUse = "CANNON IN USE";
         public string cannonCarrier = "DROP FLAG TO USE CANNON";
-        public string cannonOperating = "[LMB] FIRE  |  [Mouse] AIM  |  [E] EXIT";
+        public string cannonOperating = "[LMB] FIRE  |  [E] EXIT";
         public string cannonExitLabel = "EXIT";
     }
 }

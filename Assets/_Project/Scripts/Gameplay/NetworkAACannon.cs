@@ -45,11 +45,11 @@ namespace FlagBandits.Gameplay
         private int lastMatchRound;
 
         public AACannonSettings Settings => settings;
-        public bool IsValid => Object != null && Object.IsValid && Runner != null && Runner.IsRunning;
+        public bool IsLive => Object != null && Object.IsValid && Runner != null && Runner.IsRunning;
         public Vector3 PivotPosition => AnchorPosition + Vector3.up * settings.pivotHeight;
-        public bool IsOperatedByMe => IsValid && Operator == Runner.LocalPlayer;
+        public bool IsOperatedByMe => IsLive && Operator == Runner.LocalPlayer;
         public bool IsReady => ReloadTimer.ExpiredOrNotRunning(Runner) && !IsShellFlying;
-        public float ReloadRemainingSeconds => IsValid ? ReloadTimer.RemainingTime(Runner) ?? 0f : 0f;
+        public float ReloadRemainingSeconds => IsLive ? ReloadTimer.RemainingTime(Runner) ?? 0f : 0f;
         public float ReloadProgress01 => settings.reloadSeconds > 0f ? Mathf.Clamp01(1f - ReloadRemainingSeconds / settings.reloadSeconds) : 1f;
         /// <summary>Where the flying shell is drawn.</summary>
         public Vector3 ShellPosition

@@ -30,7 +30,7 @@ namespace FlagBandits.Gameplay
 
         private void LateUpdate()
         {
-            if (!cannon.IsValid) return;
+            if (!cannon.IsLive) return;
             if (barrels == null) Build();
 
             Quaternion aim = cannonOperator.IsOperating ? cannonOperator.AimRotation : Quaternion.Euler(-cannon.AimPitch, cannon.AimYaw, 0f);

@@ -52,7 +52,7 @@ namespace FlagBandits.Gameplay
 
         private void Update()
         {
-            if (!cannon.IsValid) return;
+            if (!cannon.IsLive) return;
 
             if (cannon.IsOperatedByMe && !isOperating) Enter();
             else if (!cannon.IsOperatedByMe && isOperating) Leave();
