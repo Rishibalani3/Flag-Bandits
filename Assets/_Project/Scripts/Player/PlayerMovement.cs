@@ -29,6 +29,11 @@ namespace FlagBandits.Player
         private float coyoteTimer;
         private Vector2 lastInput;
 
+        private PlayerJetpack jetpack; // null on maps without one
+        private bool isJumpHeld;
+        private bool isWaitingForJumpTop;
+        private bool isThrustCutByCeiling;
+
         private LadderZone activeLadder;
         private float ladderDetachCooldown;
         private int ladderMask;
@@ -87,6 +92,8 @@ namespace FlagBandits.Player
         {
             DetachFromLadder(0f);
             isOperatingMortar = false;
+            isJumpHeld = false;
+            if (jetpack != null) jetpack.StopThrust();
             FlagBandits.UI.HudEvents.ClearPrompt(GetInstanceID());
             moveAction?.Disable();
             jumpAction?.Disable();
@@ -100,6 +107,21 @@ namespace FlagBandits.Player
                 spawnPosition = transform.position;
                 spawnRotation = transform.rotation;
             }
+
+            AddJetpackIfMapHasOne();
+        }
+
+        private void AddJetpackIfMapHasOne()
+        {
+            var source = FindAnyObjectByType<MapRulesSource>();
+            if (source == null || source.Rules == null || !source.Rules.jetpackEnabled) return;
+
+            JetpackSettings jetpackSettings = settings != null ? settings.jetpack : null;
+            if (jetpackSettings == null) jetpackSettings = ScriptableObject.CreateInstance<JetpackSettings>();
+
+            jetpack = gameObject.AddComponent<PlayerJetpack>();
+            jetpack.Setup(jetpackSettings);
+            jetpack.SetCarryingFlag(isCarryingFlag);
         }
 
         private void SetupInputActions()
@@ -132,6 +154,10 @@ namespace FlagBandits.Player
             {
                 jumpRequested = true;
             }
+
+            isJumpHeld = !FlagBandits.UI.MobileInputState.IsEditingLayout
+                && ((jumpAction != null && jumpAction.IsPressed())
+                    || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed));
 
             // In offline mode (no Fusion runner), drive movement from Unity's Update
             if (!IsNetworked)
@@ -187,6 +213,7 @@ namespace FlagBandits.Player
 
             if (activeLadder != null)
             {
+                if (jetpack != null) jetpack.StopThrust();
                 FlagBandits.UI.HudEvents.ReportPrompt(GetInstanceID(), "Climbing ladder", 5);
                 HandleLadderClimb(deltaTime);
                 return;
@@ -233,6 +260,9 @@ namespace FlagBandits.Player
             transform.position = spawnPosition;
             transform.rotation = spawnRotation;
             verticalVelocity = Vector3.zero;
+            isWaitingForJumpTop = false;
+            isThrustCutByCeiling = false;
+            if (jetpack != null) jetpack.Refill();
 
             if (controller != null && !keepControllerDisabled)
             {
@@ -402,6 +432,7 @@ namespace FlagBandits.Player
                 coyoteTimer = 0f;
                 DetachFromLadder(0.35f);
                 verticalVelocity.y = Mathf.Sqrt(2f * settings.jumpHeight * -settings.gravity);
+                isWaitingForJumpTop = true;
                 return;
             }
 
@@ -504,6 +535,13 @@ namespace FlagBandits.Player
 
         private void HandleJumpAndGravity(float deltaTime)
         {
+            if (jumpRequested || isGrounded)
+            {
+                // A new press starts the jetpack at once. If that press is a jump, it waits again below.
+                isWaitingForJumpTop = false;
+                isThrustCutByCeiling = false;
+            }
+
             if (jumpRequested)
             {
                 jumpBufferTimer = settings != null ? settings.jumpBufferTime : 0.12f;
@@ -525,10 +563,27 @@ namespace FlagBandits.Player
                 jumpBufferTimer = 0f;
                 coyoteTimer = 0f;
                 isGrounded = false;
+                isWaitingForJumpTop = true;
             }
 
             verticalVelocity.y += settings.gravity * deltaTime;
-            controller.Move(verticalVelocity * deltaTime);
+            if (jetpack != null) ApplyJetpack(deltaTime);
+
+            CollisionFlags hit = controller.Move(verticalVelocity * deltaTime);
+            if (jetpack != null && (hit & CollisionFlags.Above) != 0 && verticalVelocity.y > 0f)
+            {
+                // Without the cut, holding Jump would press the player against the ceiling until the tank is empty.
+                verticalVelocity.y = 0f;
+                isThrustCutByCeiling = true;
+            }
+        }
+
+        private void ApplyJetpack(float deltaTime)
+        {
+            if (verticalVelocity.y <= 0f || !jetpack.WaitsForJumpTop) isWaitingForJumpTop = false;
+
+            bool wantsThrust = isJumpHeld && !isWaitingForJumpTop && !isThrustCutByCeiling && !AreHandsBusy;
+            verticalVelocity.y = jetpack.Tick(verticalVelocity.y, wantsThrust, isGrounded, deltaTime);
         }
 
         public void FaceAimDirection(bool instant = false)
@@ -559,6 +614,7 @@ namespace FlagBandits.Player
         public void SetCarryingFlag(bool carrying)
         {
             isCarryingFlag = carrying;
+            if (jetpack != null) jetpack.SetCarryingFlag(carrying);
         }
 
         public void SetCameraTransform(Transform cam)

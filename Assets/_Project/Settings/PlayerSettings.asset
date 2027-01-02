@@ -39,4 +39,5 @@ MonoBehaviour:
   cameraHideBodyDistance: 0.95
   cameraHideBodyHysteresis: 0.15
   mobileControls: {fileID: 11400000, guid: da830508f9ac7724ea041807ed1b72c2, type: 2}
+  jetpack: {fileID: 11400000, guid: d5fa7d81dd7815c4a8125e054d326f9d, type: 2}
   fallResetY: -10
