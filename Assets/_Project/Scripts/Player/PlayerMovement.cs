@@ -556,6 +556,17 @@ namespace FlagBandits.Player
             }
         }
 
+        /// <summary>Throws the player straight up, for example when the worm breaches. They keep their air control.</summary>
+        public void Launch(float upSpeed)
+        {
+            DetachFromLadder(0.35f);
+            jumpRequested = false;
+            jumpBufferTimer = 0f;
+            coyoteTimer = 0f;
+            verticalVelocity = Vector3.up * upSpeed;
+            controller.Move(Vector3.up * 0.05f); // off the ground, or the next step still counts as standing
+        }
+
         public void SetCarryingFlag(bool carrying)
         {
             isCarryingFlag = carrying;
