@@ -14,7 +14,7 @@ namespace FlagBandits.Player
     [RequireComponent(typeof(NetworkPlayer))]
     public class FlagDropInput : MonoBehaviour
     {
-        private const int PromptPriority = 2; // below ladders, pickups and buggies
+        private const int PromptPriority = 6; // for its few seconds above "Get out" and ladders, below pickups and doors
         private const float FirstPromptSeconds = 3f;
         private const float DamagePromptSeconds = 2f;
 
