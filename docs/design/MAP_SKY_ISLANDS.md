@@ -452,7 +452,7 @@ Core tension: **every route home trades floor for time.** The five running route
 | Asset | Fields (starting values) |
 |---|---|
 | `MapRules_SkyIslands` (read by a `MapRulesSource` in the scene. **No source in the scene = today's rules**) | jetpackEnabled true, killY −24, fallKills true, flagBalloonMinY −6, flagBalloonMaxY 16, knockoutCreditSeconds 5 |
-| `JetpackSettings` | fuelSeconds 1.6, carrierFuelMultiplier 0.5, thrust 34, maxRiseSpeed 7.5, refuelDelay 0.2, refuelPerSecond 1.6, respawnLockSeconds 0.5, waitForJumpTop true, touchFlyMode (section 17), lowFuelFraction 0.25 |
+| `JetpackSettings` | fuelSeconds 1.6, carrierFuelMultiplier 0.5, thrust 34, maxRiseSpeed 7.5, maxFlySpeed 6, refuelDelay 0.1, refuelPerSecond 4, respawnLockSeconds 0.5, waitForJumpTop true, touchFlyMode (section 17), lowFuelFraction 0.25 |
 | `RingSettings` | radius 2.2, boostSpeed 16, carrierBoostMultiplier 0.75, boostSeconds 0.9, reuseSeconds 3 |
 | `UpdraftSettings` | riseSpeed 14, refuels true |
 | `WhaleSettings` | radiusX 34, radiusZ 22, lapSeconds 36, topY −12, backSize (7, 16), callLeadSeconds 3 |
@@ -718,6 +718,29 @@ Only the options Rishi picks go in.
 - A jump **without** the jetpack keeps the sprint speed. Boost rings are faster than the limit on purpose.
 - Where this file says a carrier has to wait 0.7 s before the next hop, it is now 0.3 s.
 - **Measure again in the test scene:** lanes 1 to 9, and "takes off again at once and falls". **Calculate again before step 10:** the Ring Run times for sprinting (7.2).
+
+**Measured in the test scene (2027-01-02, real player and colliders, same results at 30, 60 and 32 steps/s):**
+
+| What | Carrier | Walking | Sprinting |
+|---|---|---|---|
+| Reach, landing at the same height | 10.9–11.0 m | 21.1–21.2 m | **22.4–22.5 m** (was about 32) |
+| Speed while the jetpack has burned | 4.5 m/s | 6 m/s | **6 m/s** |
+| Sprint jump without the jetpack | – | – | 9 m/s, unchanged |
+| Tank full after landing | 0.3 s | 0.5 s | 0.5 s |
+| Highest climb | 7.2–7.3 m | 13.2–13.3 m | same |
+
+| Lane | Carrier | Normal (walking and sprinting) |
+|---|---|---|
+| 1 to 6 (5 and 6 also back) | lands 10/10 | lands 10/10 |
+| 7 (12 m) | falls 10/10. Crosses only when Jump is pressed up to about 0.08 s **after** leaving the edge | lands 10/10 |
+| 8 (6 m climb) | lands | lands |
+| 9 (12 m climb) | falls short | lands |
+
+- **"Takes off again at once and falls":** true on lanes 1 to 6 with up to 0.15 s on the ground (0 of 10). With 0.2 s some hops work, from 0.25 s all of them do.
+- **Trust Fall (lane 10):** a sprinter lands 0.1 to 0.3 m before the far edge instead of overshooting, and stays on when they let go of the stick.
+- **Ceiling (lane 11):** a hit stops the thrust until Jump is pressed again or the player lands. Without that, holding Jump would press them against the ceiling until the tank is empty.
+- **Step 2a is built:** `touchFlyMode` Stick, HoldJump and Both follow 17.3 and pass lanes 1 to 6 (10 of 10 each, with and without the flag). Opening pause also lets go of all touches, but only on maps with a jetpack. Not tried on a phone yet.
+- **`GameHUD.prefab` doesn't show its touch controls without Photon,** so the test scene takes only `MobileControls` out of it. Rebuild the test scene after changing the touch controls.
 
 **Falling kills (confirmed to Rishi):** the map is separate islands at different heights, with nothing between them. Build step 4 adds it. The test scene only puts you back at the start.
 
