@@ -214,6 +214,6 @@ terms the player accepts, in-app report and block, and moderation.
 
 | Choice | Work |
 |---|---|
-| **A (suggested for the beta):** no typing. The game offers generated names with a "new name" button | Small |
-| B: keep typing, add word filter, terms screen, report and block | Large |
+| A: no typing. The game offers generated names with a "new name" button | Small |
+| **B, chosen by Rishi on 2027-01-02:** keep typing, add word filter, terms screen, report and block | Large |
 | C: leave it as it is | None, but Google may reject the app and rude names are possible |

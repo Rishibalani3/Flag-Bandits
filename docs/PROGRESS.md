@@ -51,6 +51,11 @@
 ### Tools
 - [ ] **Android build pipeline:** `.\tools\build-android.ps1` works (steps 1 to 3 of `docs/design/ANDROID_BUILD_PIPELINE.md`). Left: test the phone copy, step 4 (build by itself after a merge), step 5 (signing key before the Play Store).
 
+### Before Google Play
+- [ ] **Names typed by players:** word filter, report and block, terms the player accepts.
+- [ ] App icon, privacy policy button, real version number in the menu.
+- [ ] Unity statistics off and game traffic encrypted: open, Rishi asked what they mean.
+
 ### Rooms
 - [x] **Team size per map (decided 2027-01-02):** Ruined Town at most 5v5, also in Private Rooms, other maps up to 8v8. Today `RoomSettings.maxTeamSize` is one value (8) for every map, so it has to become one per map. 16 players still need a frame-rate check on cheap phones.
 
@@ -143,6 +148,9 @@ All numbers are starting values for settings assets.
 - 2026-12-30: Launch money model accepted by Rishi: cosmetics at direct prices + opt-in rewarded ads, no paid currency; season pass only after soft launch. Decisions 3–13 in `docs/design/MONETIZATION_RESEARCH.md` are open.
 - 2026-12-30: Player score = 100 kill, +50 if the victim carried a flag, 50 taking the enemy flag from its base, 300 capture (`CTFSettings`).
 - 2027-01-02: Rishi started a parallel run: several sessions at once, each in its own worktree and branch, commits but no push and no merge. Rules in `docs/PARALLEL_RUN.md`.
+- 2027-01-02: Players type their own names (Rishi), no generated-only names. So the game needs a word filter, report and block before it goes to Google Play (`docs/launch/PLAY_FORMS_ANSWERS.md` section 7, choice B).
+- 2027-01-02: Play Store: a new, separate account that belongs to Rishi and Akshay together, created later (Rishi).
+- 2027-01-02: The GitHub repository is public now, Rishi makes it private later. Free build minutes are limited then.
 - 2027-01-02: The lead session combines all finished branches in the local branch `phase10/test-all`, so Rishi tests everything in one version. No push and no merge into `main` before that (Rishi).
 - 2027-01-02: Flag carriers may hold every weapon, slower with a rifle or shotgun, and can drop the flag (Rishi). Replaces "basic gun only".
 - 2027-01-02: Sprint on touch: the stick edge stays the default, a sprint button can be switched on in Settings (Rishi).

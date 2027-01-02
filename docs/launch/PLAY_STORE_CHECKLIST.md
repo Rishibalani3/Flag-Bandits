@@ -26,7 +26,7 @@ These are hard or impossible to change later.
 | # | Decision | My suggestion |
 |---|---|---|
 | 1 | Who owns the Play account: you, or a business with Akshay? Write it down, with how money is shared | Decide before step A1 |
-| 2 | Personal or organisation account (section 2) | Personal, if you have no registered business |
+| 2 | Personal or organisation account (section 2). Rishi wants one account for Rishi and Akshay together, later | Personal, if you have no registered business |
 | 3 | Game name and package name. Today: "Flag Bandits", `com.flagbandits.game`. The package name can never change after the first upload **[CHECK]** | Search Play Store and the trademark register for the name yourself first |
 | 4 | Developer name and contact email shown in the store | A new email used only for the game |
 | 5 | Are you OK with your legal name and country being public? | See section 2 |
@@ -97,7 +97,7 @@ A = Akshay · T = testers.
 |---|---|---|---|
 | B1 | Own app icon | No Android icon is set, so the game shows Unity's default icon | R/A art, B |
 | B2 | "Privacy policy" button in the game | Google wants the [policy link inside the app](https://support.google.com/googleplay/android-developer/answer/10144311) too. There is none today | B |
-| B3 | Player names: generated only, **or** filter + report + block | Other players see typed names. That may count as [user content](https://support.google.com/googleplay/android-developer/answer/9876937) **[CHECK]**. See [forms, section 7](PLAY_FORMS_ANSWERS.md) | R decides, B |
+| B3 | Player names: generated only, **or** filter + report + block | Other players see typed names. That may count as [user content](https://support.google.com/googleplay/android-developer/answer/9876937) **[CHECK]**. See [forms, section 7](PLAY_FORMS_ANSWERS.md) | **Decided 2027-01-02: typed names**, so filter, report and block are needed. B |
 | B4 | Show the real version in the menu | It always says `v0.1`, so testers cannot report their build | B |
 | B5 | Switch off Unity's statistics setting and check what the phone contacts | [Forms, section 5](PLAY_FORMS_ANSWERS.md) | B, R |
 | B6 | Decide about encrypting game traffic | [Forms, section 6](PLAY_FORMS_ANSWERS.md) | R decides, B |
