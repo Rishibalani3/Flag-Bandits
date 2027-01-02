@@ -99,6 +99,7 @@ namespace FlagBandits.Editor
 
             MapRules rules = LoadOrCreate<MapRules>(MapRulesPath);
             rules.jetpackEnabled = true;
+            rules.fallKills = false; // a miss puts you back at the start of the lane
             EditorUtility.SetDirty(rules);
             playerSettings.jetpack = LoadOrCreate<JetpackSettings>(JetpackSettingsPath);
             EditorUtility.SetDirty(playerSettings);

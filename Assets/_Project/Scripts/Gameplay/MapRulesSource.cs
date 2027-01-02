@@ -7,6 +7,19 @@ namespace FlagBandits.Gameplay
     {
         [SerializeField] private MapRules rules;
 
-        public MapRules Rules => rules;
+        private static MapRulesSource active;
+
+        /// <summary>The rules of the map being played, or null on maps with the normal rules.</summary>
+        public static MapRules Current => active != null ? active.rules : null;
+
+        private void OnEnable()
+        {
+            active = this;
+        }
+
+        private void OnDisable()
+        {
+            if (active == this) active = null;
+        }
     }
 }

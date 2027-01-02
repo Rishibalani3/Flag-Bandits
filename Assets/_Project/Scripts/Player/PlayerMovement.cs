@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using FlagBandits.Gameplay;
+using FlagBandits.Network;
 
 namespace FlagBandits.Player
 {
@@ -115,8 +116,8 @@ namespace FlagBandits.Player
 
         private void AddJetpackIfMapHasOne()
         {
-            var source = FindAnyObjectByType<MapRulesSource>();
-            if (source == null || source.Rules == null || !source.Rules.jetpackEnabled) return;
+            MapRules rules = MapRulesSource.Current;
+            if (rules == null || !rules.jetpackEnabled) return;
 
             JetpackSettings jetpackSettings = settings != null ? settings.jetpack : null;
             if (jetpackSettings == null) jetpackSettings = ScriptableObject.CreateInstance<JetpackSettings>();
@@ -242,6 +243,13 @@ namespace FlagBandits.Player
 
         private void CheckFallReset()
         {
+            MapRules rules = MapRulesSource.Current;
+            if (rules != null && rules.fallKills && IsNetworked && TryGetComponent(out NetworkHealth health))
+            {
+                if (transform.position.y < rules.killY) health.ApplyFallDeath(rules);
+                return;
+            }
+
             float resetThreshold = settings != null ? settings.fallResetY : -10f;
             if (transform.position.y < resetThreshold)
             {

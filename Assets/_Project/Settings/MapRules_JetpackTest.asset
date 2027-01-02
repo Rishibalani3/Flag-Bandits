@@ -13,3 +13,4 @@ MonoBehaviour:
   m_Name: MapRules_JetpackTest
   m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Gameplay.MapRules
   jetpackEnabled: 1
+  fallKills: 0
