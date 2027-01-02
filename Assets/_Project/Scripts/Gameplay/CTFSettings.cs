@@ -84,5 +84,8 @@ namespace FlagBandits.Gameplay
 
         [Tooltip("Seconds to show the match result banner before starting a new round")]
         public float matchRestartDelay = 10f;
+
+        [Tooltip("Arriving this many seconds after the start still counts as being there from the start (loading)")]
+        public float lateJoinGraceSeconds = 15f;
     }
 }

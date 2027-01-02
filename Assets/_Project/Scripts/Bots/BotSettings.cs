@@ -25,6 +25,9 @@ namespace FlagBandits.Bots
         [Tooltip("Seconds a client waits after becoming host before adding or removing bots")]
         public float hostTakeoverDelay = 1f;
 
+        [Tooltip("A bot that is one too many may finish its fight for this long before it has to leave. A bot with the flag always stays")]
+        public float leaveMaxWaitSeconds = 8f;
+
         [Header("Movement")]
         [Tooltip("Run speed in m/s (human walk = 6, sprint = 9)")]
         public float moveSpeed = 6.5f;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -5,12 +6,14 @@ using UnityEngine.AI;
 using Fusion;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Bots
 {
     /// <summary>
-    /// Keeps both teams even by adding and removing bots. Present on every client but acts only on
-    /// the Master Client, so balancing continues if the host leaves.
+    /// Keeps both teams even by adding and removing bots. A bot leaves only once the person it makes room for
+    /// stands in the map. Present on every client but acts only on the Master Client, so balancing continues
+    /// if the host leaves.
     /// </summary>
     public class BotManager : MonoBehaviour
     {
@@ -24,6 +27,7 @@ namespace FlagBandits.Bots
         private float humanWaitTime;
         private bool isSpawning;
         private bool wasMaster;
+        private readonly Dictionary<Team, float> tooManySince = new Dictionary<Team, float>();
 
         private bool BotsEnabled => RoomLaunchContext.HasActiveSession
             ? RoomLaunchContext.ActiveConfig.BotsEnabled
@@ -112,22 +116,72 @@ namespace FlagBandits.Bots
 
         private bool BalanceTeam(Team team, int wanted, int current)
         {
+            if (current > wanted) return TryRemoveBot(team);
+            tooManySince.Remove(team);
             if (current == wanted) return false;
-            if (current > wanted) RemoveBot(team);
-            else _ = SpawnBot(team);
+            _ = SpawnBot(team);
             return true;
         }
 
-        private void RemoveBot(Team team)
+        // A bot that vanishes in front of somebody's gun feels like a stolen kill, so a fighting one gets some time.
+        private bool TryRemoveBot(Team team)
         {
-            NetworkPlayer pick = null;
-            foreach (var p in NetworkPlayer.ActivePlayers)
+            if (!tooManySince.TryGetValue(team, out float since)) tooManySince[team] = since = Time.unscaledTime;
+            bool mayInterruptFight = Time.unscaledTime - since >= settings.leaveMaxWaitSeconds;
+            if (!TryPickLeaver(team, mayInterruptFight, out NetworkPlayer leaver)) return false;
+            runner.Despawn(leaver.Object);
+            return true;
+        }
+
+        private enum LeaveOrder
+        {
+            Dead = 0,
+            Calm = 1,
+            Busy = 2
+        }
+
+        // Dead bots first, then calm ones, then fighting ones. In each group the one farthest from an enemy.
+        // A bot with the flag never leaves: the flag would drop because somebody joined.
+        private static bool TryPickLeaver(Team team, bool mayInterruptFight, out NetworkPlayer leaver)
+        {
+            leaver = null;
+            var bestOrder = LeaveOrder.Busy;
+            float bestDistance = 0f;
+            foreach (var bot in NetworkPlayer.ActivePlayers)
             {
-                if (p == null || !p.IsBot || p.PlayerTeam != team) continue;
-                // Prefer a bot that is not holding the flag.
-                if (pick == null || NetworkFlag.IsPlayerCarryingAnyFlag(pick)) pick = p;
+                if (bot == null || !bot.IsBot || bot.PlayerTeam != team || bot.Object == null || !bot.Object.IsValid) continue;
+                if (NetworkFlag.IsPlayerCarryingAnyFlag(bot)) continue;
+
+                LeaveOrder order = GetLeaveOrder(bot);
+                if (order == LeaveOrder.Busy && !mayInterruptFight) continue;
+
+                float distance = GetNearestEnemyDistance(bot);
+                bool isBetter = leaver == null || order < bestOrder || (order == bestOrder && distance > bestDistance);
+                if (!isBetter) continue;
+                leaver = bot;
+                bestOrder = order;
+                bestDistance = distance;
             }
-            if (pick != null) runner.Despawn(pick.Object);
+            return leaver != null;
+        }
+
+        private static LeaveOrder GetLeaveOrder(NetworkPlayer bot)
+        {
+            if (bot.IsDead) return LeaveOrder.Dead;
+            bool isBusy = bot.GetComponent<BotCombat>().IsBusy || NetworkBuggy.TryGetRide(bot, out _, out _);
+            return isBusy ? LeaveOrder.Busy : LeaveOrder.Calm;
+        }
+
+        private static float GetNearestEnemyDistance(NetworkPlayer bot)
+        {
+            float nearest = float.MaxValue;
+            foreach (var other in NetworkPlayer.ActivePlayers)
+            {
+                if (other == null || other.Object == null || !other.Object.IsValid) continue;
+                if (other.PlayerTeam == bot.PlayerTeam || other.IsDead) continue;
+                nearest = Mathf.Min(nearest, Vector3.Distance(bot.transform.position, other.transform.position));
+            }
+            return nearest;
         }
 
         private async Task SpawnBot(Team team)

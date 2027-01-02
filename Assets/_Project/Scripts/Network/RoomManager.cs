@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Fusion;
 using Fusion.Photon.Realtime;
+using FlagBandits.Gameplay;
 
 namespace FlagBandits.Network
 {
@@ -41,16 +42,25 @@ namespace FlagBandits.Network
         public RoomFailure LastFailure { get; private set; } = RoomFailure.None;
         public bool CanRetry => lastAction != null;
 
+        /// <summary>The match was already running when this player got into the room.</summary>
+        public bool JoinedRunningMatch { get; private set; }
+
         public event Action OnStateChanged;
 
         /// <summary>An established lobby or match dropped unexpectedly. The manager is already Idle.</summary>
         public event Action<RoomFailure> OnConnectionLost;
-        /// <summary>Display name of a remote player who entered or left, in the lobby or in a match.</summary>
-        public event Action<string> OnPlayerJoinedRoom;
+        /// <summary>
+        /// Display name and team of a remote player who entered. During a match it is sent when they stand in the map,
+        /// not already while they load.
+        /// </summary>
+        public event Action<string, Team> OnPlayerJoinedRoom;
+        /// <summary>Display name of a remote player who left, in the lobby or in a match.</summary>
         public event Action<string> OnPlayerLeftRoom;
 
         private const string QuickPlayRoomPrefix = "QUICK-";
         private const float RosterPollInterval = 0.5f;
+        private const int FirstPlayerId = 1;
+        private const float RoomStateArrivalSeconds = 5f;
 
         private NetworkRunner runner;
         // Holds the runner. Fusion destroys the runner's whole GameObject when a session ends or drops,
@@ -60,6 +70,8 @@ namespace FlagBandits.Network
         private int connectAttempt; // bumped by every connect or leave, so a cancelled attempt cannot report back
         private float nextRosterPollTime;
         private bool rosterPrimed;
+        private float roomStateMissingSince = -1f;
+        private bool sawWaitingRoom;
         private readonly Dictionary<PlayerRef, string> roster = new Dictionary<PlayerRef, string>();
         private readonly List<PlayerRef> rosterLeavers = new List<PlayerRef>();
 
@@ -93,9 +105,11 @@ namespace FlagBandits.Network
                 return;
             }
 
+            WatchForRunningMatch();
             if (Time.unscaledTime < nextRosterPollTime) return;
             nextRosterPollTime = Time.unscaledTime + RosterPollInterval;
             PollRoster();
+            ReplaceLostRoomState();
         }
 
         // Runs after the session is gone without the player asking for it.
@@ -115,6 +129,16 @@ namespace FlagBandits.Network
 
             bool offline = Application.internetReachability == NetworkReachability.NotReachable;
             OnConnectionLost?.Invoke(offline ? RoomFailure.NoInternet : RoomFailure.ConnectionLost);
+        }
+
+        // Whoever never saw the room waiting came too late for the start. The map can begin to load before the
+        // room state arrives, so a loading scene counts as well.
+        private void WatchForRunningMatch()
+        {
+            if (State != RoomConnectionState.InLobby || sawWaitingRoom || JoinedRunningMatch) return;
+            NetworkRoomState room = NetworkRoomState.Active;
+            if (room != null && !room.MatchStarted) sawWaitingRoom = true;
+            else if (room != null || runner.IsSceneManagerBusy) JoinedRunningMatch = true;
         }
 
         // Compares the active players with the last poll. Names replicate a moment after a player
@@ -141,10 +165,10 @@ namespace FlagBandits.Network
 
             foreach (var p in runner.ActivePlayers)
             {
-                if (p == runner.LocalPlayer || roster.ContainsKey(p) || !TryGetDisplayName(p, out string name)) continue;
+                if (p == runner.LocalPlayer || roster.ContainsKey(p) || !TryGetNewcomer(p, out string name, out Team team)) continue;
                 roster[p] = name;
                 // Players who were already in the room when we arrived are not news.
-                if (rosterPrimed) OnPlayerJoinedRoom?.Invoke(name);
+                if (rosterPrimed) OnPlayerJoinedRoom?.Invoke(name, team);
             }
 
             if (roster.Count >= CountRemotePlayers()) rosterPrimed = true;
@@ -160,17 +184,21 @@ namespace FlagBandits.Network
             return count;
         }
 
-        private static bool TryGetDisplayName(PlayerRef player, out string name)
+        // In the lobby a player counts as soon as they are on the list, in a match once they stand in the map.
+        private bool TryGetNewcomer(PlayerRef player, out string name, out Team team)
         {
             name = null;
-            var room = NetworkRoomState.Instance;
-            if (room != null && room.Object != null && room.Object.IsValid && room.Players.TryGet(player, out var info))
+            team = Team.None;
+            NetworkRoomState room = NetworkRoomState.Active;
+            if (NetworkPlayer.TryGetPlayer(player, out NetworkPlayer body))
+            {
+                name = body.PlayerName.ToString();
+                team = body.PlayerTeam;
+            }
+            else if (State == RoomConnectionState.InLobby && room != null && room.Players.TryGet(player, out var info))
             {
                 name = info.PlayerName.ToString();
-            }
-            else if (NetworkPlayer.TryGetPlayer(player, out var netPlayer))
-            {
-                name = netPlayer.PlayerName.ToString();
+                team = info.AssignedTeam;
             }
             return !string.IsNullOrEmpty(name);
         }
@@ -180,6 +208,9 @@ namespace FlagBandits.Network
             roster.Clear();
             rosterPrimed = false;
             nextRosterPollTime = 0f;
+            roomStateMissingSince = -1f;
+            sawWaitingRoom = false;
+            JoinedRunningMatch = false;
         }
 
         /// <summary>Repeats the last Quick Play, create or join request.</summary>
@@ -460,6 +491,7 @@ namespace FlagBandits.Network
             await CleanupExistingRunner();
             if (attempt != connectAttempt) return (ConnectResult.Cancelled, RoomFailure.None);
             ResetRoster();
+            RoomLaunchContext.Clear(); // the match waits for the data of this room, not of the last one
 
             var newHost = new GameObject("RoomNetworkRunner");
             DontDestroyOnLoad(newHost);
@@ -510,12 +542,31 @@ namespace FlagBandits.Network
                 return (ConnectResult.Failed, ToFailure(result.ShutdownReason));
             }
 
-            if (runner.IsSharedModeMasterClient)
+            // Only the first player creates the room state. If the host left at this very moment, we can be the
+            // Master Client of a room that already has one: it just has not arrived here yet.
+            if (runner.IsSharedModeMasterClient && runner.LocalPlayer.PlayerId == FirstPlayerId)
             {
                 EnsureRoomStateSpawned();
             }
 
             return (ConnectResult.Connected, RoomFailure.None);
+        }
+
+        // The first player can vanish before the room state exists. Without one a lobby would never start.
+        private void ReplaceLostRoomState()
+        {
+            bool isMissing = State == RoomConnectionState.InLobby && runner.IsSharedModeMasterClient
+                && NetworkRoomState.Active == null && !runner.IsSceneManagerBusy;
+            if (!isMissing)
+            {
+                roomStateMissingSince = -1f;
+                return;
+            }
+
+            if (roomStateMissingSince < 0f) roomStateMissingSince = Time.unscaledTime;
+            if (Time.unscaledTime - roomStateMissingSince < RoomStateArrivalSeconds) return;
+            roomStateMissingSince = -1f;
+            EnsureRoomStateSpawned();
         }
 
         private static RoomFailure ToFailure(ShutdownReason reason)
@@ -549,10 +600,7 @@ namespace FlagBandits.Network
 
         private void EnsureRoomStateSpawned()
         {
-            if (NetworkRoomState.Instance != null && NetworkRoomState.Instance.Object != null && NetworkRoomState.Instance.Object.IsValid)
-            {
-                return;
-            }
+            if (NetworkRoomState.Active != null) return;
 
             if (roomStatePrefab == null)
             {
@@ -562,6 +610,7 @@ namespace FlagBandits.Network
 
             RoomMode mode = ActiveMode;
             string code = ActiveRoomCode;
+            // Without this flag Fusion destroys it together with the Lobby scene, and nobody knows the teams during the match.
             runner.Spawn(roomStatePrefab, Vector3.zero, Quaternion.identity, null, (r, obj) =>
             {
                 var roomState = obj.GetComponent<NetworkRoomState>();
@@ -569,7 +618,7 @@ namespace FlagBandits.Network
                 {
                     roomState.InitializeFromMaster(mode, code);
                 }
-            });
+            }, NetworkSpawnFlags.DontDestroyOnLoad);
         }
 
         private async Task CleanupExistingRunner()
@@ -597,6 +646,7 @@ namespace FlagBandits.Network
 
         public void MarkInMatch()
         {
+            if (!sawWaitingRoom) JoinedRunningMatch = true;
             SetState(RoomConnectionState.InMatch, string.Empty);
         }
 

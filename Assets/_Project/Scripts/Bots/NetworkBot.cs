@@ -80,6 +80,15 @@ namespace FlagBandits.Bots
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
             motor.Deactivate();
+            if (hasState && IsLeavingMatch(runner)) BotLeavePuff.Play(transform.position);
+        }
+
+        // False when the whole room closes, and for a dead bot, which nobody can see.
+        private bool IsLeavingMatch(NetworkRunner runner)
+        {
+            if (runner == null || !runner.IsRunning || runner.IsShutdown || health.IsDead) return false;
+            var match = NetworkMatchManager.Instance;
+            return match != null && match.Object != null && match.Object.IsValid && match.State == MatchState.Playing;
         }
 
         public override void FixedUpdateNetwork()

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using FlagBandits.Gameplay;
 using FlagBandits.Network;
 
 namespace FlagBandits.UI
@@ -26,6 +27,21 @@ namespace FlagBandits.UI
             else
             {
                 AppDialogs.ShowPopup(title, message, OkLabel, onCancel);
+            }
+        }
+
+        /// <summary>Tells someone who came in late that the match did not just start.</summary>
+        public static void ShowJoinedRunningMatch()
+        {
+            AppDialogs.ShowToast(Strings.joinedRunningMatch);
+        }
+
+        internal static UIStrings Strings
+        {
+            get
+            {
+                UIThemeLocator locator = UIThemeLocator.Load();
+                return locator != null && locator.strings != null ? locator.strings : ScriptableObject.CreateInstance<UIStrings>();
             }
         }
 
@@ -148,9 +164,15 @@ namespace FlagBandits.UI
             if (RoomManager.Instance != null) RoomManager.Instance.RetryLastAction();
         }
 
-        private static void HandlePlayerJoined(string playerName)
+        private static void HandlePlayerJoined(string playerName, Team team)
         {
-            AppDialogs.ShowToast($"{playerName} joined");
+            UIStrings strings = ConnectionMessages.Strings;
+            string format = strings.joinedRoomFormat;
+            if (!IsInLobbyScene() && team != Team.None && TeamView.LocalTeam != Team.None)
+            {
+                format = team == TeamView.LocalTeam ? strings.joinedOwnTeamFormat : strings.joinedEnemyTeamFormat;
+            }
+            AppDialogs.ShowToast(string.Format(format, playerName));
         }
 
         private static void HandlePlayerLeft(string playerName)

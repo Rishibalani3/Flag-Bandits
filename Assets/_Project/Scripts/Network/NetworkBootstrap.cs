@@ -38,6 +38,12 @@ namespace FlagBandits.Network
         private Team localTeam = Team.None;
         private bool hasLocalTeam = false;
 
+        private const float MapCheckInterval = 1f;
+        private bool isMapWatched;
+        private bool isBuildingMap;
+        private bool wasMaster;
+        private float nextMapCheckTime;
+
         private async void Start()
         {
             if (playerPrefab == null)
@@ -69,6 +75,8 @@ namespace FlagBandits.Network
                 {
                     RoomManager.Instance.MarkInMatch();
                 }
+                await WaitForRoomAnswer();
+                if (this == null || runner == null || !runner.IsRunning) return;
             }
             else
             {
@@ -108,6 +116,63 @@ namespace FlagBandits.Network
 
             if (runner.IsSharedModeMasterClient)
             {
+                await BuildMapObjects();
+            }
+
+            if (runner == null || !runner.IsRunning) return;
+            await SpawnLocalPlayer();
+            if (this == null || runner == null || !runner.IsRunning) return;
+            StartBotManager();
+            TellLateJoiner();
+            wasMaster = runner.IsSharedModeMasterClient;
+            isMapWatched = true;
+        }
+
+        private static void TellLateJoiner()
+        {
+            NetworkMatchManager match = NetworkMatchManager.Instance;
+            bool isPlaying = match != null && match.Object != null && match.Object.IsValid && match.State == MatchState.Playing;
+            if (isPlaying && RoomManager.Instance != null && RoomManager.Instance.JoinedRunningMatch)
+            {
+                FlagBandits.UI.ConnectionMessages.ShowJoinedRunningMatch();
+            }
+        }
+
+        // The host can leave before everything on the map exists. Whoever becomes host next then finishes it.
+        private void Update()
+        {
+            if (!isMapWatched || isBuildingMap || Time.unscaledTime < nextMapCheckTime) return;
+            nextMapCheckTime = Time.unscaledTime + MapCheckInterval;
+            if (runner == null || !runner.IsRunning) return;
+
+            // A new host waits one check, until Fusion has handed everything over.
+            bool isMaster = runner.IsSharedModeMasterClient;
+            bool isSettled = isMaster && wasMaster;
+            wasMaster = isMaster;
+            if (isSettled && NetworkRoomState.Active != null && !NetworkRoomState.Active.MapReady) _ = BuildMapObjects();
+        }
+
+        // In a normal start the answer is already here. Someone who joins a running match gets their team,
+        // spawn spot and match settings from the host now.
+        private static async Task WaitForRoomAnswer()
+        {
+            RoomSettings settings = RoomManager.Instance != null ? RoomManager.Instance.Settings : null;
+            float giveUpAt = Time.realtimeSinceStartup + (settings != null ? settings.joinInfoTimeoutSeconds : 5f);
+            while (!RoomLaunchContext.HasActiveSession && Time.realtimeSinceStartup < giveUpAt)
+            {
+                if (RoomManager.ActiveRunner == null || !RoomManager.ActiveRunner.IsRunning) return;
+                await Task.Yield();
+            }
+            if (!RoomLaunchContext.HasActiveSession) Debug.LogWarning("[NetworkBootstrap] No answer from the host. Picking a team without it.");
+        }
+
+        private async Task BuildMapObjects()
+        {
+            if (NetworkRoomState.Active != null && NetworkRoomState.Active.MapReady) return;
+
+            isBuildingMap = true;
+            try
+            {
                 await EnsureMatchManagerSpawned();
                 await EnsureFlagsSpawned();
                 await EnsurePickupsSpawned();
@@ -115,10 +180,11 @@ namespace FlagBandits.Network
                 await EnsureMortarSpawned();
                 await EnsureBuggiesSpawned();
             }
-
-            if (runner == null || !runner.IsRunning) return;
-            await SpawnLocalPlayer();
-            StartBotManager();
+            finally
+            {
+                isBuildingMap = false;
+            }
+            if (NetworkRoomState.Active != null) NetworkRoomState.Active.MarkMapReady();
         }
 
         // Runs on every client so a new Master Client can keep the teams balanced.
@@ -323,7 +389,8 @@ namespace FlagBandits.Network
             }
         }
 
-        private async Task SpawnLocalPlayer()
+        // Without a lobby, or when the host gave no answer in time.
+        private async Task<(Team team, int slot)> PickTeamAlone()
         {
             // Wait briefly for existing remote players to replicate if joining an active room
             int otherPlayersExpected = Mathf.Max(0, runner.ActivePlayers.Count() - 1);
@@ -332,7 +399,8 @@ namespace FlagBandits.Network
             {
                 int existing = FindObjectsByType<NetworkPlayer>(FindObjectsSortMode.None).Count(p => !p.IsBot);
                 if (existing >= otherPlayersExpected) break;
-                await Task.Delay(50);
+                float retryAt = Time.realtimeSinceStartup + 0.05f;
+                while (Time.realtimeSinceStartup < retryAt) await Task.Yield(); // Task.Delay freezes a web build
                 waited += 0.05f;
             }
 
@@ -345,20 +413,27 @@ namespace FlagBandits.Network
                 else if (p.PlayerTeam == Team.TeamB) teamBCount++;
             }
 
-            Team assignedTeam;
-            if (RoomLaunchContext.HasActiveSession &&
-                (RoomLaunchContext.LocalAssignedTeam == Team.TeamA || RoomLaunchContext.LocalAssignedTeam == Team.TeamB))
+            Team team;
+            if (teamACount != teamBCount)
             {
-                assignedTeam = RoomLaunchContext.LocalAssignedTeam;
-            }
-            else if (teamACount != teamBCount)
-            {
-                assignedTeam = (teamACount < teamBCount) ? Team.TeamA : Team.TeamB;
+                team = (teamACount < teamBCount) ? Team.TeamA : Team.TeamB;
             }
             else
             {
                 // Equal or empty room: alternate by PlayerId (Player 1 -> Team A, Player 2 -> Team B)
-                assignedTeam = (runner.LocalPlayer.PlayerId % 2 == 1) ? Team.TeamA : Team.TeamB;
+                team = (runner.LocalPlayer.PlayerId % 2 == 1) ? Team.TeamA : Team.TeamB;
+            }
+            return (team, team == Team.TeamA ? teamACount : teamBCount);
+        }
+
+        private async Task SpawnLocalPlayer()
+        {
+            Team assignedTeam = RoomLaunchContext.LocalAssignedTeam;
+            int teamSlot = RoomLaunchContext.LocalTeamSlot;
+            if (!RoomLaunchContext.HasActiveSession || assignedTeam == Team.None)
+            {
+                (assignedTeam, teamSlot) = await PickTeamAlone();
+                if (this == null || runner == null || !runner.IsRunning) return;
             }
 
             localTeam = assignedTeam;
@@ -367,10 +442,6 @@ namespace FlagBandits.Network
             Vector3 pos = Vector3.zero;
             Quaternion rot = Quaternion.identity;
             bool foundTeamSpawn = false;
-            // The lobby order gives everyone a different spot even when they all load in together.
-            int teamSlot = RoomLaunchContext.HasActiveSession && RoomLaunchContext.LocalTeamSlot >= 0
-                ? RoomLaunchContext.LocalTeamSlot
-                : (assignedTeam == Team.TeamA ? teamACount : teamBCount);
 
             foreach (var zone in FindObjectsByType<TeamBaseZone>(FindObjectsSortMode.None))
             {

@@ -173,5 +173,14 @@ namespace FlagBandits.UI
         public string sprintSettingLabel = "Sprint";
         public string sprintSettingEdge = "Stick edge";
         public string sprintSettingButton = "Sprint button";
+
+        // Track "join-match": joining a match that is already running
+        [Header("Joining a Running Match")]
+        public string joiningMatch = "Joining a running match...";
+        public string joinedRunningMatch = "You joined a running match";
+        public string joinedRoomFormat = "{0} joined";
+        public string joinedOwnTeamFormat = "{0} joined your team";
+        public string joinedEnemyTeamFormat = "{0} joined the enemy team";
+        public string nextMatchTitle = "NEXT MATCH";
     }
 }
