@@ -74,6 +74,9 @@ namespace FlagBandits.Bots
         [Tooltip("Attackers wait at this distance (m) from the enemy flag. The bases are about 67 m apart")]
         public float rallyDistance = 42f;
 
+        [Tooltip("On long maps attackers wait this close (m) to their own flag instead. Does nothing while the bases are less than this plus rallyDistance apart")]
+        public float rallyFromHome = 25f;
+
         [Tooltip("Attackers up to this much farther (m) from the enemy flag already count as arrived")]
         public float rallySlack = 6f;
 
@@ -126,6 +129,44 @@ namespace FlagBandits.Bots
 
         [Tooltip("Seconds between searches for a pickup")]
         public float pickupSearchInterval = 1f;
+
+        [Header("Buggies: Riding as Gunner")]
+        [Tooltip("Attackers look for a buggy with a human teammate at the wheel within this distance (m)")]
+        public float rideSearchRadius = 12f;
+
+        [Tooltip("They only get in while it is slower than this (m/s)")]
+        public float rideBoardSpeed = 3f;
+
+        [Tooltip("This close (m) to the flag they want, or to their own base with the flag, they get out")]
+        public float rideLeaveDistance = 14f;
+
+        [Tooltip("They only get out while it is slower than this (m/s)")]
+        public float rideLeaveSpeed = 6f;
+
+        [Tooltip("Seconds without a driver before they get out")]
+        public float rideDriverlessSeconds = 2f;
+
+        [Tooltip("Seconds of standing still before they get out")]
+        public float rideStandingSeconds = 10f;
+
+        [Tooltip("Seconds after getting out before they want a ride again. Flag carriers don't wait")]
+        public float rideAgainSeconds = 10f;
+
+        [Tooltip("Max distance (m) at which a bot gunner can see and shoot an enemy")]
+        public float gunnerSightRange = 45f;
+
+        [Tooltip("How fast a bot swings the mounted gun around (degrees per second)")]
+        public float gunnerTurnSpeed = 200f;
+
+        [Header("Buggies: Stepping Aside")]
+        [Tooltip("Bots notice an enemy buggy that would hit them within this many seconds")]
+        public float dodgeLookAheadSeconds = 1f;
+
+        [Tooltip("Seconds until they start to move. Varies by 30%")]
+        public float dodgeReactionSeconds = 0.35f;
+
+        [Tooltip("Free space (m) they want between themselves and the buggy")]
+        public float dodgeMargin = 0.8f;
 
         [Header("New Player Help")]
         [Tooltip("Bots are easier for this many of a player's first matches, only while they are the only human. 0 = off")]

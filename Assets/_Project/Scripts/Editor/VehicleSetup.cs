@@ -3,16 +3,18 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEditor;
 using Fusion;
+using FlagBandits.Bots;
 using FlagBandits.Combat;
 using FlagBandits.Vehicles;
 
 namespace FlagBandits.Editor
 {
-    /// <summary>Creates VehicleSettings, WeaponSettings_VehicleMG, Buggy.prefab and its greybox look, and lets Player.prefab ride. Re-runnable.</summary>
+    /// <summary>Creates VehicleSettings, WeaponSettings_VehicleMG, Buggy.prefab and its greybox look, and lets Player.prefab and Bot.prefab ride. Re-runnable.</summary>
     public static class VehicleSetup
     {
         public const string BuggyPrefabPath = "Assets/_Project/Prefabs/Buggy.prefab";
         private const string PlayerPrefabPath = "Assets/_Project/Prefabs/Player.prefab";
+        private const string BotPrefabPath = "Assets/_Project/Prefabs/Bot.prefab";
         private const string SettingsPath = "Assets/_Project/Settings/VehicleSettings.asset";
         private const string GunSettingsPath = "Assets/_Project/Settings/WeaponSettings_VehicleMG.asset";
         private const string MaterialsDir = "Assets/_Project/Materials/Blockout";
@@ -32,11 +34,12 @@ namespace FlagBandits.Editor
             }
 
             CreateBuggyPrefab(settings, LoadGunSettings());
-            AddRiderToPlayer();
+            AddMissing(PlayerPrefabPath, typeof(VehicleRider));
+            AddMissing(BotPrefabPath, typeof(VehicleRider), typeof(BotPassenger), typeof(BotGunner));
             Fusion.Editor.NetworkProjectConfigImporter.RebuildPrefabHash();
             AssetDatabase.Refresh();
             Fusion.Editor.NetworkProjectConfigUtilities.ImportGlobalConfig();
-            Debug.Log("[VehicleSetup] Buggy.prefab, VehicleSettings.asset and Player.prefab are ready.");
+            Debug.Log("[VehicleSetup] Buggy.prefab, VehicleSettings.asset, Player.prefab and Bot.prefab are ready.");
         }
 
         private static void CreateBuggyPrefab(VehicleSettings settings, WeaponSettings gunSettings)
@@ -195,18 +198,23 @@ namespace FlagBandits.Editor
             return material;
         }
 
-        private static void AddRiderToPlayer()
+        private static void AddMissing(string prefabPath, params System.Type[] components)
         {
-            GameObject player = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            GameObject prefab = PrefabUtility.LoadPrefabContents(prefabPath);
             try
             {
-                if (player.GetComponent<VehicleRider>() != null) return;
-                player.AddComponent<VehicleRider>();
-                PrefabUtility.SaveAsPrefabAsset(player, PlayerPrefabPath);
+                bool hasChanged = false;
+                foreach (System.Type component in components)
+                {
+                    if (prefab.GetComponent(component) != null) continue;
+                    prefab.AddComponent(component);
+                    hasChanged = true;
+                }
+                if (hasChanged) PrefabUtility.SaveAsPrefabAsset(prefab, prefabPath);
             }
             finally
             {
-                PrefabUtility.UnloadPrefabContents(player);
+                PrefabUtility.UnloadPrefabContents(prefab);
             }
         }
     }

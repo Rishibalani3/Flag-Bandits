@@ -3,6 +3,7 @@ using Fusion;
 using FlagBandits.Economy;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Bots
 {
@@ -17,6 +18,9 @@ namespace FlagBandits.Bots
     [RequireComponent(typeof(BotBrain))]
     [RequireComponent(typeof(BotCombat))]
     [RequireComponent(typeof(BotLoadout))]
+    [RequireComponent(typeof(BotPassenger))]
+    [RequireComponent(typeof(BotGunner))]
+    [RequireComponent(typeof(VehicleRider))]
     public class NetworkBot : NetworkBehaviour
     {
         // Move to spawn slightly before IsDead clears, so nobody sees the bot alive at its death spot.
@@ -36,6 +40,10 @@ namespace FlagBandits.Bots
         private BotBrain brain;
         private BotCombat combat;
         private BotLoadout loadout;
+        private BotPassenger passenger;
+        private BotGunner gunner;
+        private VehicleRider rider;
+        private readonly BotDodge dodge = new BotDodge();
         private float nextThinkTime;
         private bool hasGoal;
         private BotGoal goal;
@@ -53,6 +61,9 @@ namespace FlagBandits.Bots
             brain = GetComponent<BotBrain>();
             combat = GetComponent<BotCombat>();
             loadout = GetComponent<BotLoadout>();
+            passenger = GetComponent<BotPassenger>();
+            gunner = GetComponent<BotGunner>();
+            rider = GetComponent<VehicleRider>();
         }
 
         public override void Spawned()
@@ -74,7 +85,12 @@ namespace FlagBandits.Bots
         {
             if (!HasStateAuthority) return;
 
-            if (!motor.Activate(settings))
+            bool isRiding = !health.IsDead && rider.TickRide();
+            if (isRiding)
+            {
+                motor.Deactivate();
+            }
+            else if (!motor.Activate(settings))
             {
                 if (!warnedNoNavMesh)
                 {
@@ -111,8 +127,14 @@ namespace FlagBandits.Bots
                 return;
             }
 
-            Think();
             bool isCarrying = NetworkFlag.IsPlayerCarryingAnyFlag(player);
+            if (isRiding && NetworkBuggy.TryGetRide(player, out NetworkBuggy ride, out _))
+            {
+                TickRiding(ride, isCarrying);
+                return;
+            }
+
+            Think();
             combat.Tick(settings, Runner.DeltaTime, canFight: !motor.IsTraversingLink, isCarrying);
 
             // Carriers shoot while running home; everyone else stops to fight.
@@ -120,7 +142,29 @@ namespace FlagBandits.Bots
             else if (hasGoal) motor.SetGoal(goal.Position);
             else motor.Stop();
 
-            motor.Tick(Runner.DeltaTime, isCarrying, GetFaceDirection());
+            Vector3? sidestep = null;
+            if (!motor.IsTraversingLink && dodge.TryGetDirection(player, motor, settings, out Vector3 aside)) sidestep = aside;
+            motor.Tick(Runner.DeltaTime, isCarrying, GetFaceDirection(), sidestep);
+        }
+
+        // The buggy moves the bot. It only shoots, and gets out when it has something to do on foot.
+        private void TickRiding(NetworkBuggy ride, bool isCarrying)
+        {
+            hasGoal = false;
+            passenger.TickRide(ride, isCarrying, settings);
+            if (!isCarrying)
+            {
+                combat.ClearTarget();
+                gunner.Tick(ride, settings, Runner.DeltaTime);
+                return;
+            }
+
+            // Flag carriers leave the mounted gun alone and use their own weapon, like human carriers.
+            gunner.Clear();
+            combat.Tick(settings, Runner.DeltaTime, canFight: true, isCarrying);
+            Vector3 facing = combat.HasTarget ? combat.AimDirection : ride.transform.forward;
+            facing.y = 0f;
+            if (facing.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(facing);
         }
 
         // Null = face the way it runs.
@@ -135,6 +179,7 @@ namespace FlagBandits.Bots
         {
             motor.Stop();
             combat.ClearTarget();
+            gunner.Clear();
             brain.ResetPlans();
             hasGoal = false;
         }
@@ -190,6 +235,7 @@ namespace FlagBandits.Bots
             if (!BotManager.TryGetSpawn(player.PlayerTeam, BotIndex, out Vector3 position, out Quaternion rotation)) return;
 
             motor.Deactivate();
+            rider.ForgetRide();
             transform.SetPositionAndRotation(position, rotation);
             if (networkTransform != null) networkTransform.Teleport(position, rotation);
             motor.Activate(settings);

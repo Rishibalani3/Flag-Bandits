@@ -24,9 +24,11 @@ namespace FlagBandits.Bots
     /// Decides only; BotMotor moves.
     /// </summary>
     [RequireComponent(typeof(BotPickupFinder))]
+    [RequireComponent(typeof(BotPassenger))]
     public class BotBrain : MonoBehaviour
     {
         private BotPickupFinder pickupFinder;
+        private BotPassenger passenger;
         private Vector3 guardPoint;
         private Vector3 guardWatchDirection;
         private float nextGuardMoveTime;
@@ -38,11 +40,13 @@ namespace FlagBandits.Bots
         private void Awake()
         {
             pickupFinder = GetComponent<BotPickupFinder>();
+            passenger = GetComponent<BotPassenger>();
         }
 
         public void ResetPlans()
         {
             pickupFinder.Clear();
+            passenger.Clear();
             nextGuardMoveTime = 0f;
             ResetRally();
         }
@@ -67,7 +71,7 @@ namespace FlagBandits.Bots
             // 1. Carrying: run it home.
             if (NetworkFlag.IsPlayerCarryingAnyFlag(self))
             {
-                SetUrgent(ref goal, ownFlag.BasePosition);
+                SetUrgent(ref goal, passenger.TryGetSeatGoal(ownFlag.BasePosition, true, settings, out Vector3 seat) ? seat : ownFlag.BasePosition);
                 return true;
             }
 
@@ -98,7 +102,14 @@ namespace FlagBandits.Bots
                 return true;
             }
 
-            // 4. A teammate has the enemy flag: escort them.
+            // 4. A human teammate waits in a buggy: be their gunner.
+            if (passenger.TryGetSeatGoal(GetFlagPosition(enemyFlag), false, settings, out Vector3 gunnerSeat))
+            {
+                SetUrgent(ref goal, gunnerSeat);
+                return true;
+            }
+
+            // 5. A teammate has the enemy flag: escort them.
             if (enemyFlag.State == FlagState.Carried)
             {
                 SetUrgent(ref goal, GetFlagPosition(enemyFlag));
@@ -110,7 +121,7 @@ namespace FlagBandits.Bots
                 return (goal.Position - self.transform.position).sqrMagnitude > settings.escortDistance * settings.escortDistance;
             }
 
-            // 5. Go and take the enemy flag (at their base or dropped), grabbing a gun if it is on the way.
+            // 6. Go and take the enemy flag (at their base or dropped), grabbing a gun if it is on the way.
             Vector3 flagPosition = GetFlagPosition(enemyFlag);
             if (enemyFlag.State == FlagState.AtBase
                 && pickupFinder.TryGetDetour(self, loadout, flagPosition, settings.attackerMaxDetour, settings, out Vector3 pickup))
@@ -119,8 +130,8 @@ namespace FlagBandits.Bots
                 return true;
             }
 
-            // 6. Wait for the other attackers before entering the enemy base.
-            if (enemyFlag.State == FlagState.AtBase && ShouldWaitForGroup(self, flagPosition, settings))
+            // 7. Wait for the other attackers before entering the enemy base.
+            if (enemyFlag.State == FlagState.AtBase && ShouldWaitForGroup(self, flagPosition, ownFlag.BasePosition, settings))
             {
                 goal.Position = rallyPoint;
                 goal.WatchDirection = flagPosition - self.transform.position;
@@ -132,19 +143,21 @@ namespace FlagBandits.Bots
         }
 
         // Waits once per attack: after going in, a bot does not stop again until it dies or the flag moves.
-        private bool ShouldWaitForGroup(NetworkPlayer self, Vector3 enemyFlag, BotSettings settings)
+        private bool ShouldWaitForGroup(NetworkPlayer self, Vector3 enemyFlag, Vector3 ownBase, BotSettings settings)
         {
             if (hasRallied || !BotRoles.HasTeamwork(self.PlayerTeam, settings)) return false;
 
+            // Long maps: wait just outside the own base. The normal distance could be past the middle, under mortar fire.
+            float rallyDistance = Mathf.Max(settings.rallyDistance, Vector3.Distance(ownBase, enemyFlag) - settings.rallyFromHome);
             if (!isRallying)
             {
-                if (Vector3.Distance(self.transform.position, enemyFlag) > settings.rallyDistance) return false;
+                if (Vector3.Distance(self.transform.position, enemyFlag) > rallyDistance) return false;
                 isRallying = true;
                 rallyPoint = self.transform.position;
                 rallyEndTime = Time.time + settings.rallyMaxSeconds;
             }
 
-            float arrivedDistance = settings.rallyDistance + settings.rallySlack;
+            float arrivedDistance = rallyDistance + settings.rallySlack;
             if (Time.time < rallyEndTime && !BotRoles.IsAttackGroupReady(self.PlayerTeam, enemyFlag, arrivedDistance, settings)) return true;
 
             isRallying = false;

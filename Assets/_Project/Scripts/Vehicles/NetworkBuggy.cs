@@ -273,12 +273,16 @@ namespace FlagBandits.Vehicles
         /// <summary>Distance from a point to the outside of the body.</summary>
         public float GetDistance(Vector3 point) => Vector3.Distance(point, box.ClosestPoint(point));
 
-        /// <summary>True when this player could get in now. driverSeat tells which seat they would get.</summary>
+        /// <summary>
+        /// True when this player could get in now. driverSeat tells which seat they would get. Bots only ride as
+        /// gunner, and they make room for a human.
+        /// </summary>
         public bool HasSeatFor(NetworkPlayer player, out bool driverSeat)
         {
             driverSeat = !DriverId.IsValid;
-            if (IsWrecked || Round != GetCurrentRound() || player == null || player.IsDead || player.IsBot) return false;
-            if (!driverSeat && GunnerId.IsValid) return false;
+            if (IsWrecked || Round != GetCurrentRound() || player == null || player.IsDead) return false;
+            if (driverSeat && player.IsBot) return false;
+            if (!driverSeat && GunnerId.IsValid && (player.IsBot || !HasBotGunner())) return false;
 
             Team crew = GetCrewTeam();
             return crew == Team.None || crew == player.PlayerTeam;
@@ -309,6 +313,8 @@ namespace FlagBandits.Vehicles
         {
             return TryGetRide(player, out NetworkBuggy ride, out bool isDriver) && isDriver ? ride.settings.driverDamageMultiplier : 1f;
         }
+
+        private bool HasBotGunner() => NetworkPlayer.TryGetPlayer(GunnerId, out var gunner) && gunner.IsBot;
 
         public Team GetCrewTeam()
         {

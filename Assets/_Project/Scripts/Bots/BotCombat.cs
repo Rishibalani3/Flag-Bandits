@@ -227,7 +227,7 @@ namespace FlagBandits.Bots
             Vector3 toTarget = candidate.transform.position + AimOffset - eye;
             if (toTarget.magnitude > range) return false;
             return Physics.Raycast(eye, toTarget, out RaycastHit hit, range, weapon.hitLayers, QueryTriggerInteraction.Ignore)
-                && hit.collider.GetComponentInParent<NetworkPlayer>() == candidate;
+                && (hit.collider.GetComponentInParent<NetworkPlayer>() == candidate || FlagBandits.Vehicles.NetworkBuggy.IsRideOf(candidate, hit.collider));
         }
 
         private void Fire(BotSettings settings)
@@ -257,7 +257,7 @@ namespace FlagBandits.Bots
                 if (!didHit) continue;
 
                 var victim = hit.collider.GetComponentInParent<NetworkHealth>();
-                if (victim == null) continue;
+                if (victim == null) { FlagBandits.Vehicles.NetworkBuggy.TakeBotShot(self, hit.collider, weapon.EvaluateDamage(hit.distance)); continue; }
                 damageByVictim.TryGetValue(victim, out float damage);
                 damageByVictim[victim] = damage + weapon.EvaluateDamage(hit.distance);
             }
