@@ -15,6 +15,12 @@ namespace FlagBandits.UI
 
         private Vector3 startLocalPos;
 
+        /// <summary>Off while the player turns the character by hand in the shop preview.</summary>
+        public bool Sway { get; set; } = true;
+
+        /// <summary>Degrees the player has turned the character.</summary>
+        public float Turn { get; set; }
+
         private void Awake()
         {
             startLocalPos = transform.localPosition;
@@ -24,10 +30,10 @@ namespace FlagBandits.UI
         {
             float t = Time.unscaledTime;
             float bob = Mathf.Sin(t * bobSpeed) * bobHeight;
-            float sway = Mathf.Sin(t * swaySpeed) * swayAngle;
+            float sway = Sway ? Mathf.Sin(t * swaySpeed) * swayAngle : 0f;
 
             transform.localPosition = startLocalPos + new Vector3(0f, bob, 0f);
-            transform.localRotation = Quaternion.Euler(0f, baseYaw + sway, Mathf.Sin(t * bobSpeed * 0.5f) * 3f);
+            transform.localRotation = Quaternion.Euler(0f, baseYaw + sway + Turn, Mathf.Sin(t * bobSpeed * 0.5f) * 3f);
         }
     }
 }

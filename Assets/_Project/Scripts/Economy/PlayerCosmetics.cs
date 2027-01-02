@@ -1,5 +1,6 @@
 using UnityEngine;
 using FlagBandits.Combat;
+using FlagBandits.Network;
 
 namespace FlagBandits.Economy
 {
@@ -13,12 +14,27 @@ namespace FlagBandits.Economy
         [SerializeField] private Transform hatMount;
 
         private WeaponVisuals weaponVisuals;
+        private NetworkPlayer player; // null on the menu character
         private GameObject hat;
         private CosmeticItem shownHat;
 
         private void Awake()
         {
             weaponVisuals = GetComponent<WeaponVisuals>();
+            player = GetComponent<NetworkPlayer>();
+        }
+
+        // Only your own hat, and only on your own screen: everyone else still sees it.
+        private void LateUpdate()
+        {
+            if (hat == null || player == null || player.IsBot || player.Object == null || !player.Object.IsValid
+                || !player.Object.HasStateAuthority) return;
+
+            Camera view = Camera.main;
+            if (view == null) return;
+            float limit = EconomyLocator.Catalog.hideOwnHatWithin;
+            bool show = (view.transform.position - hatMount.position).sqrMagnitude > limit * limit;
+            if (hat.activeSelf != show) hat.SetActive(show);
         }
 
         public void Apply(CosmeticLoadout loadout)

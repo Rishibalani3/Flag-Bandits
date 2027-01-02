@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a7506fd31d447f0a724072887b44272, type: 3}
+  m_Name: hat_fox_gold
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.CosmeticItem
+  id: hat_fox_gold
+  networkId: 10
+  slot: 0
+  displayName: Golden Fox Mask
+  description: Finders keepers.
+  icon: {fileID: 21300000, guid: 65a1f90cafd25fb4ca8a0cfb09899d6c, type: 3}
+  rarity: 2
+  priceType: 1
+  playProductId: 
+  packItems: []
+  placeholderArt: 1
+  prefab: {fileID: 6822488590476367045, guid: e95493ce9483d8b4381588535e878f37, type: 3}
+  material: {fileID: 0}

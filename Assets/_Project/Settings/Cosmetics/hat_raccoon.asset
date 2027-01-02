@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a7506fd31d447f0a724072887b44272, type: 3}
+  m_Name: hat_raccoon
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.CosmeticItem
+  id: hat_raccoon
+  networkId: 6
+  slot: 0
+  displayName: Raccoon Mask
+  description: Nobody saw your face. Probably.
+  icon: {fileID: 21300000, guid: 10902c0fb36fd8349b8305c827113c2d, type: 3}
+  rarity: 1
+  priceType: 1
+  playProductId: 
+  packItems: []
+  placeholderArt: 1
+  prefab: {fileID: 5624853220077344167, guid: 7038d28975bac4046a1c173ae13da8e6, type: 3}
+  material: {fileID: 0}

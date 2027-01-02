@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a7506fd31d447f0a724072887b44272, type: 3}
+  m_Name: hat_tricorn
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.CosmeticItem
+  id: hat_tricorn
+  networkId: 14
+  slot: 0
+  displayName: Pirate Tricorn
+  description: Their flag is your treasure.
+  icon: {fileID: 21300000, guid: 9196e30f7fa4e724b856cd371047b740, type: 3}
+  rarity: 0
+  priceType: 2
+  playProductId: hat_tricorn
+  packItems: []
+  placeholderArt: 1
+  prefab: {fileID: 7007277061490166293, guid: 3b51d94a2521b4b4a87fb8f0a49e51b2, type: 3}
+  material: {fileID: 0}

@@ -16,11 +16,12 @@ MonoBehaviour:
   networkId: 9
   slot: 2
   displayName: Coin Shower
-  description: 
-  icon: {fileID: 0}
+  description: Make it rain.
+  icon: {fileID: 21300000, guid: 0fe6abc604467504eb5bb88baa375922, type: 3}
   rarity: 1
   priceType: 1
   playProductId: 
   packItems: []
+  placeholderArt: 1
   prefab: {fileID: 535436992303007928, guid: 121ead06d6c3a6547809fd60dae7070e, type: 3}
   material: {fileID: 0}
