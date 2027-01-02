@@ -11,6 +11,7 @@ namespace FlagBandits.UI
     /// Buggy health (UI_DESIGN.md 15.4): small bars above other buggies, a big one for the crew and the gun's heat
     /// for the gunner. Built in code, so GameHUD.prefab stays as it is. Does nothing on maps without buggies.
     /// </summary>
+    [DefaultExecutionOrder(50)] // after the camera has moved
     public class BuggyHealthBars : MonoBehaviour
     {
         private const int MaxWorldBars = 6;
