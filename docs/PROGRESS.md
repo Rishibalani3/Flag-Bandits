@@ -138,6 +138,7 @@ All numbers are starting values for settings assets.
 - 2026-12-30: Launch money model accepted by Rishi: cosmetics at direct prices + opt-in rewarded ads, no paid currency; season pass only after soft launch. Decisions 3–13 in `docs/design/MONETIZATION_RESEARCH.md` are open.
 - 2026-12-30: Player score = 100 kill, +50 if the victim carried a flag, 50 taking the enemy flag from its base, 300 capture (`CTFSettings`).
 - 2027-01-02: Rishi started a parallel run: several sessions at once, each in its own worktree and branch, commits but no push and no merge. Rules in `docs/PARALLEL_RUN.md`.
+- 2027-01-02: The lead session combines all finished branches in the local branch `phase10/test-all`, so Rishi tests everything in one version. No push and no merge into `main` before that (Rishi).
 - 2027-01-02: Flag carriers may hold every weapon, slower with a rifle or shotgun, and can drop the flag (Rishi). Replaces "basic gun only".
 - 2027-01-02: Sprint on touch: the stick edge stays the default, a sprint button can be switched on in Settings (Rishi).
 - 2027-01-02: A player who dies with rifle and shotgun drops both (Rishi).

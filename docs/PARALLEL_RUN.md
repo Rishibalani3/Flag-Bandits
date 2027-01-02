@@ -30,6 +30,8 @@ name it in your report.
 ## Git
 
 - Commit to your own branch in small steps. **Never push, never merge, never switch the main folder's branch.**
+- Only the lead combines the finished branches, in the local branch `phase10/test-all` (Rishi, 2027-01-02). Nothing goes
+  into `main` or to GitHub before Rishi has tested it.
 - Stage files by name. Leave out changes Unity makes by itself (`Fonts/*.asset`, `*.slnx`, Photon `.meta` files,
   scenes or prefabs you did not mean to change).
 
