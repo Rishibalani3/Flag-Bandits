@@ -16,9 +16,10 @@ namespace FlagBandits.Bots
 
         private NetworkPlayer self;
         private NetworkBuggy wanted;
+        private NetworkBuggy current;
         private float nextRequestTime;
         private float noRideUntil;
-        private bool mayReturnWithFlag; // it only got out to fetch the flag
+        private bool mayReturnWithFlag; // it only got out for flag business
         private float movedTime;
         private float drivenTime;
 
@@ -27,10 +28,15 @@ namespace FlagBandits.Bots
             self = GetComponent<NetworkPlayer>();
         }
 
+        /// <summary>It just got out next to a flag, so it deals with that one before chasing its own across the map.</summary>
+        public bool HasFlagBusinessHere => mayReturnWithFlag && Time.time < noRideUntil;
+
         public void Clear()
         {
             wanted = null;
+            current = null;
             noRideUntil = 0f;
+            mayReturnWithFlag = false;
         }
 
         // ---- On foot ----
@@ -42,6 +48,7 @@ namespace FlagBandits.Bots
         public bool TryGetSeatGoal(Vector3 objective, bool isCarrying, BotSettings settings, out Vector3 position)
         {
             position = default;
+            current = null;
             bool isNearObjective = GetFlatDistance(transform.position, objective) <= settings.rideLeaveDistance;
             bool isWaiting = Time.time < noRideUntil && !(isCarrying && mayReturnWithFlag);
             if (isNearObjective || isWaiting)
@@ -58,7 +65,6 @@ namespace FlagBandits.Bots
             {
                 nextRequestTime = Time.time + RequestInterval;
                 wanted.RPC_RequestSeat(self.Object.Id);
-                movedTime = drivenTime = Time.time;
             }
             return true;
         }
@@ -104,6 +110,11 @@ namespace FlagBandits.Bots
         public void TickRide(NetworkBuggy ride, bool isCarrying, BotSettings settings)
         {
             wanted = null;
+            if (ride != current)
+            {
+                current = ride;
+                movedTime = drivenTime = Time.time;
+            }
             if (ride.DriverId.IsValid) drivenTime = Time.time;
             if (Mathf.Abs(ride.Speed) > settings.rideStandingSpeed) movedTime = Time.time;
             if (Mathf.Abs(ride.Speed) > settings.rideLeaveSpeed || Time.time < nextRequestTime) return;

@@ -75,14 +75,29 @@ namespace FlagBandits.Bots
                 return true;
             }
 
-            // 2. Our flag is away: touch it to return it, or chase whoever has it.
-            if (ownFlag.State != FlagState.AtBase && ShouldRecoverFlag(self, role, ownFlag, enemyFlag, settings))
+            // 2. A human teammate waits in a buggy nearby: be their gunner, unless the job is right here.
+            bool takesNearFlag = passenger.HasFlagBusinessHere && IsNearer(self, enemyFlag, ownFlag) && enemyFlag.State != FlagState.Carried;
+            bool mustRecover = ownFlag.State != FlagState.AtBase && !takesNearFlag && ShouldRecoverFlag(self, role, ownFlag, enemyFlag, settings);
+            if (role == BotRole.Attacker)
+            {
+                Vector3 destination = mustRecover ? GetFlagPosition(ownFlag)
+                    : enemyFlag.State == FlagState.Carried ? ownFlag.BasePosition
+                    : GetFlagPosition(enemyFlag);
+                if (passenger.TryGetSeatGoal(destination, false, settings, out Vector3 gunnerSeat))
+                {
+                    SetUrgent(ref goal, gunnerSeat);
+                    return true;
+                }
+            }
+
+            // 3. Our flag is away: touch it to return it, or chase whoever has it.
+            if (mustRecover)
             {
                 SetUrgent(ref goal, GetFlagPosition(ownFlag));
                 return true;
             }
 
-            // 3. Defenders stay home, meeting any enemy who comes close to the flag.
+            // 4. Defenders stay home, meeting any enemy who comes close to the flag.
             if (role == BotRole.Defender)
             {
                 if (TryFindIntruder(self, ownFlag.BasePosition, settings.guardAlertRadius, out Vector3 intruder))
@@ -99,14 +114,6 @@ namespace FlagBandits.Bots
                 {
                     goal.Position = gun;
                 }
-                return true;
-            }
-
-            // 4. A human teammate waits in a buggy: be their gunner.
-            Vector3 destination = enemyFlag.State == FlagState.Carried ? ownFlag.BasePosition : GetFlagPosition(enemyFlag);
-            if (passenger.TryGetSeatGoal(destination, false, settings, out Vector3 gunnerSeat))
-            {
-                SetUrgent(ref goal, gunnerSeat);
                 return true;
             }
 
@@ -190,10 +197,13 @@ namespace FlagBandits.Bots
         {
             if (role == BotRole.Defender) return true;
             if (enemyFlag.State == FlagState.Carried && !BotRoles.HasTeamwork(self.PlayerTeam, settings)) return true;
-            if (!BotRoles.HasLivingDefender(self.PlayerTeam)) return true;
+            return !BotRoles.HasLivingDefender(self.PlayerTeam) || IsNearer(self, ownFlag, enemyFlag);
+        }
 
+        private static bool IsNearer(NetworkPlayer self, NetworkFlag flag, NetworkFlag other)
+        {
             Vector3 position = self.transform.position;
-            return (GetFlagPosition(ownFlag) - position).sqrMagnitude < (GetFlagPosition(enemyFlag) - position).sqrMagnitude;
+            return (GetFlagPosition(flag) - position).sqrMagnitude < (GetFlagPosition(other) - position).sqrMagnitude;
         }
 
         private static bool TryFindIntruder(NetworkPlayer self, Vector3 basePosition, float radius, out Vector3 position)
