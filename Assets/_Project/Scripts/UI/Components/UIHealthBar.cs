@@ -44,11 +44,11 @@ namespace FlagBandits.UI
             return bar;
         }
 
-        /// <param name="height">Taller than the bar when the text needs more room. 0 = as high as the bar.</param>
-        public void AddText(UITheme theme, float size, float height = 0f)
+        /// <param name="lift">Moves the text up by this much, for a bar that is too thin for it. 0 = in the middle.</param>
+        public void AddText(UITheme theme, float size, float lift = 0f)
         {
             RectTransform area = MobileUiFactory.CreateStretched("Text", rect);
-            if (height > 0f) area.sizeDelta = new Vector2(0f, height - rect.sizeDelta.y);
+            area.anchoredPosition = Vector2.up * lift;
             label = MobileUiFactory.AddText(area, theme, size, theme.text, TextAlignmentOptions.Center, string.Empty);
             if (theme.bodyExtraBoldOutlineMaterial != null) label.fontSharedMaterial = theme.bodyExtraBoldOutlineMaterial;
         }

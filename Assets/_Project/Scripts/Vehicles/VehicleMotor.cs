@@ -68,6 +68,14 @@ namespace FlagBandits.Vehicles
             if (!IsGrounded) airVelocity = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * speed + Vector3.up * verticalSpeed;
         }
 
+        /// <summary>Throws the buggy straight up. It keeps its speed over the ground.</summary>
+        public void Launch(float upSpeed)
+        {
+            if (IsGrounded) airVelocity = GetRotation() * Vector3.forward * Speed;
+            airVelocity.y = upSpeed;
+            IsGrounded = false;
+        }
+
         /// <summary>Raises the forward speed at once. Does nothing in the air.</summary>
         public void Boost(float boostSpeed)
         {

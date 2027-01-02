@@ -20,12 +20,16 @@ MonoBehaviour:
   lobbySceneName: Lobby
   availableMapScenes:
   - Map_RuinedTown
+  - Map_DesertRally
   availableMapLabels:
   - Ruined Town
+  - Desert Rally
+  maxTeamSizePerMap: 0500000008000000
   defaultMatchTimeMinutes: 6
   defaultCapturesToWin: 3
   defaultTeamSize: 5
   defaultBotsEnabled: 1
+  defaultPrivateBotsPerTeam: 1
   minMatchTimeMinutes: 2
   maxMatchTimeMinutes: 15
   minCapturesToWin: 1

@@ -213,7 +213,7 @@ Route: main gate → magnet zone → worm hole 3 → fork around the Skull (N fo
 | SC_W_PileN | (−40, 1.5, 11) | (10, 3, 8) | scrap heap. 2 m foot path stays open behind it |
 | SC_W_CranePlatform | (−40, 1.5, −10) | (4, 3, 4) | lever platform, top **y = 3.0** |
 | SC_W_CraneMast | (−40, 7, −11.5) | (1, 8, 1) |  |
-| SC_W_CraneBoom | (−40, 11.3, −5.5) | (0.8, 0.6, 13) | magnet hangs at (−40, 10.5, 0) |
+| SC_W_CraneBoom | (−40, 11.3, −5.5) | (0.8, 0.6, 13) | magnet hangs at (−40, 10.5, 0). **No collider**, or it catches the mortar shells aimed at the magnet zone |
 | SC_W_PileS | (−43.5, 1.5, −9.5) | (3, 3, 5) |  |
 | SC_W_Wreck_1 | (−52, 0.75, −5.5) | (4, 1.5, 2) |  |
 | SC_W_Wreck_2 | (−28, 0.75, 4.5) | (4, 1.5, 2) |  |
@@ -265,6 +265,10 @@ Ladder rules are the same as Ruined Town section 7.
 
 ### 7.2 Mortar (existing `NetworkMortar`, new asset `MortarSettings_DesertRally`)
 **Reload 3.5 s, min range 16 m, max range 46 m, splash 4.5 m, flight 2.0 s.** Hits land 16–46 m out, splash reaches 11.5–50.5 m. At 18 m/s a buggy travels 36 m during the flight, so you have to lead it. `overheadCameraHeight` ≈ 44 for the bigger ring.
+
+**Against buggies** (`vehicleDirectDamage` 200, `vehicleEdgeDamage` 50, starting values by Claude): a shell within 1 m takes half of a buggy, at the edge of the splash an eighth. The buggy takes the blast for its crew. The shell lands on the ground, not on the roof of a buggy that drives away.
+
+**How the map picks its values:** `MortarSpawnPoint` on `SK_C_MortarMount` holds `MortarSettings_DesertRally`. Ruined Town's marker holds nothing, so its mortar keeps the values of the prefab.
 
 | Point | Coords (x, z) | Dist | Result |
 |---|---|---|---|
@@ -356,10 +360,11 @@ Either team can use either crane. A lifted buggy's roof is at y 9.4 and the magn
 - 2 seats: **driver + gunner**. Any team can take an **empty** buggy, including from the enemy's bays.
 - HP **400**. Destroyed = **everyone inside dies and the flag drops** at the wreck. Whoever destroyed it gets the kills (normal `CTFSettings` points). The buggy comes back at its bay after 20 s. An empty buggy left away from its bay returns after 25 s.
 - **Flag carrier:** can drive or ride, and the buggy slows to 13.5 m/s. In the gunner seat the carrier uses their own weapons, not the MG (locked carrier rule).
-- The gunner can be hit. The driver is protected by the cage, so shots at them damage the buggy. **Changes with section 18: the driver can be hit too.**
+- Driver and gunner can be shot, see section 18. Nobody bumps into them: a jump over a buggy can't end at the driver's head.
+- A human can take the gunner's seat from a bot.
 - Exit: 1.8 m to the side, with a capsule check. If both sides are blocked, exit on top.
 - The gunner fires the mounted MG instead of their own guns. The driver can't shoot.
-- Grenades from players on foot also get the ×0.5 multiplier. Bots don't shoot at buggies yet (stage B).
+- Grenades from players on foot also get the ×0.5 multiplier. Bots shoot at buggies with someone in them.
 - The buggy leaves a ramp when its **front** wheels pass the edge. The jump distances in section 2.3 count from there.
 
 ### 9.2 Weapons against a buggy (400 HP)
@@ -445,6 +450,12 @@ Apart from that wait, crossings use the normal flat links of `BotMotor`.
 | B | **Ride as gunner** when a human teammate is driving, and get out to grab or capture the flag | `BotGoal` for a free seat within 12 m, MG through `BotCombat` | STRONG |
 | C | Drive: second NavMesh agent type `Buggy` (radius 1.6, step 0.5, slope 30°) over Scrap Road and dunes. No highway jump | `BotDriver` | STRONG |
 
+**Stage B in numbers** (`BotSettings`): attackers look for a buggy with a human teammate at the wheel within 12 m that is slower than 3 m/s. They get out below 6 m/s when the flag they want (or their own base, with the flag) is within 14 m, after 2 s without a driver, or after 10 s of standing still. One bot per buggy, defenders stay home. They also ride while their own flag is away, unless it is within 14 m. Bot gunners see 45 m far and use the same delay and aim error as on foot.
+
+**Stepping aside:** bots notice an enemy buggy that would hit them within 1 s and move after about 0.35 s. They can't jump. Measured: a straight charge at a standing bot never hits (0 of 16, without stepping aside 6 of 8), a driver who steers hits about 5 to 6 of 8.
+
+**Waiting for the group:** on long maps attackers wait 25 m from their **own** flag (`rallyFromHome`), here at x = ±51: out of mortar reach and away from the magnet. Ruined Town keeps its 42 m from the enemy flag.
+
 A bot carrier on foot needs about 32 s for the trip home (Ruined Town: about 14 s). **Keep this map out of Quick Play until stage B works.** Private Rooms are fine from stage A. Bots never use the magnet, mortar or gadget pads in v1.
 
 ## 11. Routes (measured pedestal → pedestal on the baked NavMesh, 2026-12-31)
@@ -498,9 +509,9 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 ## 14. Build instructions
 
 1. **Editor script:** `Assets/_Project/Scripts/Editor/DesertRallyBlockoutBuilder.cs`, menu `Flag Bandits/Build Desert Rally Blockout`. Same approach as `RuinedTownBlockoutBuilder`: data table, mirrored in code, re-runnable.
-2. **Scene:** `Assets/_Project/Scenes/Map_DesertRally.unity`. **Together with step 5 (Rishi, 2027-01-02):** add it to Build Settings, `RoomSettings.availableMapScenes` and `availableMapLabels` ("Desert Rally"). Until then, open the scene and press Play.
+2. **Scene:** `Assets/_Project/Scenes/Map_DesertRally.unity`. In the Build Settings and in the Private Room list since step 5 (`RoomSettings.availableMapScenes`, `availableMapLabels`, `maxTeamSizePerMap` 8). Ruined Town keeps index 0, because Quick Play uses it.
 3. **Hierarchy:** the Ruined Town groups (`Walkable`, `Blockers`, `Cover`, `Ladders`, `Pickups`, `Bases`, `Mortar`, `NavLinks`) plus `VehicleBlockers`, `VehicleBays`, `Hazards` (Train, Worm holes, Magnets) and `BoostPads`.
-4. **Colliders:** BoxCollider on every box. MeshCollider only on wedges. The train and worm have **no** physics colliders, their hits are calculated.
+4. **Colliders:** BoxCollider on every box except the crane booms. MeshCollider only on wedges. The train and worm have **no** physics colliders, their hits are calculated.
 5. **Static:** everything except `Hazards`, `Pickups` and vehicles.
 
 ### Build order (stop at any line and the map still works)
@@ -511,8 +522,8 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | 2 ✅ | `MapClock` + train + crossing links (built 2026-12-31) | STRONG |
 | 3 ✅ | Buggy: drive, seats, ownership, HP, flag drop (built 2026-12-31) | STRONG |
 | 4 ✅ | Boost pads, highway jump, mounted MG, roadkill (built 2027-01-01) | STRONG |
-| 5 | Mortar asset, bots stage B | STRONG |
-| 6 | Worm | FAST |
+| 5 ✅ | Mortar asset, bots stage B, crew hits, health bars, menu entry (built 2027-01-02) | STRONG |
+| 6 ✅ | Worm (built 2027-01-02) | FAST |
 | 7 | Rockets, mines, oil | FAST |
 | 8 | Magnet | STRONG |
 
@@ -526,19 +537,20 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 ### Acceptance checklist
 - [ ] 0 console errors with 2 MPPM players and 4 buggies (6 in 8v8).
 - [x] Boosted buggies clear the gap 10 out of 10 times, with and without the flag. Unboosted ones never do. (Real pads: 10 of 10 each. Unboosted: one run each at 18 and 13.5 m/s in step 3, one more at 18 in step 4.)
-- [ ] Buggies can't enter the ribcage, climb the Skull, or touch a pedestal.
+- [x] Buggies can't enter the ribcage, climb the Skull, or touch a pedestal. (Rammed at up to 18 m/s, 7 places.)
 - [x] Both clients see the train at the same crossing within 1 m. (0.39 m at most, two connections on one PC with about 84 ms ping. Not tested between two phones.)
 - [x] The niche is safe during a train pass. The rest of the tunnel isn't.
-- [ ] Sprinting out of WORM_3 lands a player on the Skull.
+- [x] Sprinting out of WORM_3 lands a player on the Skull. (Landed 2.1 m past its edge. Feet reach 10.8 m, a buggy 6.2 m.)
 - [ ] Flag drops on: train, magnet drop kill, mine, MG kill, driver disconnecting.
 - [x] The driver closing the game leaves a usable buggy. (Two connections on one PC.)
 - [ ] 10 train passes with 6 bots: no bot dies on a crossing.
 - [ ] Nobody can get stuck (behind scrap heaps, under the kicker, in the track cut).
-- [ ] Under 150 draw calls on the busiest view. (2027-01-02, editor, Mobile quality, 2 players: 223 to 237. First fix: make each buggy one mesh instead of 14 parts.)
+- [x] Under 150 draw calls on the busiest view. (2027-01-02, editor, Mobile quality, same views: 2 players 204 to 236 before, 62 to 84 after. 8v8 with 6 buggies: 77 to 121, about 200 FPS on the PC. Not measured on a phone.)
 
 ## 15. Performance (low-end Android)
 
-- 144 static boxes from 76 table rows, 8 blockout materials + 1 sand. Estimate, to be checked with the Frame Debugger:
+- **How the map is drawn (built 2027-01-02):** the builder merges all blocks into 9 meshes (`Assets/_Project/Meshes/DesertRally/`) with one palette material, plus one per team color. The blocks keep their colliders, only their own renderer is off. A buggy is 3 draw calls: body, gun, barrel. After changing a block, run the builder again, or the picture and the colliders no longer match.
+- 144 static boxes from 76 table rows, 8 blockout materials + 1 sand. First estimate, kept for comparison:
 
 | Item | Draw calls (estimate) |
 |---|---|
@@ -585,25 +597,27 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 | Spawn shed roof at 3 m, doorways 2 × 2.4 m | Roof at 4.5 m, doorways 3.5 × 4.5 m (Rishi, after the first playtest). The camera was squeezed against the low roof and the door tops | 5 |
 | Mortar copy | `MortarSettings` now has `directHitHealthLeft` 1. The Desert Rally copy keeps it: a direct hit leaves a full-health player on 1 HP | 7.2 |
 
-**Not built yet, each comes with its own step:** `MortarSpawnPoint` (5, only the mortar's block stands on the Skull), worm (6), gadget pads (7), magnet (8).
+**Not built yet, each comes with its own step:** gadget pads (7), magnet (8).
 
 **Still open, not needed for step 1:**
 - Bots can't reach a flag dropped in the middle of the track (about x −1.7..1.7), because they only cross on links (worked out from the NavMesh, not tested). It returns by itself after 10 s. Now more likely, because the train kills carriers there. Rishi to decide after playing.
 - The two outermost 8v8 spawn spots (z = ±6.9) can be seen from the Skull top through the shed exits, at 75.3 m or more. The rifle reaches 75 m, so nobody can be hit there today.
 - The spare spawn spot on the highway side (z = +6.9, slot 5) can be seen and shot from the highway and its ramp, about 50 m away. It is used by the 6th player of a team or by its 4th bot. The 5 placed spawns and the other 3 spare spots are hidden from there.
-- `BotSettings.rallyDistance` is 42 m, tuned for Ruined Town. Here it makes bot groups wait at x = ±34, inside mortar range and next to the magnet. Look at it in step 5.
-- `NetworkMortar` reads one `MortarSettings` from its prefab. Step 5 needs a way to pick the asset per map.
 
 ## 18. After Rishi's playtest of step 4 (2027-01-02, PC)
 
-**Approved:** boost pads and roadkill. **Not built yet:** the mortar. The block on the Skull is a placeholder until step 5.
+**Approved:** boost pads and roadkill. The rest of this section was built with step 5.
 
 | Request | Today | Change |
 |---|---|---|
 | Buggy health must be visible | Only the crew sees it, as a percentage in the "Get out" prompt | A bar above the buggy for others and a bigger one for the crew. Exact spec: `UI_DESIGN.md` 15.4 |
 | Shots at the crew hit the crew | The gunner can be hit. The driver's collider is off, so those shots hit the buggy | The aim decides: a shot that reaches the driver's or gunner's body damages that player, a shot that reaches the car damages the buggy. **The driver takes half damage, the gunner full damage** (Rishi, new field `driverDamageMultiplier` 0.5). Small arms against the buggy stay at ×0.5 |
 
-**Check when building the second one:**
+**Decided while building (Claude, Rishi to confirm after playing):**
+- **Explosions hit only the buggy, never the crew.** So nothing counts twice, and a wreck still kills everyone inside.
+- The driver's head and shoulders stick out 0.5 m above the buggy's box. That is the target.
+
+**Notes from planning:**
 - At half damage a driver takes 320 pistol damage, a buggy 800. Shooting the driver is still the fastest way to stop a buggy, so playtest it.
 - The driver's body must stick out enough to aim at, above the 1.5 m high buggy box.
 - When the driver dies, the buggy rolls out and the flag drops if they carried it. The gunner stays alive.

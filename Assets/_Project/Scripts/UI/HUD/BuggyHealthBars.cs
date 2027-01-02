@@ -24,7 +24,7 @@ namespace FlagBandits.UI
         private const float HeatBarHeight = 14f;
         private const float CrewBarGap = 16f;
         private const float HeatBarGap = 6f;
-        private const float HeatTextHeight = 40f;
+        private const float HeatTextLift = 26f;
         private const float Outline = 4f;
 
         private const float ShowSeconds = 4f;
@@ -275,7 +275,7 @@ namespace FlagBandits.UI
             crewBar.AddBuggyIcon(theme);
             crewBar.ShakesWhenHit = true;
             heatBar = UIHealthBar.Create("GunHeat", root, theme, new Vector2(CrewBarWidth, HeatBarHeight), Outline);
-            heatBar.AddText(theme, theme.minFontSize, HeatTextHeight);
+            heatBar.AddText(theme, theme.minFontSize, HeatTextLift);
 
             var healthBar = GetComponentInChildren<HudHealthWeaponBar>(true);
             if (healthBar == null) return;

@@ -190,6 +190,12 @@ namespace FlagBandits.Vehicles
             return IsBoosting;
         }
 
+        /// <summary>Throws the buggy straight up. Call it on the owner.</summary>
+        public void Launch(float upSpeed)
+        {
+            if (HasStateAuthority && !IsWrecked) motor.Launch(upSpeed);
+        }
+
         private void StopMoving()
         {
             motor.Stop();
