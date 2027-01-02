@@ -37,6 +37,7 @@
 - [ ] **Bots don't dodge buggies.**
 - [ ] **Bot difficulty needs a recheck:** players became faster on 2026-12-31, bots still run at 6.5 m/s.
 - [ ] **Joining a running Quick Play match is not controlled** (found by reading the code, not tested): rooms never close, so PLAY can put you into a match with seconds left. Two people joining at once can land in the same team. A team's only bot is removed even while it carries the flag. Fix: `docs/design/JOIN_RUNNING_MATCH.md`.
+- [ ] **Photon refuses new version names:** after several different `AppVersion` names in one evening, every further new name got `InvalidAuthentication`, while known names still worked (seen 2027-01-02, exact limit unknown). Don't give every APK or test its own version name.
 - [ ] **Photon disconnects:** the cause of the earlier drops (`DisconnectByServerReasonUnknown`) is unknown. If they come back, check the Photon dashboard.
 
 ## Open Questions
