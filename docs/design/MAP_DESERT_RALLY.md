@@ -534,7 +534,7 @@ Positions (worm holes, pads, bays, crane zones) are scene markers, not knobs.
 - [x] The driver closing the game leaves a usable buggy. (Two connections on one PC.)
 - [ ] 10 train passes with 6 bots: no bot dies on a crossing.
 - [ ] Nobody can get stuck (behind scrap heaps, under the kicker, in the track cut).
-- [ ] Under 150 draw calls on the busiest view.
+- [ ] Under 150 draw calls on the busiest view. (2027-01-02, editor, Mobile quality, 2 players: 223 to 237. First fix: make each buggy one mesh instead of 14 parts.)
 
 ## 15. Performance (low-end Android)
 
