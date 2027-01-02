@@ -121,8 +121,17 @@ namespace FlagBandits.Bots
             nextRepathTime = Time.time + settings.repathInterval;
         }
 
-        /// <summary>Advances movement by one network tick. Faces faceDirection if given, else the way it runs.</summary>
-        public void Tick(float deltaTime, bool isCarryingFlag, Vector3? faceDirection = null)
+        /// <summary>True if there is walkable ground in this flat direction to step aside.</summary>
+        public bool HasRoom(Vector3 direction)
+        {
+            return IsActive && agent.isOnNavMesh && !agent.Raycast(agent.nextPosition + direction * settings.dodgeRoom, out _);
+        }
+
+        /// <summary>
+        /// Advances movement by one network tick. Faces faceDirection if given, else the way it runs.
+        /// sidestep (flat, length 1) moves the bot that way for this tick instead of along its path.
+        /// </summary>
+        public void Tick(float deltaTime, bool isCarryingFlag, Vector3? faceDirection = null, Vector3? sidestep = null)
         {
             if (!IsActive) return;
 
@@ -145,8 +154,14 @@ namespace FlagBandits.Bots
                 return;
             }
 
+            if (sidestep.HasValue)
+            {
+                agent.velocity = Vector3.zero;
+                agent.Move(sidestep.Value * (agent.speed * deltaTime));
+            }
+
             PlaceFeetAt(agent.nextPosition);
-            TurnTowards(faceDirection ?? agent.velocity, deltaTime);
+            TurnTowards(faceDirection ?? sidestep ?? agent.velocity, deltaTime);
             CheckStuck(deltaTime);
         }
 

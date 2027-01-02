@@ -42,6 +42,10 @@ namespace FlagBandits.Gameplay
 
         [Tooltip("Damage at the outer edge of splashRadius")]
         public float minDamage = 25.0f;
+        [Tooltip("Damage to a buggy within directHitRadius of the blast centre. The crew is not hurt, only the buggy")]
+        public float vehicleDirectDamage = 200.0f;
+        [Tooltip("Damage to a buggy at the outer edge of splashRadius")]
+        public float vehicleEdgeDamage = 50.0f;
         public float selfDamageMultiplier = 0.5f;
         public float explosionImpulse = 550.0f;
         public LayerMask damageLayers = ~0;

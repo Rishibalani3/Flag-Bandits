@@ -36,6 +36,9 @@ namespace FlagBandits.Network
         [Tooltip("Human-readable labels matching availableMapScenes.")]
         public string[] availableMapLabels = new[] { "Ruined Town" };
 
+        [Tooltip("Largest team on each map, matching availableMapScenes. A map without an entry allows maxTeamSize.")]
+        public int[] maxTeamSizePerMap = new[] { 5 };
+
         [Header("Match Defaults")]
         public int defaultMatchTimeMinutes = 6;
         public int defaultCapturesToWin = 3;
@@ -52,7 +55,7 @@ namespace FlagBandits.Network
         public int minCapturesToWin = 1;
         public int maxCapturesToWin = 10;
         public int minTeamSize = 2;
-        [Tooltip("Largest team a Private Room host can pick. NetworkRoomState.MaxPlayers must be at least twice this.")]
+        [Tooltip("Largest team a Private Room host can pick on any map, see also maxTeamSizePerMap. NetworkRoomState.MaxPlayers must be at least twice this.")]
         public int maxTeamSize = 8;
 
         [Header("Lobby Start Rules")]
@@ -87,7 +90,13 @@ namespace FlagBandits.Network
         public int QuickPlayMaxPlayers => defaultTeamSize * 2;
         public int PrivateRoomMaxPlayers => maxTeamSize * 2;
 
-        public int ClampTeamSize(int value) => Mathf.Clamp(value, minTeamSize, maxTeamSize);
+        public int GetMaxTeamSize(int mapIndex)
+        {
+            bool hasEntry = maxTeamSizePerMap != null && mapIndex >= 0 && mapIndex < maxTeamSizePerMap.Length;
+            return hasEntry ? Mathf.Clamp(maxTeamSizePerMap[mapIndex], minTeamSize, maxTeamSize) : maxTeamSize;
+        }
+
+        public int ClampTeamSize(int value, int mapIndex) => Mathf.Clamp(value, minTeamSize, GetMaxTeamSize(mapIndex));
 
         public int ClampMapIndex(int index)
         {

@@ -3,6 +3,7 @@ using Fusion;
 using FlagBandits.Economy;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
+using FlagBandits.Vehicles;
 
 namespace FlagBandits.Bots
 {
@@ -17,10 +18,14 @@ namespace FlagBandits.Bots
     [RequireComponent(typeof(BotBrain))]
     [RequireComponent(typeof(BotCombat))]
     [RequireComponent(typeof(BotLoadout))]
+    [RequireComponent(typeof(BotPassenger))]
+    [RequireComponent(typeof(BotGunner))]
+    [RequireComponent(typeof(VehicleRider))]
     public class NetworkBot : NetworkBehaviour
     {
         // Move to spawn slightly before IsDead clears, so nobody sees the bot alive at its death spot.
         private const float RespawnTeleportLeadTime = 0.25f;
+        private const string LostLabel = "Got lost"; // kill feed
 
         [SerializeField] private BotSettings settings;
 
@@ -36,10 +41,14 @@ namespace FlagBandits.Bots
         private BotBrain brain;
         private BotCombat combat;
         private BotLoadout loadout;
+        private BotPassenger passenger;
+        private BotGunner gunner;
+        private VehicleRider rider;
+        private readonly BotDodge dodge = new BotDodge();
         private float nextThinkTime;
         private bool hasGoal;
         private BotGoal goal;
-        private bool warnedNoNavMesh;
+        private float lostTime;
 
         /// <summary>Attack or defend. Only up to date on the Master Client.</summary>
         public BotRole Role { get; private set; }
@@ -53,6 +62,9 @@ namespace FlagBandits.Bots
             brain = GetComponent<BotBrain>();
             combat = GetComponent<BotCombat>();
             loadout = GetComponent<BotLoadout>();
+            passenger = GetComponent<BotPassenger>();
+            gunner = GetComponent<BotGunner>();
+            rider = GetComponent<VehicleRider>();
         }
 
         public override void Spawned()
@@ -73,16 +85,6 @@ namespace FlagBandits.Bots
         public override void FixedUpdateNetwork()
         {
             if (!HasStateAuthority) return;
-
-            if (!motor.Activate(settings))
-            {
-                if (!warnedNoNavMesh)
-                {
-                    warnedNoNavMesh = true;
-                    Debug.LogWarning($"[NetworkBot] {name} has no NavMesh nearby at {transform.position}.");
-                }
-                return;
-            }
 
             var match = NetworkMatchManager.Instance;
             if (match != null && match.Object != null && match.Object.IsValid)
@@ -111,8 +113,16 @@ namespace FlagBandits.Bots
                 return;
             }
 
-            Think();
             bool isCarrying = NetworkFlag.IsPlayerCarryingAnyFlag(player);
+            if (rider.TickRide())
+            {
+                motor.Deactivate();
+                if (!health.IsDead && NetworkBuggy.TryGetRide(player, out NetworkBuggy ride, out _)) TickRiding(ride, isCarrying);
+                return;
+            }
+            if (!TryStandOnNavMesh(isCarrying)) return;
+
+            Think();
             combat.Tick(settings, Runner.DeltaTime, canFight: !motor.IsTraversingLink, isCarrying);
 
             // Carriers shoot while running home; everyone else stops to fight.
@@ -120,7 +130,48 @@ namespace FlagBandits.Bots
             else if (hasGoal) motor.SetGoal(goal.Position);
             else motor.Stop();
 
-            motor.Tick(Runner.DeltaTime, isCarrying, GetFaceDirection());
+            Vector3? sidestep = null;
+            if (!motor.IsTraversingLink && dodge.TryGetDirection(player, motor, settings, out Vector3 aside)) sidestep = aside;
+            motor.Tick(Runner.DeltaTime, isCarrying, GetFaceDirection(), sidestep);
+        }
+
+        // A buggy can leave a bot where nobody can walk, for example on the train track. Then it starts over at its base.
+        private bool TryStandOnNavMesh(bool isCarrying)
+        {
+            if (motor.Activate(settings))
+            {
+                lostTime = 0f;
+                return true;
+            }
+
+            lostTime += Runner.DeltaTime;
+            if (lostTime < settings.lostSeconds) return false;
+            lostTime = 0f;
+            Debug.LogWarning($"[NetworkBot] {name} has no NavMesh nearby at {transform.position}, moved to its base.");
+            // Dying drops the flag here. Moving home with it would score.
+            if (isCarrying) health.ApplyHazardDamage(health.MaxHealth, transform.position, LostLabel, LostLabel);
+            else MoveToSpawn();
+            return false;
+        }
+
+        // The buggy moves the bot. It only shoots, and gets out when it has something to do on foot.
+        private void TickRiding(NetworkBuggy ride, bool isCarrying)
+        {
+            hasGoal = false;
+            passenger.TickRide(ride, isCarrying, settings);
+            if (!isCarrying)
+            {
+                combat.ClearTarget();
+                gunner.Tick(ride, settings, Runner.DeltaTime);
+                return;
+            }
+
+            // Flag carriers leave the mounted gun alone and use their own weapon, like human carriers.
+            gunner.Clear();
+            combat.Tick(settings, Runner.DeltaTime, canFight: true, isCarrying);
+            Vector3 facing = combat.HasTarget ? combat.AimDirection : ride.transform.forward;
+            facing.y = 0f;
+            if (facing.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(facing);
         }
 
         // Null = face the way it runs.
@@ -135,6 +186,7 @@ namespace FlagBandits.Bots
         {
             motor.Stop();
             combat.ClearTarget();
+            gunner.Clear();
             brain.ResetPlans();
             hasGoal = false;
         }
@@ -190,6 +242,7 @@ namespace FlagBandits.Bots
             if (!BotManager.TryGetSpawn(player.PlayerTeam, BotIndex, out Vector3 position, out Quaternion rotation)) return;
 
             motor.Deactivate();
+            rider.ForgetRide();
             transform.SetPositionAndRotation(position, rotation);
             if (networkTransform != null) networkTransform.Teleport(position, rotation);
             motor.Activate(settings);

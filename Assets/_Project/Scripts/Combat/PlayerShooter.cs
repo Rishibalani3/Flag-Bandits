@@ -265,6 +265,7 @@ namespace FlagBandits.Combat
                         transform.position,
                         weaponSettings.maxRange
                     );
+                    totalDamage *= NetworkBuggy.GetShotDamageShare(victimNetHealth.GetComponent<NetworkPlayer>());
                 }
                 else if (target is NetworkBuggy buggy)
                 {
@@ -392,7 +393,7 @@ namespace FlagBandits.Combat
                 {
                     CrosshairUI.TriggerHitMarker();
                     UISoundEffects.PlayHitMarker(true);
-                    HudEvents.NotifyDamageDealt(bestHit.point, weaponSettings.damage, true);
+                    HudEvents.NotifyDamageDealt(bestHit.point, weaponSettings.damage * NetworkBuggy.GetStabDamageShare(bestTarget as Component), true);
                     SpawnImpactSpark(bestHit.point, bestHit.normal);
                 }
             }
@@ -640,7 +641,7 @@ namespace FlagBandits.Combat
             for (int i = 0; i < hits.Length; i++)
             {
                 Transform hitRoot = hits[i].transform.root;
-                if (hitRoot != rootTransform && (vehicleRoot == null || hitRoot != vehicleRoot))
+                if (hitRoot != rootTransform && (vehicleRoot == null || !vehicleRider.IsOwnCrew(hitRoot)))
                 {
                     closestHit = hits[i];
                     return true;

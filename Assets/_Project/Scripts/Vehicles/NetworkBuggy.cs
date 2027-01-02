@@ -22,9 +22,12 @@ namespace FlagBandits.Vehicles
         private const float EnterTolerance = 1.5f; // extra meters, because the owner sees other players a bit late
         private const float ParkedDistance = 2f;
         private const float MinSpeedForBoost = 0.5f; // m/s forwards
+        private const float VerticalSmoothing = 0.3f;
+        private const string WreckedByShots = "Buggy wreck"; // kill feed
 
         private static readonly List<NetworkBuggy> activeBuggies = new List<NetworkBuggy>();
         public static IReadOnlyList<NetworkBuggy> ActiveBuggies => activeBuggies;
+        private static readonly RaycastHit[] rideHits = new RaycastHit[24];
 
         [SerializeField] private VehicleSettings settings;
         [SerializeField] private GameObject visual;
@@ -56,6 +59,9 @@ namespace FlagBandits.Vehicles
         private VehicleMotor motor;
         private float nextClaimTime;
         private bool wasBoosting;
+        private bool hasTakenOver;
+        private float drawnHeight;
+        private float verticalSpeed; // as seen here while someone else owns the buggy
 
         public VehicleSettings Settings => settings;
         public MountedGun Gun { get; private set; }
@@ -118,6 +124,13 @@ namespace FlagBandits.Vehicles
         public override void FixedUpdateNetwork()
         {
             if (!HasStateAuthority) return;
+
+            if (!hasTakenOver)
+            {
+                // Taken over from another client: carry on from where the buggy is and as fast as it rolls.
+                hasTakenOver = true;
+                motor.TakeOver(Speed, verticalSpeed);
+            }
 
             if (Round != GetCurrentRound())
             {
@@ -233,6 +246,13 @@ namespace FlagBandits.Vehicles
             if (box.enabled != isIntact) box.enabled = isIntact;
             if (navObstacle != null && navObstacle.enabled != isIntact) navObstacle.enabled = isIntact;
             ShowBoost(isIntact && IsBoosting);
+            if (!HasStateAuthority)
+            {
+                hasTakenOver = false;
+                float height = transform.position.y;
+                if (Time.deltaTime > 0f) verticalSpeed = Mathf.Lerp(verticalSpeed, (height - drawnHeight) / Time.deltaTime, VerticalSmoothing);
+                drawnHeight = height;
+            }
 
             if (!HasStateAuthority && ShouldOwn() && Time.unscaledTime >= nextClaimTime)
             {
@@ -263,16 +283,73 @@ namespace FlagBandits.Vehicles
         /// <summary>Distance from a point to the outside of the body.</summary>
         public float GetDistance(Vector3 point) => Vector3.Distance(point, box.ClosestPoint(point));
 
-        /// <summary>True when this player could get in now. driverSeat tells which seat they would get.</summary>
+        /// <summary>
+        /// True when this player could get in now. driverSeat tells which seat they would get. Bots only ride as
+        /// gunner, and they make room for a human.
+        /// </summary>
         public bool HasSeatFor(NetworkPlayer player, out bool driverSeat)
         {
             driverSeat = !DriverId.IsValid;
-            if (IsWrecked || Round != GetCurrentRound() || player == null || player.IsDead || player.IsBot) return false;
-            if (!driverSeat && GunnerId.IsValid) return false;
+            if (IsWrecked || Round != GetCurrentRound() || player == null || player.IsDead) return false;
+            if (driverSeat && player.IsBot) return false;
+            if (!driverSeat && GunnerId.IsValid && (player.IsBot || !HasBotGunner())) return false;
 
             Team crew = GetCrewTeam();
             return crew == Team.None || crew == player.PlayerTeam;
         }
+
+        /// <summary>
+        /// The crew can be shot but the buggy takes every blast for them. Otherwise one grenade would count twice:
+        /// for the buggy and for everyone in it.
+        /// </summary>
+        public static bool IsShieldedFromBlast(NetworkPlayer player)
+        {
+            return TryGetRide(player, out NetworkBuggy ride, out _) && !ride.IsWrecked;
+        }
+
+        /// <summary>True for the body of someone in a buggy. It doesn't shield the buggy itself from a blast.</summary>
+        public static bool IsCrew(Collider collider) => IsShieldedFromBlast(collider.GetComponentInParent<NetworkPlayer>());
+
+        /// <summary>True if this is the buggy the player sits in, or the body of whoever sits beside them.</summary>
+        public static bool IsRideOf(NetworkPlayer player, Collider collider)
+        {
+            if (!TryGetRide(player, out NetworkBuggy ride, out _)) return false;
+            if (collider.transform.root == ride.transform) return true;
+            return TryGetRide(collider.GetComponentInParent<NetworkPlayer>(), out NetworkBuggy other, out _) && other == ride;
+        }
+
+        /// <summary>
+        /// Like Physics.Raycast, but whoever sits in a buggy sees and shoots past it and past the person beside them.
+        /// </summary>
+        public static bool RaycastPastRide(NetworkPlayer shooter, Vector3 start, Vector3 direction, out RaycastHit nearest, float distance, int layers)
+        {
+            if (!TryGetRide(shooter, out _, out _)) return Physics.Raycast(start, direction, out nearest, distance, layers, QueryTriggerInteraction.Ignore);
+            nearest = default;
+            float best = float.MaxValue;
+            int count = Physics.RaycastNonAlloc(start, direction, rideHits, distance, layers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (rideHits[i].distance >= best || IsRideOf(shooter, rideHits[i].collider)) continue;
+                best = rideHits[i].distance;
+                nearest = rideHits[i];
+            }
+            return best < float.MaxValue;
+        }
+
+        /// <summary>Share of a knife's damage that arrives, for the number the attacker sees. 0 for an own buggy.</summary>
+        public static float GetStabDamageShare(Component target)
+        {
+            if (target is NetworkBuggy buggy) return buggy.GetCrewTeam() == NetworkPlayer.LocalHumanPlayer.PlayerTeam ? 0f : buggy.settings.smallArmsMultiplier;
+            return target != null ? GetShotDamageShare(target.GetComponentInParent<NetworkPlayer>()) : 1f;
+        }
+
+        /// <summary>Share of a shot's damage this player takes: less for a driver, all of it for everyone else.</summary>
+        public static float GetShotDamageShare(NetworkPlayer player)
+        {
+            return TryGetRide(player, out NetworkBuggy ride, out bool isDriver) && isDriver ? ride.settings.driverDamageMultiplier : 1f;
+        }
+
+        private bool HasBotGunner() => NetworkPlayer.TryGetPlayer(GunnerId, out var gunner) && gunner.IsBot;
 
         public Team GetCrewTeam()
         {
@@ -309,7 +386,7 @@ namespace FlagBandits.Vehicles
         }
 
         /// <summary>
-        /// Grenades and the mortar call this on the attacker's own client, so the local player is the attacker.
+        /// Grenades call this on the thrower's own client, so the local player is the attacker.
         /// </summary>
         public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal)
         {
@@ -320,22 +397,41 @@ namespace FlagBandits.Vehicles
         /// Same for guns. Weapons of players on foot do less damage to a buggy, a mounted gun does all of it.
         /// Returns the damage done: 0 for a wreck or an own buggy.
         /// </summary>
-        public float TakeShot(float amount, bool fromMountedGun)
+        public float TakeShot(float amount, bool fromMountedGun) => TakeShotFrom(NetworkPlayer.LocalHumanPlayer, amount, fromMountedGun);
+
+        /// <summary>A bot's bullet hit this collider. Does nothing if it isn't a buggy.</summary>
+        public static void TakeBotShot(NetworkPlayer bot, Collider collider, float amount)
         {
-            NetworkPlayer attacker = NetworkPlayer.LocalHumanPlayer;
+            var buggy = collider.GetComponentInParent<NetworkBuggy>();
+            if (buggy != null) buggy.TakeShotFrom(bot, amount, false);
+        }
+
+        public float TakeShotFrom(NetworkPlayer attacker, float amount, bool fromMountedGun)
+        {
             if (IsWrecked || attacker == null || attacker.Object == null || !attacker.Object.IsValid) return 0f;
             if (GetCrewTeam() == attacker.PlayerTeam) return 0f;
 
             float damage = fromMountedGun ? amount : amount * settings.smallArmsMultiplier;
-            RPC_ReceiveDamage(damage, attacker.PlayerTeam, attacker.Object.Id);
+            RPC_ReceiveDamage(damage, attacker.PlayerTeam, attacker.Object.Id, WreckedByShots);
             return damage;
         }
 
+        /// <summary>
+        /// Explosions whose owner isn't the one who fired, such as the mortar. Returns false for a wreck or a
+        /// buggy of the attacker's own team. attacker can be null when they have left the game.
+        /// </summary>
+        public bool TakeBlast(float amount, Team attackerTeam, NetworkPlayer attacker, string label)
+        {
+            if (IsWrecked || attackerTeam == Team.None || GetCrewTeam() == attackerTeam) return false;
+            RPC_ReceiveDamage(amount, attackerTeam, attacker != null ? attacker.Object.Id : default, label);
+            return true;
+        }
+
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
-        private void RPC_ReceiveDamage(float amount, Team attackerTeam, NetworkId attackerId)
+        private void RPC_ReceiveDamage(float amount, Team attackerTeam, NetworkId attackerId, NetworkString<_16> label)
         {
             if (GetCrewTeam() == attackerTeam) return;
-            ApplyDamage(amount, attackerTeam, attackerId, "", "Buggy wreck");
+            ApplyDamage(amount, attackerTeam, attackerId, "", label.ToString());
         }
 
         /// <summary>Damage from the map, such as the train. Call it on the owner.</summary>

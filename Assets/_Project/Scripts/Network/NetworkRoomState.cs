@@ -163,6 +163,14 @@ namespace FlagBandits.Network
             };
         }
 
+        /// <summary>False when a team already has more people than this map allows. Bots don't count, they make room.</summary>
+        public bool FitsOnMap(int mapIndex)
+        {
+            if (settings == null) return true;
+            GetTeamCounts(out int teamA, out int teamB);
+            return Mathf.Max(teamA, teamB) <= settings.GetMaxTeamSize(mapIndex);
+        }
+
         public int GetMaxBotsForTeam(Team team)
         {
             if (Object == null || !Object.IsValid) return 0;
@@ -362,8 +370,9 @@ namespace FlagBandits.Network
             {
                 MatchTimeMinutes = settings.ClampTimeMinutes(timeMinutes);
                 CapturesToWin = settings.ClampCaptures(capturesToWin);
-                TeamSize = settings.ClampTeamSize(teamSize);
-                MapIndex = settings.ClampMapIndex(mapIndex);
+                int newMap = settings.ClampMapIndex(mapIndex);
+                if (FitsOnMap(newMap)) MapIndex = newMap;
+                TeamSize = settings.ClampTeamSize(teamSize, MapIndex);
             }
             else
             {

@@ -130,6 +130,7 @@ namespace FlagBandits.Editor
 
                 root.AddComponent<BotMotor>();
                 root.AddComponent<BotPickupFinder>();
+                root.AddComponent<BotPassenger>();
                 root.AddComponent<BotBrain>();
 
                 var loadout = new SerializedObject(root.AddComponent<BotLoadout>());
@@ -139,6 +140,7 @@ namespace FlagBandits.Editor
                 loadout.ApplyModifiedPropertiesWithoutUndo();
 
                 root.AddComponent<BotCombat>();
+                root.AddComponent<BotGunner>();
 
                 var so = new SerializedObject(root.AddComponent<NetworkBot>());
                 so.FindProperty("settings").objectReferenceValue = settings;

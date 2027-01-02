@@ -122,6 +122,11 @@ namespace FlagBandits.UI
             "Watch the 15m minimum range ring when aiming the Clock Tower mortar."
         };
 
+        // Track desert-rally
+        [Header("Buggy")]
+        public string buggyHealthFormat = "{0} / {1}";
+        public string gunHot = "GUN HOT";
+
         /// <summary>Takes the real team. Returns the name this viewer sees: own team BLUE, enemy RED.</summary>
         public string GetTeamName(Team team)
         {
