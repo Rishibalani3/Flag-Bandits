@@ -1,5 +1,6 @@
 using UnityEngine;
 using Fusion;
+using FlagBandits.Economy;
 using FlagBandits.Gameplay;
 using FlagBandits.Network;
 
@@ -60,6 +61,7 @@ namespace FlagBandits.Bots
             if (HasStateAuthority && player != null)
             {
                 player.SetPlayerName($"Bot {BotIndex + 1}");
+                player.SetCosmetics(EconomyService.PickBotLoadout());
             }
         }
 

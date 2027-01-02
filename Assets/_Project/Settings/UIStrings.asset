@@ -71,7 +71,16 @@ MonoBehaviour:
   defeatTitle: DEFEAT
   drawTitle: DRAW
   mvpLabel: MVP
-  doubleCoinsAd: "2x COINS \u2014 Watch Ad"
+  doubleCoinsAd: 2x COINS (ad in menu)
+  coinsFormat: +{0} coins
+  coinsFinishFormat: '{0} finish'
+  coinsWinFormat: '{0} win'
+  coinsDrawFormat: '{0} draw'
+  coinsFlagsFormat: '{0} flags'
+  coinsCapped: daily limit
+  coinsJoinedTooLate: Joined too late for coins
+  coinsWasAway: 'No coins: you were away'
+  coinsDailyCap: Daily match coins reached
   controlsTab: Controls
   audioTab: Audio
   graphicsTab: Graphics
@@ -82,6 +91,25 @@ MonoBehaviour:
   sprintHint: 'Push to the edge
 
     to sprint'
+  ageQuestion: When were you born?
+  monthPlaceholder: Month
+  yearPlaceholder: Year
+  continueButton: CONTINUE
+  ageBlocked: Sorry, you can't play Flag Bandits yet.
+  closeButton: CLOSE
+  monthNames:
+  - January
+  - February
+  - March
+  - April
+  - May
+  - June
+  - July
+  - August
+  - September
+  - October
+  - November
+  - December
   loadingTips:
   - "Flag carriers are slow \u2014 escort them!"
   - You can only use your pistol while carrying the enemy flag.

@@ -350,7 +350,7 @@ through walls or at teammates. Settings: **Off / Light (default) / Strong**.
 | State | Move | Fire stick | Jump | Grenade | Swap | Context |
 |---|---|---|---|---|---|---|
 | Normal | ✓ | ✓ | ✓ | ✓ | ✓ | if prompt |
-| Flag carrier | ✓ (no sprint) | pistol only | ✓ | 🔒 | 🔒 | if prompt |
+| Flag carrier (**changed 2027-01-02, 15.3**) | ✓ (no sprint) | every weapon | ✓ | **DROP FLAG** | ✓ | if prompt |
 | On ladder | climbs | aims only (dim) | jump off | 🔒 | ✓ | hidden |
 | Mortar | moves reticle | **tap = fire mortar**; drag moves the reticle (`delta × 0.6`, existing mortar gain); no edge turn | hidden | hidden | hidden | **EXIT** |
 | Dead / respawn | hidden | hidden | hidden | hidden | hidden | hidden |
@@ -545,8 +545,8 @@ desktop. Touch controls stay hidden unless touch is detected (existing
 ### 8. Flag Carrier State
 - Screen border glows in the enemy flag's color.
 - Top banner: "YOU HAVE THE FLAG — GET HOME!"
-- Big arrow to your base; Fire is limited to the basic gun (other
-  weapon icons greyed out).
+- Big arrow to your base. Since 2027-01-02 a carrier may use every weapon
+  and drop the flag, see 15.3. Grenades stay locked.
 
 ### 9. Feedback
 - Hit marker: white X; red X + "ding" on a kill
@@ -580,6 +580,49 @@ desktop. Touch controls stay hidden unless touch is detected (existing
 - Error / Reconnect / Confirm leave: centered panel, title, message,
   max 2 buttons. Dim the background to 60% black.
 - Toasts (small, top center, 2s) for minor info ("Code copied").
+
+### 15. Additions of 2027-01-02 (exact spec, overrides older sections)
+Sizes are reference px at 1920×1080. [T] values live in a settings asset. Colors and fonts come from `UITheme`, texts from `UIStrings`.
+
+#### 15.1 Sprint you can see
+| Part | Rule |
+|---|---|
+| Camera | While you really sprint (sprint on and faster than 7 m/s), the field of view grows by **8°** [T] in 0.2 s and goes back in 0.25 s. Never while aiming the mortar or sitting in a buggy. Aiming gain stays the same |
+| Dust | A small puff at the feet every 0.3 s on the ground, for every sprinting player within 25 m. One shared pool, at most 24 pieces, no light |
+| Sprint button | Rules and sizes: `MAP_SKY_ISLANDS.md` 17.4. It counts for **every** map |
+| Setting | Settings → Controls (touch only), new row under "Move stick": **Sprint: Stick edge / Sprint button**. Default Stick edge. Key `FB_SprintMode` |
+| Hint | With the button on, the sprint hint says "Drag up to the button to sprint" |
+
+#### 15.2 Weapon dock with four weapons
+- Order and desktop keys: **1 pistol, 2 rifle, 3 shotgun, 4 knife**, G grenade. The knife moves from key 3 to key 4. Q and the mouse wheel go through all owned weapons.
+- Same card size as today. The dock grows by one card and stays centered.
+- **Desktop:** all cards show, a missing gun is dimmed with "EMPTY", as today. **Touch:** a card for a gun you don't own is hidden, so there are 2 to 4 cards.
+- Swap (touch) goes through pistol → rifle → shotgun → knife and skips what you don't own.
+- When a gun is empty, you switch to the other big gun if it has ammo, otherwise to the pistol.
+- Picking up a gun you don't own puts it in your hand. The "Swap gun" prompt is gone, because both fit.
+
+#### 15.3 Flag carrier
+- All weapon cards work. A rifle or shotgun card shows a small "SLOW" tag (32 px, `accent`) while you carry the flag.
+- If `carrierCanUseBigGuns` is off, rifle and shotgun get the lock icon as today.
+- **Drop flag, touch:** the Grenade button becomes DROP FLAG while you carry (flag icon, label "DROP", ring in `accent`). **Hold 0.4 s** [T]: a ring fills, then the flag drops. Letting go earlier does nothing. Same place and id as the Grenade button, so saved layouts keep working.
+- **Drop flag, desktop:** hold **G** for 0.4 s. Prompt text while carrying: "Hold G to drop the flag", for the first 3 s and again after damage for 2 s.
+- Toast after dropping: "FLAG DROPPED". The top banner goes away.
+
+#### 15.4 Buggy health
+| | For others | For the crew |
+|---|---|---|
+| Where | 40 px above the buggy on the screen | Bottom center, 16 px above the health bar |
+| Size | 180 × 18, dark outline 4 | 452 × 36, buggy icon left, text "320 / 400" (32 px) |
+| Color | `teamBlue` / `teamOrange` as seen by you (`TeamView`), `textDim` when empty | `success`, below 30% `danger` with a slow pulse |
+| When | For 4 s after it was damaged, or while your crosshair is on it. Up to 60 m, never through walls | While you sit in it |
+| Movement | White trail when it loses health, like the player bar | The same, plus a 0.25 s shake |
+
+- **Gun heat, gunner only:** 452 × 14 bar right above the crew bar, `accent`, turning `danger` when overheated, with the text "GUN HOT" (32 px).
+- The prompt is only "[E] Get out" / "Get out" again, without the percentage and the heat.
+- Built in code like `DamageNumberOverlay` (own component, pooled, at most 6 bars). `GameHUD.prefab` is not changed for it.
+
+#### 15.5 Not specified yet, don't build
+Sign-in (`[SAVE MY PROGRESS]` and its gift popup, `SHOP_ECONOMY.md` 8.5). The jetpack fuel display (`MAP_SKY_ISLANDS.md` 17.5 and 17.6).
 
 ## Components (prefabs in Prefabs/UI/)
 PrimaryButton, SecondaryButton, IconButton, Panel, Popup, Toast,

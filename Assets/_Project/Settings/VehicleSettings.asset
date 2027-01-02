@@ -26,6 +26,12 @@ MonoBehaviour:
   gravity: -20
   maxStep: 0.5
   maxSlope: 30
+  boostSpeed: 26
+  flagBoostSpeed: 22
+  boostSeconds: 1.2
+  roadkillMinSpeed: 9
+  roadkillDamage: 160
+  roadkillHeight: 1.5
   maxHealth: 400
   smallArmsMultiplier: 0.5
   respawnSeconds: 20
@@ -36,3 +42,4 @@ MonoBehaviour:
   gunnerSeat: {x: 0, y: 1.4, z: -0.9}
   thirdBuggyMinTeamSize: 8
   extraCameraDistance: 3
+  faceFrontSeconds: 0.4

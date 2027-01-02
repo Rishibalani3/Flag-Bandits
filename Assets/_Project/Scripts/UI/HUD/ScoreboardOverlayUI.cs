@@ -26,6 +26,8 @@ namespace FlagBandits.UI
         private const string RowFormat = "{0}<pos=37%>{1}<pos=52%>{2}<pos=59%>{3}<pos=66%>{4}<pos=77%>{5}<pos=92%>{6}";
 
         private readonly List<NetworkPlayer> sorted = new List<NetworkPlayer>();
+        private readonly List<int> blueBadges = new List<int>();
+        private readonly List<int> orangeBadges = new List<int>();
         private bool toggledOpen;
         private float nextRefreshTime;
 
@@ -39,7 +41,7 @@ namespace FlagBandits.UI
         // Room for the extra columns and eight rows per team.
         private void WidenLayout()
         {
-            if (panelRoot != null) ((RectTransform)panelRoot.transform).sizeDelta = new Vector2(1740f, 640f);
+            if (panelRoot != null) ((RectTransform)panelRoot.transform).sizeDelta = new Vector2(1800f, 640f);
             PlaceColumn(blueScoreHeaderText, -430f);
             PlaceColumn(blueRowsText, -430f);
             PlaceColumn(orangeScoreHeaderText, 430f);
@@ -113,6 +115,8 @@ namespace FlagBandits.UI
             orangeLines.AppendLine(header);
 
             sorted.Clear();
+            blueBadges.Clear();
+            orangeBadges.Clear();
             foreach (var p in NetworkPlayer.ActivePlayers)
             {
                 if (p != null && p.Object != null && p.Object.IsValid) sorted.Add(p);
@@ -123,12 +127,22 @@ namespace FlagBandits.UI
             {
                 string row = BuildRow(p);
                 Team shownTeam = TeamView.ToDisplay(p.PlayerTeam);
-                if (shownTeam == Team.TeamA) blueLines.AppendLine(row);
-                else if (shownTeam == Team.TeamB) orangeLines.AppendLine(row);
+                if (shownTeam == Team.TeamA)
+                {
+                    blueLines.AppendLine(row);
+                    blueBadges.Add(p.Cosmetics.Badge);
+                }
+                else if (shownTeam == Team.TeamB)
+                {
+                    orangeLines.AppendLine(row);
+                    orangeBadges.Add(p.Cosmetics.Badge);
+                }
             }
 
             if (blueRowsText != null) blueRowsText.text = blueLines.ToString();
             if (orangeRowsText != null) orangeRowsText.text = orangeLines.ToString();
+            ScoreboardBadges.Show(blueRowsText, blueBadges);
+            ScoreboardBadges.Show(orangeRowsText, orangeBadges);
         }
 
         private static int GetScore(NetworkPlayer p)

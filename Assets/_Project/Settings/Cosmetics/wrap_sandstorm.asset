@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a7506fd31d447f0a724072887b44272, type: 3}
+  m_Name: wrap_sandstorm
+  m_EditorClassIdentifier: Assembly-CSharp::FlagBandits.Economy.CosmeticItem
+  id: wrap_sandstorm
+  networkId: 4
+  slot: 1
+  displayName: Sandstorm
+  description: 
+  icon: {fileID: 0}
+  rarity: 0
+  priceType: 1
+  playProductId: 
+  packItems: []
+  prefab: {fileID: 0}
+  material: {fileID: 2100000, guid: a4c238c6fdedc7a4bbea37d1792b7722, type: 2}

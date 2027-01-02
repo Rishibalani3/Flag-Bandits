@@ -521,8 +521,8 @@ The retention limits follow the median and top-quarter figures in section 5. The
 | 2 | Move the season pass to after soft launch? | **Accepted by Rishi, 30 Dec 2026**, behind the D30 gate |
 | 3 | Replace the login streak with "any 3 days this week", and drop the free spin? | Yes to both |
 | 4 | Promise that coins and chests can never be bought? | Yes, and write it into `AGENTS.md` |
-| 5 | Keep one queue, with special modes replacing the normal one? | Yes |
-| 6 | Tag bots openly? | Yes |
+| 5 | Keep one queue, with special modes replacing the normal one? | **Accepted by Rishi, 2 Jan 2027** |
+| 6 | Tag bots openly? | **Accepted by Rishi, 2 Jan 2027** |
 | 7 | Minimum age: 13 and up, or accept Google's Families rules? | 13 and up |
 | 8 | What happens to under-13s at the age question? | Do not let them in at first; it is the simplest safe choice |
 | 9 | Non-personalised ads for everyone, accepting lower income? | Yes |

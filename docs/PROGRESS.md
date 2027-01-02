@@ -1,12 +1,12 @@
 # PROGRESS — Flag Bandits
 
-## Active session: YES — Claude Code, Opus 5.6, 2026-12-31
+## Active session: YES — parallel run since 2027-01-02, rules and tracks in `docs/PARALLEL_RUN.md`. Lead: Claude Code, Opus 5.6
 
 ## Current Status
 
-- Phase: 10 (Mobile). Rishi confirmed the phone-test fixes (frozen match, Leave, fire drag). The new touch controls of 2026-12-31 need a phone test.
+- Phase: 10 (Mobile). Rishi confirmed the phone-test fixes (frozen match, Leave, fire drag). Phone test of 2027-01-02: good, except that sprint is hard to notice and the ping is about 150 ms.
 - Done: Phases 0–9 verified; Phase 10: lag, Quick Play, camera, touch controls, layout editor with presets, pop-ups, team colours, ping, player stats, 8v8 private rooms (tested in the editor, see the log).
-- Next up: phone test of the new APK (sprint, grenade aim + cancel, opacity, hints; also internet off, Android back, layout editor dragging, frame rate).
+- Next up: Rishi's requests of 2027-01-02 (see Backlog). Not confirmed one by one in the phone test: internet off, Android back, layout editor dragging, frame rate, 8v8.
 - Photon Fusion 2.1.3 imported (Assets/Photon/); App ID set in Fusion Hub; PhotonAppSettings gitignored.
 - Unity version installed: 6000.3.29f1 (6.3 LTS) — keep team on 6000.3.29f1 per AGENTS.md
 - Blockers: None! Note: HyperOS 3.0 blocks `adb install` (`INSTALL_FAILED_USER_RESTRICTED`) — fastest sideload is `adb push Builds\FlagBandits-test.apk /sdcard/Download/` and tap in File Manager.
@@ -14,17 +14,33 @@
 
 ## Next session
 
-- Task: Phase 10 — add what Rishi finds in the phone test of the 2026-12-31 APK to "Phone test findings" below. **Log only, don't fix, until Rishi says so** (2026-12-31). All phones need the same APK. Optional leftovers of `UI_DESIGN.md` §7: Fixed move stick, base follows thumb, axis snap, aim assist setting, lock icons.
+- Rishi's requests of 2027-01-02 (Backlog): clearer sprint first, then speed by gun in hand + grenade damage, then two big guns + dropping the flag. Exact UI: `UI_DESIGN.md` section 15. These, Desert Rally, the jetpack, the shop and launch documents run in parallel now, see `docs/PARALLEL_RUN.md`. Tool: Claude Code → Opus, High.
+- Every phone needs the same APK. Newest: `C:\UnityBuilds\APKs\FlagBandits_2027-01-02_1505_9b3ff9d.apk`.
+- Shop: step 4 (shop screen). Tool: Claude Code → Sonnet, Medium.
+- Sky Islands: Rishi tried the jetpack (good, but it flies too far): apply `MAP_SKY_ISLANDS.md` section 18 to the prototype, then a Ruined Town bot match with the new movement. Tool: Claude Code → Opus, High.
+- Desert Rally: step 4 approved by Rishi (boost pads, roadkill). Next is step 5 (mortar + bots riding as gunner), plus section 18. Tool: Claude Code → Opus, High.
+- Task: Phase 10 — add what Rishi finds in phone tests to "Phone test findings" below. **Log only, don't fix, until Rishi says so** (2026-12-31). All phones need the same APK. Optional leftovers of `UI_DESIGN.md` §7: Fixed move stick, base follows thumb, axis snap, aim assist setting, lock icons.
 - Tool: Claude Code → Opus, High for lag or netcode issues; Antigravity → Flash, Medium for UI touch-ups.
 
 ## Phone test findings (log only, fix when Rishi says so)
 
 <!-- - [ ] YYYY-MM-DD | what happened | where / how to repeat it | phone -->
-- None yet for the 2026-12-31 APK.
+- [ ] 2027-01-02 | Sprint is hard to notice: only the arrow was seen, no difference felt | Move stick past 80%. Everything below that is a walk, so most of the time you already sprint, and the camera does not react | Rishi's phone
+- [ ] 2027-01-02 | Ping about 150 ms, steady | Same Wi-Fi as the laptop, which measured 82 ms on 2026-12-30. See Known Problems | Rishi's phone
+- Everything else felt good (Rishi, 2027-01-02, assumed to be the APK `9b3ff9d`).
+
+## Known Problems
+
+- [ ] **Phone ping about 150 ms**, cause unknown. The APK uses the `in` server. To find out: compare phone and PC at the same moment, then try 5 GHz Wi-Fi and mobile data on the phone.
+- [ ] **Draw calls on Desert Rally:** 223 to 237 with 2 players, budget 150. First fix: make each buggy one mesh instead of 14 parts.
+- [ ] **Automatic guns fire slower at a low frame rate:** the mounted gun does 11 shots/s at 60 FPS and about 10 at 30 FPS (calculated) instead of 12.
+- [ ] **Bots don't dodge buggies.**
+- [ ] **Bot difficulty needs a recheck:** players became faster on 2026-12-31, bots still run at 6.5 m/s.
+- [ ] **Photon disconnects:** the cause of the earlier drops (`DisconnectByServerReasonUnknown`) is unknown. If they come back, check the Photon dashboard.
 
 ## Open Questions
 
-- None. Both map specs (Desert Rally, Sky Islands) were answered by Rishi on 2026-12-31.
+- Income target: how much a month, and by when, makes the game worth continuing? Decide before the soft launch. Rough middle case: $292 a month at 10,000 installs a month.
 
 ## Backlog — Combat Balance, Game Feel & Engagement
 
@@ -32,7 +48,30 @@
 - [ ] **Android build pipeline:** `.\tools\build-android.ps1` works (steps 1 to 3 of `docs/design/ANDROID_BUILD_PIPELINE.md`). Left: test the phone copy, step 4 (build by itself after a merge), step 5 (signing key before the Play Store).
 
 ### Rooms
-- [ ] **Revisit room sizes:** Private Rooms go up to 8v8 for now (`RoomSettings.maxTeamSize`), Quick Play stays 5v5. Decide the final sizes after playtests: Ruined Town was designed for 5v5, and 16 players need a frame-rate check on cheap phones.
+- [ ] **Team size per map (decided 2027-01-02):** Ruined Town at most 5v5, also in Private Rooms, other maps up to 8v8. Today `RoomSettings.maxTeamSize` is one value (8) for every map, so it has to become one per map. 16 players still need a frame-rate check on cheap phones.
+
+### Rishi's requests, 2027-01-02 (not built)
+All numbers are starting values for settings assets.
+- [ ] **Make sprint easy to notice:** slight camera zoom-out, dust at the feet, and a CoD-style sprint button that can be switched on in Settings (`UI_DESIGN.md` 15.1).
+- [ ] **Slower with a big gun in hand**, walking and sprinting. Pistol and knife always run at full speed, whatever else is carried. Bots follow the same rule.
+
+  | In hand | Factor | Walk | Sprint |
+  |---|---|---|---|
+  | Pistol, knife | 1.00 | 6.0 | 9.0 |
+  | Rifle | 0.94 | 5.6 | 8.5 |
+  | Shotgun | 0.91 | 5.5 | 8.2 |
+  | Rifle, while also carrying the shotgun | 0.94 × 0.95 | 5.4 | 8.0 |
+  | Shotgun, while also carrying the rifle | 0.91 × 0.95 | 5.2 | 7.8 |
+
+- [ ] **Carry rifle and shotgun together:** 4 weapons (pistol, rifle, shotgun, knife) plus grenades. Today there is one slot for a big gun. Also changes: pickups, dropped weapons, Swap, the weapon dock, `BotLoadout`.
+- [ ] **Drop the flag on purpose**, so a carrier can fight. Needs a button. The player who dropped it can't take it again for 1.5 s (today 0.5 s for everyone). Own team touching it still sends it home, and it still returns after 10 s.
+- [ ] **Carrier weapons (decided 2027-01-02):** pistol or knife at 4.5 m/s, rifle 3.8, shotgun 3.7 (factor of the gun × 0.9). Never a sprint, no grenades. `CTFSettings.carrierCanUseBigGuns` turns the big guns off again. On Sky Islands a carrier in the air always moves at 4.5 m/s (section 18).
+- [ ] **Grenade damage 85 → 100**, so two grenades kill a full-health player (160 HP) if both land within about 1.1 m. At 85 it works only within 0.35 m.
+- [ ] **Shotgun: keep as it is, check in a playtest.** It already fires 8 spreading pellets of 12 damage each. Calculated for a well-aimed shot: kills in 2 shots up to 4 m, 3 at 6 m, 4 at 8 m, 7 at 10 m. This matches Rishi's wish of 2 to 3, at most 4.
+- [ ] **Jetpack:** shorter range, faster refill (`MAP_SKY_ISLANDS.md` section 18).
+- [ ] **Buggy:** visible health, and the crew can be hit directly (`MAP_DESERT_RALLY.md` section 18).
+- [ ] **Optional sign-in with a gift, unique names, Google age check** (`SHOP_ECONOMY.md` 8.5 and section 9).
+- [ ] **Coins from 110 s:** change `minSeconds` in `EconomySettings.asset` from 120 to 110.
 
 ### Combat & Balance (Rishi's notes — tune in Phase 9 / ScriptableObjects)
 - [x] **Auto-healing (HP regen):** implemented in `HealthSettings.cs` + `NetworkHealth.cs` (`FixedUpdateNetwork`, State Authority). `HealthSettings_Player.asset`: `enableRegen: true`, `regenDelaySeconds: 4`, `regenRatePerSecond: 20`, `flagCarrierRegenMultiplier: 0.5`. Disabled on dummies (`HealthSettings_Dummy.asset`).
@@ -98,6 +137,22 @@
 - 2026-12-30: Room size: Quick Play 5v5, Private Rooms up to 8v8 chosen by the host (Rishi). A Private Room closes itself while it is full for the chosen size.
 - 2026-12-30: Launch money model accepted by Rishi: cosmetics at direct prices + opt-in rewarded ads, no paid currency; season pass only after soft launch. Decisions 3–13 in `docs/design/MONETIZATION_RESEARCH.md` are open.
 - 2026-12-30: Player score = 100 kill, +50 if the victim carried a flag, 50 taking the enemy flag from its base, 300 capture (`CTFSettings`).
+- 2027-01-02: Rishi started a parallel run: several sessions at once, each in its own worktree and branch, commits but no push and no merge. Rules in `docs/PARALLEL_RUN.md`.
+- 2027-01-02: Flag carriers may hold every weapon, slower with a rifle or shotgun, and can drop the flag (Rishi). Replaces "basic gun only".
+- 2027-01-02: Sprint on touch: the stick edge stays the default, a sprint button can be switched on in Settings (Rishi).
+- 2027-01-02: A player who dies with rifle and shotgun drops both (Rishi).
+- 2027-01-02: Desert Rally appears in Private Rooms once step 5 works. Quick Play stays on Ruined Town (Rishi). Replaces "out of all menus" of 2026-12-31.
+- 2027-01-02: A shot at the driver of a buggy does half damage, the gunner takes full damage (Rishi).
+- 2027-01-02: One Quick Play queue for everyone, and bots keep their BOT tag (Rishi). Special modes replace the normal one for a while instead of adding a queue.
+- 2027-01-02: The free confetti and the bought capture effects stay as they are (Rishi).
+- 2027-01-02: A match pays coins from 110 s instead of 120 s (Rishi). The asset still says 120.
+- 2027-01-02: Ruined Town is 5v5 at most, also in Private Rooms. Other maps go up to 8v8 (Rishi). Replaces "Private Rooms up to 8v8" of 2026-12-30. Not in the code yet.
+- 2027-01-02: Holding a rifle or shotgun makes you slower, pistol and knife never do (Rishi). Not built.
+- 2027-01-02: Signing in stays optional; signing in gives a gift (Rishi). Not built.
+- 2027-01-02: Rishi owns the Photon App ID for now. Shared accounts with Akshay (Photon, AdMob, Play Store) are discussed later. Settle who owns the Play Store account before creating it.
+- 2027-01-02: Desert Rally step 4 approved: boost pads and roadkill feel good (Rishi, on PC).
+- 2027-01-02: `AGENTS.md` now has the rule "coins and chests can never be bought", approved on 2026-12-31.
+- 2027-01-01: Being run over is decided on the victim's own client, against the buggy as drawn there, so a jump over it works as it looks to the person who jumps. The driver sees the kill about 0.2 s after contact (measured at 108 ms ping).
 - 2027-01-01: A dead player's rifle or shotgun drops with the ammo that was left, on every map (Rishi). It stays 15 s. Picked up automatically with no big gun or the same one, otherwise E to swap. The pistol, knife and grenades don't drop.
 - 2026-12-31: Map 2 = Desert Rally, before Sky Islands. Section 16 of `MAP_DESERT_RALLY.md` answered (Rishi): foot rifle + shotgun pads, carrier may drive, crew dies with the buggy, empty buggies can be stolen, roadkill 160, all three hazards (magnet last), burning oil planned, hazard and explosive damage x1.6 for 160 HP, a third buggy per team in 8v8. The map stays out of all menus and phone builds until Rishi says so.
 - 2026-12-30: Results screen: PLAY AGAIN is now REMATCH in the same room (restart delay 5 -> 10 s). Bots react slower and aim worse in a player's first 2 matches when they are the only human.
@@ -110,6 +165,51 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2027-01-02 | Docs - Rishi's playtest feedback and requests | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: logged the phone test, the Desert Rally and jetpack playtests, known problems, decisions and new requests. Exact UI spec for the new buttons and bars. Rules and two scripts for the parallel run (`tools/unity-slot.ps1`, `tools/setup-worktree.ps1`). No game code or settings changed.
+- Checked in the code for it: sprint, weapon and grenade values, ping display, buggy seats, jetpack. Shotgun, grenade and jetpack distances are calculated, not measured in the game.
+- Files changed: `PROGRESS.md`, `AGENTS.md` (team size per map, coin rule), `UI_DESIGN.md` (section 15), `MAP_DESERT_RALLY.md` (18), `MAP_SKY_ISLANDS.md` (18), `MAP_RUINED_TOWN.md`, `SHOP_ECONOMY.md` (1, 5.1, 8, 9, 14)
+- Bugs/Notes: The mortar Rishi tried on Desert Rally is only a placeholder block. It comes with step 5.
+
+### 2027-01-02 | Tools - APK build guide and small script fix | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: `ANDROID_BUILD_PIPELINE.md` starts with a quick guide (who does what, commands, where things are, problems) and matches the scripts again. `build-android.ps1` copies the newest APK to the phone when a commit has more than one.
+- Tested: the choice with dummy files, and a real run for `1c37d63` that found its APK and did not build. Not tested: copying to a real phone.
+- Files changed: `docs/design/ANDROID_BUILD_PIPELINE.md`, `tools/build-android.ps1`
+
+### 2027-01-02 | Shop step 3 - hats, wrap, effect, badge online | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: 5 test items (Cooking Pot, Straw Hat, Sandstorm wrap, Coin Shower, Raccoon Paw) seen by everyone: hat on the head, wrap on all weapons, effect at the scorer's flag stand, badge in the lobby, on the scoreboard and on Results. Bots wear random common items. Nothing shows while `coinsEnabled` is off.
+- How: `NetworkPlayer` syncs one number for the four slots, unknown items show the standard look. Items in `Settings/Cosmetics/`, limits and prices in `CosmeticCatalog.asset`. "Flag Bandits > Setup Cosmetics" adds missing parts (safe to run again), "Check Cosmetics" measures the fairness limits.
+- Tested in the editor: two connections over the real server (late join, change during the match about 0.2 s, unknown items, effects of both teams, death and respawn), camera, carried flag (21 cm gap), buggy, teams at 50 m, Results and rematch on Ruined Town and Desert Rally, a normal match with coins off, 0 errors.
+- Files changed: new `PlayerCosmetics`, `CosmeticCatalog`, `CosmeticItem`, `CosmeticLoadout`, `EquipmentStore`, `CaptureEffectPlayer`, `ScoreboardBadges`, `CosmeticsSetup`, `CosmeticsChecker`, `HatShapes`; `Player.prefab`, `Bot.prefab`, `PlayerCard.prefab`, `NetworkPlayer`, `NetworkBot`, `NetworkMatchManager`, `NetworkRoomState`, `RoomModels`, `WeaponVisuals`, `GameHudUI`, `UIPlayerCard`, `ScoreboardOverlayUI` and others
+- Bugs/Notes: New synced data, so every phone needs the same new APK. Not tested: phone, two real devices, 8v8 frame rate and draw calls. The buggy's gun can pass through the driver's hat (looks only). Item numbers are permanent: 1-12 coin items, 13-17 money items, 18-20 Supporter Pack, 21 Rookie badge.
+
+### 2027-01-02 | Shop step 2 - match coins | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: finished matches pay coins (finish, win or draw, flags, 400 a day), saved on the device for development only. Results shows the breakdown or why nothing was paid. Values in `EconomySettings.asset`. Players see no coins yet; "Flag Bandits > Testing > Show Coins In Editor" shows them in the editor only.
+- Tested: 19 rule checks outside Unity; in the editor win, loss, draw, idle, late joiner, daily cap, same match twice, restart, 0 errors.
+- Files changed: new `EconomyService`, `LocalBackend`, `MatchCoinRules`, `MatchRewardReporter` and others in `Scripts/Economy/`, `MatchCoinsPill`, `EconomyTestMenu`; `PlayerStats`, `ResultsOverlayUI`, `EconomySettings`, `UIStrings`, `UITheme`
+- Bugs/Notes: Open question for Rishi: a 2-minute match counts as 119.97 s and pays nothing under the 120 s rule; 110 s would fix it. Not tested: phone, touch, Private Room.
+
+### 2027-01-01 | Shop step 1 - age question | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: after the splash the game asks for birth month and year. Under 13 is blocked for 30 days, everyone else is asked once. Only the age band and the day of a block are saved. Values in `AgeGateSettings.asset`, texts in `UIStrings.asset`.
+- Tested: 17 rule checks outside Unity; in the editor all age cases of SHOP_ECONOMY.md section 13, restart while blocked, retry after 30 days, back button, Quick Play afterwards, 0 errors.
+- Files changed: new `AgeGate`, `AgeRules`, `AgeGateSettings`, `AgeGateUI`, `AgeGateSetup`; `MenuController`, `UIStrings`, `EconomyLocator`, `MainMenuCanvas.prefab`
+- Bugs/Notes: Not tested on a phone or in WebGL. After "Setup Menus" or "Setup Private Room UI", run "Setup Age Question" again. Check before release: `submitAnalytics` (hardware statistics) is on in ProjectSettings.
+
+### 2027-01-01 | Shop step 0 - hide fake coins | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done: Results hides the coins pill and the ad button while `EconomySettings.coinsEnabled` is off. The ad button also needs `adsEnabled`.
+- Tested in the editor: Quick Play on Ruined Town, Results layout, rematch, all four switch combinations, 0 errors.
+- Files changed: new `EconomySettings`, `EconomyLocator` and their assets; `ResultsOverlayUI` (commit a39483e)
+
+### 2027-01-01 | Map 2 - Desert Rally step 4 (boost pads, mounted gun, roadkill) | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
+- Done:
+  1. Boost pads on both highway halves: 26 m/s for 1.2 s (22 with the flag), full throttle by itself. Braking or a crash ends it. Flames and a placeholder sound.
+  2. Mounted gun: the gunner fires it instead of their own weapons, except the flag carrier (pistol). It overheats after 48 shots, then locks for 2.5 s. The barrel glows; heat and buggy health show in the "Get out" prompt.
+  3. Roadkill: from 9 m/s a buggy kills enemies it hits. Teammates are safe, empty buggies are harmless.
+- Tested in the editor: 20 of 20 jumps with random speed and angle, half with the flag; no pad = falls. 10 roadkill cases, a real player standing, walking and jumping. Gun damage, heat, flag, getting out and in, own buggy. Two connections on one PC at 108 ms. All four normal weapons on Ruined Town. No errors from the game.
+- Files changed: new `BoostPad`, `MountedGun`, `Roadkill`, `WeaponSettings_VehicleMG.asset`; `NetworkBuggy`, `VehicleMotor`, `VehicleRider`, `VehicleSettings`, `PlayerShooter`, `WeaponLoadout`, `WeaponSettings`, `WeaponType`, `NetworkShooter`, `UISoundEffects`, `VehicleSetup`, `DesertRallyBlockoutBuilder`, `Buggy.prefab`, `Map_DesertRally.unity`
+- Bugs/Notes: New synced data, so every phone needs the same new APK. Not tested: phone, touch, two people in one buggy, 8v8. **All automatic guns fire slower at a low frame rate** (a shot waits for the next frame): the mounted gun does 11 shots/s at 60 FPS instead of 12, about 10 at 30 FPS by calculation. Bots don't dodge buggies.
+- Retest 2027-01-02, together with shop steps 1 and 2: 13 of 13 checks passed (also the real way in and out, shooting during a jump, a wreck with the flag, a new round during a boost). **Draw calls are over budget:** 223 to 237 in the editor with the Mobile quality level and only 2 players (budget 150). The 4 buggies cost about 42, the UI about 31.
 
 ### 2027-01-01 | Weapons dropped on death | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done: a dead player's or bot's rifle or shotgun lies on the ground for 15 s with its ammo and blinks for the last 3 s. At most 10 at once, gone in a new round. Bots use them too. Numbers in `PickupSettings.asset` (`dropWeaponOnDeath` turns it off).

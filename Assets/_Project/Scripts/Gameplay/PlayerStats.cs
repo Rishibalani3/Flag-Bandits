@@ -1,5 +1,6 @@
 using UnityEngine;
 using Fusion;
+using FlagBandits.Economy;
 using FlagBandits.Network;
 
 namespace FlagBandits.Gameplay
@@ -35,6 +36,7 @@ namespace FlagBandits.Gameplay
         private NetworkPlayer player;
         private float matchEndedAt = -1f;
         private bool recorded;
+        private readonly MatchRewardReporter rewards = new MatchRewardReporter();
 
         public int Score
         {
@@ -72,6 +74,7 @@ namespace FlagBandits.Gameplay
         private void RecordWhenMatchEnds(NetworkMatchManager match)
         {
             if (player.IsBot) return;
+            rewards.Track(match);
             if (match.State != MatchState.Ended)
             {
                 matchEndedAt = -1f;
@@ -83,6 +86,7 @@ namespace FlagBandits.Gameplay
             if (recorded || Time.unscaledTime - matchEndedAt < RecordDelaySeconds) return;
             recorded = true;
             MatchHistory.RecordMatch(this, match.WinningTeam == player.PlayerTeam);
+            rewards.Report(match, this, player.PlayerTeam);
         }
 
         /// <summary>Credits a player from any client. The owner applies it.</summary>

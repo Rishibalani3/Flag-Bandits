@@ -2,7 +2,9 @@
 
 > **v2, 2026-12-31:** all 8 questions answered by Rishi (section 16), numbers checked against the
 > current game (160 HP, 32 ticks/s, 8v8 rooms), touch jetpack added (section 17), build order split
-> into small steps (section 14). Nothing is built yet. **Start with step 1: the jetpack prototype.**
+> into small steps (section 14). The jetpack prototype (step 1) exists in its own worktree, not on `main`.
+>
+> **2027-01-02:** Rishi tried the prototype. **Section 18 overrides the flying speed and refill in 2.1, 2.2, 12 and 17.**
 >
 > Post-MVP map. Build it **exactly** as written. If a number
 > looks wrong or two objects overlap badly, write it under PROGRESS.md → "Open
@@ -46,8 +48,8 @@ Falling always kills. Everything above is a way to *almost* fall.
 | Fuel | **1.6 s** of thrust. **Carrier 0.8 s** (locked half-fuel rule) | |
 | Thrust / gravity | 34 up / −20 m/s² | |
 | Max climb speed | 7.5 m/s | |
-| Refuel | only while grounded: after 0.2 s, at 1.6 fuel-seconds per second | A carrier is full after 0.7 s, a normal player after 1.2 s |
-| Speed in the air | unchanged: 6 walk / 9 sprint / 4.5 carrier m/s | Touch players sprint by pushing the move stick to the edge, so their normal air speed is 9. Carriers can't sprint |
+| Refuel (**changed in section 18**) | only while grounded: after 0.2 s, at 1.6 fuel-seconds per second | A carrier is full after 0.7 s, a normal player after 1.2 s |
+| Speed in the air (**changed in section 18**) | unchanged: 6 walk / 9 sprint / 4.5 carrier m/s | Touch players sprint by pushing the move stick to the edge, so their normal air speed is 9. Carriers can't sprint |
 | Jump helpers | existing: 0.10 s late jump after an edge, 0.12 s early jump before landing | A press within 0.10 s of leaving an edge is a normal jump and costs no fuel |
 
 Picking up the flag cuts your fuel to 0.8 s at once if you have more.
@@ -699,3 +701,25 @@ Only the options Rishi picks go in.
 | 7.8 State rules | New rows: "In the air", "Out of fuel" and "Cannon" (same as Mortar) |
 | 7.12 Hints | With option C, the sprint hint changes from "Push to the edge to sprint" to "Drag up to the button to sprint", on every map. A flying hint that shows only on this map, for example "Tap JUMP, then push the stick to the edge to fly" |
 | 7.7 / 7.8 Sniper zoom | **No touch button exists for zoom.** This map has no hand grenade pickups, so the Grenade button could become ZOOM while you hold the sniper. Rishi to decide before step 13 |
+
+## 18. After Rishi's first try of the jetpack (2027-01-02, PC)
+
+**Good:** the jetpack feels right. **Problem:** without the flag you can fly over two platforms at once. **Wish:** the tank should refill much faster.
+
+**Why:** a sprinting player flies about 32 m, but the gaps are 7 to 8.5 m. On the real map that skips whole islands: Home → Donut is 29 m and K1 → K3 is 26.5 m.
+
+| Value | Was | New start value [T] | Result (calculated) |
+|---|---|---|---|
+| Top flying speed (new field `maxFlySpeed`) | 9 when sprinting | **6 m/s**, from the moment the jetpack burns until you land | Reach about 21 to 23 m, so no island can be skipped |
+| `refuelDelay` | 0.2 s | **0.1 s** | |
+| `refuelPerSecond` | 1.6 | **4** | Full after 0.5 s (normal), 0.3 s (carrier) |
+
+- A carrier's reach stays 11 m, so the hops in 2.3 and the half-fuel rule don't change.
+- A jump **without** the jetpack keeps the sprint speed. Boost rings are faster than the limit on purpose.
+- Where this file says a carrier has to wait 0.7 s before the next hop, it is now 0.3 s.
+- **Measure again in the test scene:** lanes 1 to 9, and "takes off again at once and falls". **Calculate again before step 10:** the Ring Run times for sprinting (7.2).
+
+**Falling kills (confirmed to Rishi):** the map is separate islands at different heights, with nothing between them. Build step 4 adds it. The test scene only puts you back at the start.
+
+**Slower with a big gun (PROGRESS.md → Backlog):** it also counts in the air. With a shotgun the reach is about 19 m, which is enough for every gap.
+**Carriers may hold big guns (Rishi, 2027-01-02):** at 3.7 to 3.8 m/s their reach drops to about 9 m, and hops of 8 m or more are no longer safe. So on this map a carrier in the air must always move at 4.5 m/s, whatever they hold.

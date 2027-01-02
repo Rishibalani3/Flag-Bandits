@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Fusion;
+using FlagBandits.Economy;
 using FlagBandits.Player;
 using FlagBandits.Combat;
 using FlagBandits.Gameplay;
@@ -27,6 +28,10 @@ namespace FlagBandits.Network
         [Networked] public NetworkString<_16> PlayerName { get; set; }
         /// <summary>Owner's round trip to the Photon server in milliseconds. 0 = unknown.</summary>
         [Networked] public int PingMs { get; set; }
+        /// <summary>Worn items as one number, written by the owner. See CosmeticLoadout.</summary>
+        [Networked] private int CosmeticsCode { get; set; }
+
+        public CosmeticLoadout Cosmetics => CosmeticLoadout.FromCode(CosmeticsCode);
 
         public bool IsDead => networkHealth != null && (bool)networkHealth.IsDead;
         public bool IsCarryingFlag { get; private set; }
@@ -54,6 +59,18 @@ namespace FlagBandits.Network
             {
                 PlayerName = displayName;
             }
+        }
+
+        public void SetCosmetics(CosmeticLoadout loadout)
+        {
+            if (Object == null || !Object.IsValid || !HasStateAuthority) return;
+            CosmeticsCode = loadout.ToCode();
+            ApplyCosmetics();
+        }
+
+        private void ApplyCosmetics()
+        {
+            if (playerCosmetics != null) playerCosmetics.Apply(Cosmetics);
         }
 
         /// <summary>Finds the human player owned by a client. Never returns a bot.</summary>
@@ -105,6 +122,7 @@ namespace FlagBandits.Network
         private WeaponLoadout weaponLoadout;
         private WeaponVisuals weaponVisuals;
         private VehicleRider vehicleRider;
+        private PlayerCosmetics playerCosmetics;
 
         private Renderer playerRenderer;
         private Color originalColor = Color.white;
@@ -171,6 +189,7 @@ namespace FlagBandits.Network
             weaponLoadout = GetComponent<WeaponLoadout>();
             weaponVisuals = GetComponent<WeaponVisuals>();
             vehicleRider = GetComponent<VehicleRider>();
+            playerCosmetics = GetComponent<PlayerCosmetics>();
 
             if (networkHealth != null)
             {
@@ -181,6 +200,8 @@ namespace FlagBandits.Network
             }
 
             ApplyTeamVisual(PlayerTeam);
+            if (HasStateAuthority && !IsBot) SetCosmetics(EconomyService.MyLoadout);
+            else ApplyCosmetics();
 
             if (NetworkMatchManager.Instance != null && NetworkMatchManager.Instance.Object != null && NetworkMatchManager.Instance.Object.IsValid)
             {
@@ -309,6 +330,10 @@ namespace FlagBandits.Network
                     {
                         if (LocalHumanPlayer == this) TeamView.SetLocalTeam(PlayerTeam);
                         ApplyTeamVisual(PlayerTeam);
+                    }
+                    else if (change == nameof(CosmeticsCode))
+                    {
+                        ApplyCosmetics();
                     }
                 }
             }
@@ -466,6 +491,7 @@ namespace FlagBandits.Network
             if (playerRenderer != null) playerRenderer.enabled = false;
             if (charController != null) charController.enabled = false;
             weaponVisuals?.SetVisible(false);
+            if (playerCosmetics != null) playerCosmetics.SetVisible(false);
         }
 
         private void HandleRespawnVisual()
@@ -477,6 +503,7 @@ namespace FlagBandits.Network
             }
             if (charController != null) charController.enabled = true;
             weaponVisuals?.SetVisible(true);
+            if (playerCosmetics != null) playerCosmetics.SetVisible(true);
         }
 
         private void HandleLocalDeath(Vector3 deathPos)

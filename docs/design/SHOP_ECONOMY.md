@@ -26,10 +26,13 @@ Background and sources: `MONETIZATION_RESEARCH.md` ("the report"). Look and comp
 | 10 | First country | India first without the money shop, then the shop and a few higher-income countries | 2026-12-31 |
 | 11 | CrazyGames, if it insists on ads between matches | Ask them in writing first. If they insist: only after the results screen, on their site only, or skip the site | 2026-12-31 |
 | New | Players are still capsules, so what is sold first? | Hats, weapon skins, capture effects and badges first. Outfits and poses once a character model exists | 2026-12-31 |
+| New | A match pays from which length? | 110 s, was 120. A full 2-minute match counts as 119.97 s and paid nothing | 2027-01-02 |
+| New | Is signing in required? | No. Signing in gives a gift (section 8.5) | 2027-01-02 |
 
-**Still open, and they do not block this spec:** 5 (one queue), 6 (bot tags), 13 (income target).
-**Reminder for Rishi, decision 12:** settle in writing who owns the Play, Photon and AdMob accounts and how
-income is shared, **before** step 9 creates the first paid product.
+**Accepted 2027-01-02:** 5 (one queue) and 6 (bot tags). **Still open, does not block this spec:** 13 (income target).
+**Decision 12, for now (2027-01-02):** Rishi owns the Photon App ID. Shared accounts with Akshay are discussed later. Settle in
+writing who owns the Play, Photon and AdMob accounts and how income is shared, **before** the Play account is
+created and before step 9 creates the first paid product.
 
 ---
 
@@ -182,7 +185,7 @@ Poses and emotes: coin items at the normal rarity prices.
 **When a match pays.** All three must be true:
 
 1. The match reached its end while the player was in the room.
-2. The player was in that round for at least 120 s [T]. Late joiners get the full amount.
+2. The player was in that round for at least 110 s [T]. Late joiners get the full amount.
 3. The player was not idle: some input in at least half of the round's 10-second blocks [T].
 
 Quick Play against bots and private rooms pay the same. The crowd is small at first, and friends' rooms should not feel punished.
@@ -421,7 +424,7 @@ Right: weekly gift with 3 dots, chest progress "3 / 5" with `[ODDS]`, and bonus 
 ### 8.1 Server: Unity Gaming Services
 Free at this size (report, section 4). The project is not linked to a Unity Cloud project yet.
 
-- **Sign-in:** anonymous, automatic, after the age question.
+- **Sign-in:** anonymous, automatic, after the age question. Linking a Google account is optional (8.5).
 - **Storage:** Cloud Save **Protected** data. The player can read it; only server code can write it.
 - **Logic:** one Cloud Code C# module, `Economy`. On Unity 6.3 it uses the older `.ccmr` module format (`.ccmu` needs 6000.5+).
 
@@ -435,7 +438,7 @@ Free at this size (report, section 4). The project is not linked to a Unity Clou
 | `VerifyPurchase(productId, token)` | Asks Google, then adds or removes the item |
 | `DeleteMyData` | Deletes the player's data |
 
-**Server checks:** every ID counts once, so a repeat returns the first answer. Reports at least 120 s apart. At most 55 coins a match
+**Server checks:** every ID counts once, so a repeat returns the first answer. Reports at least 110 s apart. At most 55 coins a match
 and 400 a day. The client sends what happened, **never an amount of coins**.
 
 **What this does not stop:** a cheater can still report matches that never happened, up to 400 coins a day. That is acceptable because
@@ -462,6 +465,19 @@ Add one small networked value to `NetworkPlayer`: hat, wrap, effect and badge as
 Each item has a permanent `networkId` (1 to 255; 0 = default). An unknown number shows the default, so old builds do not break.
 `LobbyPlayerInfo` needs the badge number for player cards.
 
+### 8.5 Optional sign-in, gift and unique names (requested by Rishi, 2027-01-02, not built)
+
+| Topic | Rule |
+|---|---|
+| Guests | Play everything and earn everything. The game never blocks or nags them |
+| Signing in | `[SAVE MY PROGRESS]` in Settings → Account links the anonymous player to Google Play Games. Coins and items then survive a new phone |
+| Gift, once per account | An exclusive badge plus 150 coins [T]. The badge is a new item and needs the next free permanent number (22) |
+| Welcome gift | Stays for everyone (150 coins + Rookie badge), signed in or not |
+| Unique names | Unity's service adds a number to each name, for example `Bandit#1234`. Show the number only where two players could be mixed up, such as the profile and a later friends list |
+
+- Only looks and coins as a gift, never anything that helps in a match.
+- Build it with step 9, or with step 7 if the Play account exists by then. The badge needs art (step 6).
+
 ---
 
 ## 9. Age, consent and privacy
@@ -471,6 +487,7 @@ This is my reading of the rules, not legal advice.
 | Topic | Do this |
 |---|---|
 | Age check | Under 13 until the whole birth month has passed, because only month and year are known |
+| Google's age data (Rishi's idea, 2027-01-02) | Only as an **extra** check, never instead of our question. Google's Play Age Signals can return 0-12, 13-15, 16-17 or 18+, but in most places only if the player shares it. No answer = our own question decides. A game sign-in alone gives no age. **[CHECK]** India, APKs from outside the Play Store, a Unity plugin, and what the data may be used for |
 | What is stored | Only the band: `Under13`, `Teen` (13 to 17) or `Adult`. Never the birth date. Never sent to analytics |
 | Under 13 | Blocked on this device. Asked again after 30 days [T], because phones are shared in families. **[CHECK]** the number with a lawyer |
 | Teens and adults | Same game, same shop, same ads |
@@ -604,6 +621,7 @@ Asset packs: note each licence in `docs/ASSETS.md` and make sure it allows selli
 | Lowest allowed price in India | Rishi, in Play Console | Step 9 |
 | How non-personalised ads are switched off, and ad supply without the advertising ID | Builder | Step 8 |
 | CrazyGames: are ads between matches required? | Rishi, by email | Web release |
+| Play Age Signals: does it answer in India, and for what may it be used? | Builder | The sign-in of 8.5 |
 | Do real matches pay about 40 coins? | First 100 test matches | 3a |
 
 **Sources checked for this spec, 31 December 2026**

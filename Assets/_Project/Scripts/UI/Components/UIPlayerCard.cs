@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using FlagBandits.Economy;
 using FlagBandits.Gameplay;
 
 namespace FlagBandits.UI
@@ -18,6 +19,9 @@ namespace FlagBandits.UI
         [SerializeField] private GameObject botTagObj;
         [SerializeField] private TMP_Text botTagText;
         [SerializeField] private Image readyIcon;
+        [SerializeField] private Image badgeIcon;
+
+        private const float BadgeGap = 12f;
 
         private void Awake()
         {
@@ -31,7 +35,8 @@ namespace FlagBandits.UI
             bool isReady,
             bool isBot,
             bool isEmpty = false,
-            UIStrings strings = null)
+            UIStrings strings = null,
+            int badge = 0)
         {
             if (theme == null) theme = UITheme.LoadFallback();
 
@@ -70,6 +75,23 @@ namespace FlagBandits.UI
                 readyIcon.sprite = isReady ? theme.checkSprite : theme.crossSprite;
                 readyIcon.color = isReady ? theme.success : theme.textDim;
             }
+
+            ShowBadge(isEmpty ? 0 : badge);
+        }
+
+        // Sits right behind the name, whatever its length.
+        private void ShowBadge(int badge)
+        {
+            if (badgeIcon == null || nameText == null) return;
+            Sprite sprite = EconomyService.GetBadgeIcon(badge);
+            badgeIcon.gameObject.SetActive(sprite != null);
+            if (sprite == null) return;
+
+            badgeIcon.sprite = sprite;
+            RectTransform nameRect = nameText.rectTransform;
+            RectTransform badgeRect = badgeIcon.rectTransform;
+            float nameWidth = Mathf.Min(nameText.GetPreferredValues(nameText.text).x, nameRect.rect.width);
+            badgeRect.anchoredPosition = new Vector2(nameRect.offsetMin.x + nameWidth + BadgeGap + badgeRect.rect.width * 0.5f, 0f);
         }
     }
 }
