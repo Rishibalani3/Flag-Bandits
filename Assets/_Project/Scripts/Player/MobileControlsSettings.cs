@@ -73,6 +73,10 @@ namespace FlagBandits.Player
         [Tooltip("Layers that block line of sight to a target")]
         public LayerMask aimAssistSightLayers = ~0;
 
+        [Header("Jetpack")]
+        [Tooltip("Size (reference px) of the fuel ring around the Jump button")]
+        [Min(0f)] public float jumpFuelRingSize = 164f;
+
         [Header("Layout Presets (reference px from the side and bottom edges)")]
         [Tooltip("Four-finger layout: jump and swap under the right index finger, grenade under the left")]
         public List<MobileControlPlacement> clawPreset = new List<MobileControlPlacement>

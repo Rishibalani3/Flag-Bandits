@@ -86,6 +86,10 @@ namespace FlagBandits.Player
         [Tooltip("Touch stick and aim assist values. Code defaults are used when empty")]
         public MobileControlsSettings mobileControls;
 
+        [Header("Jetpack")]
+        [Tooltip("Only used on maps whose MapRules turn the jetpack on. Code defaults are used when empty")]
+        public JetpackSettings jetpack;
+
         [Header("Fall & Boundaries")]
         [Tooltip("Y-level below which the player resets back to spawn")]
         public float fallResetY = -10f;

@@ -161,5 +161,12 @@ namespace FlagBandits.UI
             // halfway cost tall phones 10% of the height, which made panels overlap.
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         }
+
+        // Track "jetpack": fuel display (UI_DESIGN.md section 16)
+        [Header("Jetpack Fuel")]
+        public float fuelArcSize = 142f;
+        public float fuelArcDegrees = 100f;
+        public Sprite thinRingSprite;
+        public Sprite flameSprite;
     }
 }

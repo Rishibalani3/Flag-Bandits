@@ -48,6 +48,8 @@ namespace FlagBandits.Editor
                     return Mathf.Min(AlphaAA(60f - r), AlphaAA(r - 44f));
                 });
 
+            GenerateJetpackSprites(theme);
+
             theme.diamondSprite = CreateSprite("Diamond", 128, 128, Vector4.zero,
                 (x, y, w, h) =>
                 {
@@ -232,6 +234,33 @@ namespace FlagBandits.Editor
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        /// <summary>Thin ring of the fuel display, and the flame shown while the move stick flies.</summary>
+        public static void GenerateJetpackSprites(FlagBandits.UI.UITheme theme)
+        {
+            theme.thinRingSprite = CreateSprite("ThinRing", 256, 256, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    float r = new Vector2(x - w * 0.5f, y - h * 0.5f).magnitude;
+                    return Mathf.Min(AlphaAA(124f - r), AlphaAA(r - 106f));
+                });
+
+            theme.flameSprite = CreateSprite("Flame", 128, 128, Vector4.zero,
+                (x, y, w, h) =>
+                {
+                    Vector2 p = new Vector2(x - w * 0.5f, y - h * 0.5f);
+                    float outer = AlphaDrop(p, -50f, 104f, 34f);
+                    float core = AlphaDrop(p, -42f, 50f, 15f);
+                    return outer * (1f - core);
+                });
+        }
+
+        /// <summary>A drop with a round bottom and a pointed top.</summary>
+        private static float AlphaDrop(Vector2 p, float bottom, float height, float halfWidth)
+        {
+            float t = Mathf.Clamp01((p.y - bottom) / height);
+            return AlphaAA(halfWidth * Mathf.Sin(Mathf.PI * Mathf.Pow(t, 0.6f)) - Mathf.Abs(p.x));
         }
 
         public static void GenerateAllFonts(FlagBandits.UI.UITheme theme)

@@ -101,6 +101,10 @@ namespace FlagBandits.UI
             return true;
         }
 
+        /// <summary>The Jump button is down. Only the jetpack uses it.</summary>
+        public static bool JumpHeld { get; private set; }
+        public static void SetJumpHeld(bool held) => JumpHeld = held;
+
         public static void TriggerReloadPressed()
         {
             reloadJustPressed = true;
@@ -163,6 +167,7 @@ namespace FlagBandits.UI
             isFirePressed = false;
             fireJustPressed = false;
             jumpJustPressed = false;
+            JumpHeld = false;
             reloadJustPressed = false;
             contextJustPressed = false;
             isGrenadeHeld = false;

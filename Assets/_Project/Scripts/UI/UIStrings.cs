@@ -149,5 +149,12 @@ namespace FlagBandits.UI
             if (loadingTips == null || loadingTips.Length == 0) return string.Empty;
             return loadingTips[Random.Range(0, loadingTips.Length)];
         }
+
+        // Track "jetpack": how to fly (UI_DESIGN.md section 16.4)
+        [Header("Jetpack Hints")]
+        public string flyHintBoth = "Hold JUMP, or push\nto the edge to fly";
+        public string flyHintJump = "Hold JUMP\nto fly";
+        public string flyHintStick = "Tap JUMP, then push\nto the edge to fly";
+        public string flyHintDesktop = "Hold SPACE in the air to fly";
     }
 }

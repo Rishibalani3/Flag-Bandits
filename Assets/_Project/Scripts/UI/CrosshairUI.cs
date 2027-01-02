@@ -7,6 +7,8 @@ namespace FlagBandits.UI
     public class CrosshairUI : MonoBehaviour
     {
         public static CrosshairUI Instance { get; private set; }
+        /// <summary>Middle of the screen. Hidden with the crosshair. Null when there is none.</summary>
+        public static RectTransform Root => Instance != null ? Instance.crosshairRoot : null;
 
         [Header("Theme")]
         [SerializeField] private UITheme theme;
