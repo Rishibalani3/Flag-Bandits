@@ -34,7 +34,7 @@
 ## Backlog — Combat Balance, Game Feel & Engagement
 
 ### Tools
-- [ ] **Android build pipeline:** `.\tools\build-android.ps1` works (steps 1 to 3 of `docs/design/ANDROID_BUILD_PIPELINE.md`). Left: test the phone copy, step 4 (build by itself after a merge), step 5 (signing key before the Play Store).
+- [ ] **Android build pipeline:** `.\tools\build-android.ps1` works (steps 1 to 3 of `docs/design/ANDROID_BUILD_PIPELINE.md`), and `.github/workflows/android-release.yml` is added for `v*` tag GitHub Releases (needs GitHub Secrets + first tag run). Left: test the phone copy, run a tagged CI release on GitHub, step 4 (local post-merge check), step 5 (signing key before the Play Store).
 
 ### Rooms
 - [ ] **Revisit room sizes:** Private Rooms go up to 8v8 for now (`RoomSettings.maxTeamSize`), Quick Play stays 5v5. Decide the final sizes after playtests: Ruined Town was designed for 5v5, and 16 players need a frame-rate check on cheap phones.
@@ -116,6 +116,12 @@
 - Files changed:
 - Bugs/Notes:
 -->
+
+### 2027-01-02 | Tools — GitHub Actions tag-release APK workflow | Author: Rishi | Tool: Antigravity
+- Done: Added `.github/workflows/android-release.yml` (Unity `6000.3.29f1` Android APK build on `v*` tag push or manual dispatch, LFS checkout, `containerRegistryImageVersion: 4`, `AndroidApiLevel35`, `AndroidManifest.xml` + `lib/arm64-v8a/libil2cpp.so` APK check, artifact upload, and GitHub Release attachment) plus `tools/CIPhotonSetup.cs` pre-build Photon config guard. Updated `docs/design/ANDROID_BUILD_PIPELINE.md` §7.
+- Tested: Validated workflow YAML via PyYAML (`yaml.safe_load`) and compile-checked `tools/CIPhotonSetup.cs` with Unity `6000.3.29f1` Roslyn against `Assembly-CSharp-Editor` / Fusion DLLs (`CompileExit=0`). Not yet tested: live GitHub Actions workflow run (needs GitHub Secrets configured and a tag push).
+- Files changed: `.github/workflows/android-release.yml`, `tools/CIPhotonSetup.cs`, `docs/design/ANDROID_BUILD_PIPELINE.md`, `docs/PROGRESS.md`
+- Bugs/Notes: Debug-signed sideload APK for GitHub Releases (no Play Store keystore). Photon `AppIdFusion` + free Unity Personal license (`UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`) stay out of git via GitHub Repository Secrets. Region fallback defaults to `in`.
 
 ### 2027-01-02 | Tools - APK build guide and small script fix | Author: Rishi | Tool: Claude Code | Model: Opus 5.6
 - Done: `ANDROID_BUILD_PIPELINE.md` starts with a quick guide (who does what, commands, where things are, problems) and matches the scripts again. `build-android.ps1` copies the newest APK to the phone when a commit has more than one.
