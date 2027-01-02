@@ -15,6 +15,9 @@ namespace FlagBandits.Player
         [Header("References")]
         [SerializeField] private Transform cameraTransform;
 
+        // Covers frames without a network tick
+        private const float SprintMemorySeconds = 0.1f;
+
         private CharacterController controller;
         private PlayerInput playerInput;
         private WeaponLoadout weaponLoadout;
@@ -30,6 +33,7 @@ namespace FlagBandits.Player
         private float jumpBufferTimer;
         private float coyoteTimer;
         private Vector2 lastInput;
+        private float lastSprintTime = float.NegativeInfinity;
 
         private LadderZone activeLadder;
         private float ladderDetachCooldown;
@@ -43,6 +47,8 @@ namespace FlagBandits.Player
 
         public bool IsGrounded => isGrounded;
         public bool IsMoving { get; private set; }
+        /// <summary>Sprint is on and the body really moves that fast, so not against a wall.</summary>
+        public bool IsSprinting => Time.time - lastSprintTime < SprintMemorySeconds;
         public bool IsClimbingLadder => activeLadder != null;
         public bool IsOperatingMortar => isOperatingMortar;
         /// <summary>Set by VehicleRider while this player sits at a buggy's wheel.</summary>
@@ -356,7 +362,14 @@ namespace FlagBandits.Player
             }
             if (weaponLoadout != null) targetSpeed *= weaponLoadout.MoveSpeedFactor;
 
+            Vector3 start = transform.position;
             controller.Move(moveDirection * (targetSpeed * deltaTime));
+            if (isSprinting)
+            {
+                Vector3 step = transform.position - start;
+                step.y = 0f;
+                if (step.magnitude > settings.sprintMinSpeed * deltaTime) lastSprintTime = Time.time;
+            }
             return moveDirection;
         }
 
